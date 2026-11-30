@@ -30,6 +30,13 @@
   <!-- ================= LANDING: ORDER TYPE ================= -->
   <div id="landing" class="fixed inset-0 z-[45] bg-gradient-to-b from-indigo-50 to-white overflow-y-auto">
     <div class="max-w-md mx-auto min-h-full flex flex-col justify-center p-6 space-y-6">
+<div class="bg-white border border-gray-200 rounded-2xl px-3 py-3">
+  <p class="text-[11px] font-black text-gray-800 text-center leading-snug">Vishal Foodiez app is available on App Store and Play Store</p>
+  <div class="flex justify-center items-center gap-2 mt-2">
+    <a href="https://apps.apple.com/in/app/vishal-foodiez/id6822999854" aria-label="Download on the App Store"><img src="/img/badge-appstore.svg" alt="Download on the App Store" class="h-10 w-auto"></a>
+    <a href="https://play.google.com/store/apps/details?id=in.vishalfoodiez.app&pcampaignid=web_share" aria-label="Get it on Google Play"><img src="/img/badge-googleplay.png" alt="Get it on Google Play" class="h-[58px] w-auto -my-[9px]"></a>
+  </div>
+</div>
       <div class="text-center space-y-1">
         <img id="landingLogo" src="" alt="" class="hidden mx-auto h-24 max-w-[60%] object-contain mb-2">
         <h1 class="text-3xl font-black text-gray-900 tracking-tight">VISHAL FOODIEZ</h1>
@@ -69,6 +76,13 @@
   </div>
 
   <div id="app" class="hidden flex-1 flex flex-col">
+<div class="bg-gray-50 border-b px-3 py-2">
+  <p class="text-[11px] font-black text-gray-800 text-center leading-snug">Vishal Foodiez app is available on App Store and Play Store</p>
+  <div class="flex justify-center items-center gap-2 mt-2">
+    <a href="https://apps.apple.com/in/app/vishal-foodiez/id6822999854" aria-label="Download on the App Store"><img src="/img/badge-appstore.svg" alt="Download on the App Store" class="h-10 w-auto"></a>
+    <a href="https://play.google.com/store/apps/details?id=in.vishalfoodiez.app&pcampaignid=web_share" aria-label="Get it on Google Play"><img src="/img/badge-googleplay.png" alt="Get it on Google Play" class="h-[58px] w-auto -my-[9px]"></a>
+  </div>
+</div>
     <!-- Top Header -->
     <header class="bg-white sticky top-0 z-30 shadow-xs border-b px-4 py-3 flex justify-between items-center">
       <div class="flex items-center gap-3">
@@ -80,7 +94,6 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <button id="appDownloadBtn" onclick="downloadApp()" class="hidden bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full text-[11px] font-black">📲 App</button>
         <button id="profileBtn" onclick="openOrders()" class="hidden bg-indigo-600 text-white px-3 py-1.5 rounded-full text-[11px] font-black">👤 My Orders</button>
       </div>
     </header>
@@ -2124,22 +2137,6 @@
         `<div class="flex justify-between text-gray-500"><span>GST</span><span>₹${esc(o.gst)}</span></div>` +
         `<div class="flex justify-between font-black text-sm"><span>Total</span><span class="text-emerald-600">₹${esc(o.total)}</span></div>`;
     }
-
-    // App download: iPhone -> App Store, Android -> Play Store (hidden on desktop)
-    const APP_STORE_URL = 'https://apps.apple.com/in/app/vishal-foodiez/id6822999854';
-    const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=in.vishalfoodiez.app&pcampaignid=web_share';
-    function appPlatform() {
-      const ua = navigator.userAgent || '';
-      if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
-      if (/Android/i.test(ua)) return 'android';
-      return null;
-    }
-    function downloadApp() {
-      const p = appPlatform();
-      if (p === 'ios') window.location.href = APP_STORE_URL;
-      else if (p === 'android') window.location.href = PLAY_STORE_URL;
-    }
-    if (appPlatform() && (appPlatform() === 'ios' ? APP_STORE_URL : PLAY_STORE_URL)) document.getElementById('appDownloadBtn').classList.remove('hidden');
   </script>
 </body>
 </html>
