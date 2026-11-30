@@ -356,9 +356,16 @@
         </div>
       </div>
       <div class="p-4 space-y-3">
+        <div id="trackBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-center">
+          <div class="font-black text-emerald-700 text-sm">✅ Order Placed!</div>
+          <div class="text-[11px] text-gray-600 mt-0.5">Restaurant accept karega to yahin turant dikhega. Is page ko khula rakhein.</div>
+          <div class="text-[10px] font-black uppercase tracking-wider text-gray-400 mt-2">Token</div>
+          <div id="trackBannerToken" class="text-3xl font-black text-emerald-600 leading-none"></div>
+          <div id="trackBannerSummary" class="text-[11px] text-gray-500 font-semibold mt-1"></div>
+        </div>
         <div id="trackStatusCard" class="bg-white border rounded-2xl p-4 space-y-4"></div>
         <div id="trackDetails" class="bg-white border rounded-2xl p-4 text-xs space-y-2"></div>
-        <p class="text-[10px] text-gray-400 text-center">Status har 10 second me auto-update hota hai.</p>
+        <p class="text-[10px] text-gray-400 text-center">Status har 5 second me auto-update hota hai.</p>
       </div>
     </div>
   </div>
@@ -1792,7 +1799,7 @@
         rememberOrderId(d.orderId);
         lastPlaced = { id: d.orderId, phone };
         refreshProfileUI();
-        showSuccess(d.token_no || d.orderId, `${itemCount} ${itemCount === 1 ? 'item' : 'items'} • ₹${total} • ${mode}` + (payMode !== 'COD' ? ' • Paid online ✓' : ''));
+        openTrack(d.orderId, phone, { token: d.token_no || d.orderId, summary: `${itemCount} ${itemCount === 1 ? 'item' : 'items'} • ₹${total} • ${mode}` + (payMode !== 'COD' ? ' • Paid online ✓' : '') });
       })
       .catch(err => {
         if (err.rpOrderId) fetch('/api/razorpay/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rpOrderId: err.rpOrderId }) }).catch(() => {});
@@ -1814,19 +1821,48 @@
 
     let trackTimer = null;
     let trackCtx = null;
-    function openTrack(id, phone) {
+    let trackPrev = null, audioCtx = null, titleTimer = null;
+    const baseTitle = document.title;
+    function unlockAudio() {
+      try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {}
+    }
+    ['pointerdown', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+    function stopTitleBlink() { clearInterval(titleTimer); titleTimer = null; document.title = baseTitle; }
+    function notifyTrackChange(msg) {
+      try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 500]); } catch (e) {}
+      try {
+        unlockAudio();
+        if (audioCtx && audioCtx.state === 'running') [0, 0.25, 0.5].forEach(t => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+          const at = audioCtx.currentTime + t; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.4, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+          o.start(at); o.stop(at + 0.22);
+        });
+      } catch (e) {}
+      stopTitleBlink();
+      let on = false, n = 0;
+      titleTimer = setInterval(() => { on = !on; document.title = on ? msg : baseTitle; if (++n > 40) stopTitleBlink(); }, 900);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && titleTimer) stopTitleBlink(); });
+    document.addEventListener('pointerdown', () => { if (titleTimer) stopTitleBlink(); }, { passive: true });
+    function openTrack(id, phone, banner) {
       if (!id || !phone) return toast('Order nahi mila', true);
       trackCtx = { id, phone };
+      trackPrev = null;
+      const bn = document.getElementById('trackBanner');
+      if (banner) { document.getElementById('trackBannerToken').innerText = '#' + banner.token; document.getElementById('trackBannerSummary').innerText = banner.summary || ''; bn.classList.remove('hidden'); }
+      else bn.classList.add('hidden');
       document.getElementById('trackPage').classList.remove('hidden');
       document.getElementById('trackId').innerText = '#' + id;
       document.getElementById('trackStatusCard').innerHTML = '<div class="text-center text-gray-400 text-xs font-semibold">Loading...</div>';
       document.getElementById('trackDetails').innerHTML = '';
       loadTrack();
       clearInterval(trackTimer);
-      trackTimer = setInterval(loadTrack, 10000);
+      trackTimer = setInterval(loadTrack, 5000);
     }
     function closeTrack() {
       clearInterval(trackTimer);
+      stopTitleBlink();
       document.getElementById('trackPage').classList.add('hidden');
       if (!document.getElementById('ordersPage').classList.contains('hidden')) loadOrders();
     }
@@ -2116,8 +2152,16 @@
       if (isDel) steps.push(['Rider Assigned • Out for Delivery', (o.rider_name ? o.rider_name + ' ' : 'Rider ') + 'aapka order le kar aa raha hai']);
       steps.push([isDel ? 'Delivered' : (isTake ? 'Picked Up' : 'Served'), 'Order complete']);
       const card = document.getElementById('trackStatusCard');
+      const key = o.state + ':' + o.step;
+      if (trackPrev !== null && trackPrev !== key) {
+        if (o.state === 'rejected') notifyTrackChange('❌ Order cancel ho gaya');
+        else if (o.state === 'done') notifyTrackChange('✅ ' + steps[steps.length - 1][0]);
+        else if (steps[o.step]) notifyTrackChange('🔔 ' + steps[o.step][0]);
+      }
+      trackPrev = key;
       if (o.state === 'rejected') {
         card.innerHTML = `<div class="text-center space-y-1"><div class="text-4xl">❌</div><div class="font-black text-rose-600">Order cancel ho gaya</div><div class="text-xs text-gray-500">Restaurant ne ye order accept nahi kiya. Zyada jaankari ke liye restaurant se sampark karein.</div></div>`;
+        clearInterval(trackTimer);
       } else {
         card.innerHTML = steps.map((st, i) => {
           const done = i < o.step || o.state === 'done', cur = i === o.step && o.state !== 'done';
