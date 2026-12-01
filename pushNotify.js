@@ -86,7 +86,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
     busy = true;
     try {
       const orders = await dbAllAsync(`
-        SELECT o.id, o.order_type, o.status, o.delivered_at, o.rider_name, o.token_no, RIGHT(o.customer_phone, 10) AS ph, s.key AS prev_key, COALESCE(s.rank, -1) AS prev_rank
+        SELECT o.id, o.order_type, o.status, o.delivered_at, o.rider_name, o.token_no, RIGHT(o.customer_phone, 10) AS ph, EXTRACT(EPOCH FROM (NOW() - o.created_at)) AS age_s, s.key AS prev_key, COALESCE(s.rank, -1) AS prev_rank
         FROM orders o LEFT JOIN push_order_state s ON s.order_id = o.id
         WHERE o.source = 'ONLINE' AND o.created_at > NOW() - INTERVAL '1 day'
           AND UPPER(COALESCE(o.status, '')) <> 'HOLD' AND COALESCE(o.cancel_reason, '') <> 'ONLINE_PAY_ABANDONED'
@@ -100,6 +100,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
         await dbAllAsync(`INSERT INTO push_order_state (order_id, key, rank) VALUES (?, ?, ?) ON CONFLICT (order_id) DO UPDATE SET key = excluded.key, rank = excluded.rank RETURNING order_id`, [o.id, st.key, st.rank]);
         if (st.rank <= Number(o.prev_rank)) continue; // went back (KDS recall): no push
         if (first && st.key === 'a0') continue;        // just placed, the customer is looking at it
+        if (first && Number(o.age_s) > 1800) continue;  // old order seen for the first time (e.g. token just registered): remember it, do not replay old updates
         console.log(`[PUSH] order #${o.id} -> ${st.key}`);
         const msg = messageFor(o, shaped, st);
         if (msg) await send(o.ph, msg, o.id).catch(e => console.error('[PUSH] send:', e.message));
