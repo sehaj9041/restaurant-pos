@@ -51,6 +51,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
       if (!(await profileTokenOk(phone, req.body.profile_token))) return res.status(401).json({ error: 'verify nahi hua' });
       await dbAllAsync(`INSERT INTO push_tokens (token, phone, platform, updated_at) VALUES (?, ?, 'ios', CURRENT_TIMESTAMP)
         ON CONFLICT (token) DO UPDATE SET phone = excluded.phone, updated_at = CURRENT_TIMESTAMP RETURNING token`, [token, phone]);
+      console.log('[PUSH] token registered for ***' + phone.slice(-4));
       res.json({ ok: true });
     } catch (e) { console.error('[PUSH] register:', e.message); res.status(500).json({ error: 'register nahi hua' }); }
   });
@@ -72,6 +73,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
       tokens, notification: { title: msg.title, body: msg.body }, data: { order_id: String(orderId) },
       apns: { payload: { aps: { sound: 'default' } } }
     });
+    console.log(`[PUSH] order #${orderId} "${msg.title}": ${r.successCount} ok, ${r.failureCount} fail` + r.responses.filter(x => !x.success).map(x => ' ' + ((x.error && x.error.code) || '')).join(''));
     const dead = [];
     r.responses.forEach((x, i) => { if (!x.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test((x.error && x.error.code) || '')) dead.push(tokens[i]); });
     for (const t of dead) await dbAllAsync('DELETE FROM push_tokens WHERE token = ? RETURNING token', [t]).catch(() => {});
@@ -97,6 +99,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
         await dbAllAsync(`INSERT INTO push_order_state (order_id, key, rank) VALUES (?, ?, ?) ON CONFLICT (order_id) DO UPDATE SET key = excluded.key, rank = excluded.rank RETURNING order_id`, [o.id, st.key, st.rank]);
         if (st.rank <= Number(o.prev_rank)) continue; // went back (KDS recall): no push
         if (first && st.key === 'a0') continue;        // just placed, the customer is looking at it
+        console.log(`[PUSH] order #${o.id} -> ${st.key}`);
         const msg = messageFor(o, shaped, st);
         if (msg) await send(o.ph, msg, o.id).catch(e => console.error('[PUSH] send:', e.message));
       }
