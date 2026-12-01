@@ -47,8 +47,9 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
     try {
       const phone = String(req.body.phone || '').replace(/\D/g, '').slice(-10);
       const token = String(req.body.token || '').trim();
+      console.log(`[PUSH] register try: phone ${phone.length === 10 ? '***' + phone.slice(-4) : 'len ' + phone.length}, fcm len ${token.length}, profile token len ${String(req.body.profile_token || '').length}`);
       if (phone.length !== 10 || token.length < 20 || token.length > 400) return res.status(400).json({ error: 'phone/token sahi nahi' });
-      if (!(await profileTokenOk(phone, req.body.profile_token))) return res.status(401).json({ error: 'verify nahi hua' });
+      if (!(await profileTokenOk(phone, req.body.profile_token))) { console.log('[PUSH] register rejected: profile token match nahi hua'); return res.status(401).json({ error: 'verify nahi hua' }); }
       await dbAllAsync(`INSERT INTO push_tokens (token, phone, platform, updated_at) VALUES (?, ?, 'ios', CURRENT_TIMESTAMP)
         ON CONFLICT (token) DO UPDATE SET phone = excluded.phone, updated_at = CURRENT_TIMESTAMP RETURNING token`, [token, phone]);
       console.log('[PUSH] token registered for ***' + phone.slice(-4));
