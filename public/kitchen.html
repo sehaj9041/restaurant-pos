@@ -1077,8 +1077,8 @@
           <div class="kot-card-box bg-white border-2 ${cardBorderClass} rounded-2xl flex flex-col justify-between overflow-hidden shadow-xs hover:shadow-md transition self-start w-full">
             <!-- HEADER -->
             <div class="px-3 py-2 border-b border-slate-100 ${theme.headerBg} flex justify-between items-center">
-              <div>
-                <div class="flex items-center gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-x-2 gap-y-1 flex-wrap">
                   <h3 class="font-black text-slate-900">#${order.token_no || order.id}</h3>
                   <span class="kot-type-badge font-black px-2.5 py-1 rounded-md border ${theme.badgeBg} flex items-center gap-1 shadow-2xs">
                     <span>${theme.emoji}</span>
@@ -1091,7 +1091,7 @@
               </div>
 
               <!-- LIVE 00:00 TIMER -->
-              <div class="flex flex-col items-end">
+              <div class="flex flex-col items-end shrink-0 whitespace-nowrap pl-2">
                 <span class="kot-notes font-bold text-slate-400 uppercase tracking-wider mb-0.5">Elapsed</span>
                 <span id="kotTimer_${order.id}" class="kot-timer text-slate-700 font-mono font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                   00:00
