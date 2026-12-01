@@ -2205,7 +2205,7 @@ app.get('/token-display', (req, res) => res.sendFile(path.join(__dirname, 'publi
 // ================= KDS API ROUTE (STRICT FILTER) =================
 app.get('/api/kot', (req, res) => {
   const query = `
-    SELECT o.id, o.token_no, o.order_type, o.table_no, o.status, o.created_at, TO_CHAR(o.created_at, 'HH12:MI AM') as time,
+    SELECT o.id, o.token_no, o.order_type, o.table_no, o.source, o.status, o.created_at, TO_CHAR(o.created_at, 'HH12:MI AM') as time,
            COALESCE(o.kds_at, o.kds_seq_at, o.accepted_at, o.created_at) AS kds_at   -- KDS timer start
     FROM orders o 
     WHERE UPPER(o.status) = 'RUNNING_TABLE'

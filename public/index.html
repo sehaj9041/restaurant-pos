@@ -3384,7 +3384,7 @@
       posCart = (ord.items || []).map(function(i){ return { name: i.name, qty: i.qty }; });
       selectedPOSTableId = ord.table_no || ord.order_type;
       currentPOSOrderType = ord.order_type;
-      triggerManualKOTDirect();
+      triggerManualKOTDirect(ord.source);
     }
 
     function actionPrintReceipt(orderId) {
@@ -4389,7 +4389,11 @@
       printHtmlSilent(htmlOne, copies, html);
     }
 
-    function triggerManualKOTDirect() {
+    function kotSourceLabel(src) {
+      var s = String(src || '').toUpperCase();
+      return s === 'ONLINE' ? 'WEBSITE' : s === 'TABLE_QR' ? 'TABLE QR' : s === 'KIOSK' ? 'KIOSK' : 'COUNTER';
+    }
+    function triggerManualKOTDirect(src) {
       if (!posCart.length) return alert('Cart khali hai!');
       if (!currentPOSOrderType) return alert('Kripya pehle Order Type select karein!');
       var itemsRows = posCart.filter(function(i) { return !isDeliveryChargeLine(i); }).map(function(i) {
@@ -4416,6 +4420,7 @@
           <div class="center" style="font-size:16px;">*** KITCHEN TICKET (KOT) ***</div>
           <div class="line"></div>
           <div><b>${currentPOSOrderType.toUpperCase()}</b> | Table: ${selectedPOSTableId || 'None'}</div>
+          <div>Source: <b>${kotSourceLabel(src)}</b></div>
           <div class="line"></div>
           <table>${itemsRows}</table>
           <div class="line"></div>

@@ -265,6 +265,16 @@
       }
     }
 
+    // Where the order came from (orders.source: ONLINE = website, TABLE_QR, KIOSK; empty = placed at the counter/POS)
+    function orderSourceBadge(order) {
+      var s = String(order.source || '').toUpperCase();
+      var m = s === 'ONLINE' ? ['🌐 Website', 'bg-sky-600 border-sky-400']
+            : s === 'TABLE_QR' ? ['📱 Table QR', 'bg-fuchsia-600 border-fuchsia-400']
+            : s === 'KIOSK' ? ['🖥 Kiosk', 'bg-amber-600 border-amber-400']
+            : ['🧾 Counter', 'bg-slate-600 border-slate-400'];
+      return '<span class="kot-type-badge font-black px-2 py-1 rounded-md border text-white ' + m[1] + ' shadow-2xs whitespace-nowrap">' + m[0] + '</span>';
+    }
+
     // Per-item Pack / Dine-In override: Dine-In order me flip = PACK, Takeaway order me flip = DINE-IN
     function itemPackLabel(order, item) {
       if (!Number(item.pack_flip)) return '';
@@ -1075,6 +1085,7 @@
                     <span>${displayLabel}</span>
                     ${tableInfo}
                   </span>
+                  ${orderSourceBadge(order)}
                 </div>
                 <div class="kot-notes text-slate-500 font-mono mt-0.5">Time: ${order.time || ''}</div>
               </div>

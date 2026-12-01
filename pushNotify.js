@@ -50,8 +50,8 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
       console.log(`[PUSH] register try: phone ${phone.length === 10 ? '***' + phone.slice(-4) : 'len ' + phone.length}, fcm len ${token.length}, profile token len ${String(req.body.profile_token || '').length}`);
       if (phone.length !== 10 || token.length < 20 || token.length > 400) return res.status(400).json({ error: 'phone/token sahi nahi' });
       if (!(await profileTokenOk(phone, req.body.profile_token))) { console.log('[PUSH] register rejected: profile token match nahi hua'); return res.status(401).json({ error: 'verify nahi hua' }); }
-      await dbAllAsync(`INSERT INTO push_tokens (token, phone, platform, updated_at) VALUES (?, ?, 'ios', CURRENT_TIMESTAMP)
-        ON CONFLICT (token) DO UPDATE SET phone = excluded.phone, updated_at = CURRENT_TIMESTAMP RETURNING token`, [token, phone]);
+      await dbAllAsync(`INSERT INTO push_tokens (token, phone, platform, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT (token) DO UPDATE SET phone = excluded.phone, platform = excluded.platform, updated_at = CURRENT_TIMESTAMP RETURNING token`, [token, phone, req.body.platform === 'android' ? 'android' : 'ios']);
       console.log('[PUSH] token registered for ***' + phone.slice(-4));
       res.json({ ok: true });
     } catch (e) { console.error('[PUSH] register:', e.message); res.status(500).json({ error: 'register nahi hua' }); }
@@ -72,7 +72,8 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
     const tokens = rows.map(r => r.token);
     const r = await admin.messaging().sendEachForMulticast({
       tokens, notification: { title: msg.title, body: msg.body }, data: { order_id: String(orderId) },
-      apns: { payload: { aps: { sound: 'default' } } }
+      apns: { payload: { aps: { sound: 'default' } } },
+      android: { priority: 'high', notification: { channelId: 'orders', sound: 'default' } }
     });
     console.log(`[PUSH] order #${orderId} "${msg.title}": ${r.successCount} ok, ${r.failureCount} fail` + r.responses.filter(x => !x.success).map(x => ' ' + ((x.error && x.error.code) || '')).join(''));
     const dead = [];
