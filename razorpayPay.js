@@ -123,7 +123,7 @@ function register(app, { dbAllAsync, createOrderHandler, extraMarkPaid }) {
       res.json(await startRazorpay(orderId, o.token_no, o.profile_token));
     } catch (e) {
       console.error('[RAZORPAY] create-order error:', e.message);
-      if (orderId) dbAllAsync("UPDATE orders SET status = 'VOID' WHERE id = ? AND status = 'HOLD' RETURNING id", [orderId]).catch(() => {});
+      if (orderId) dbAllAsync("UPDATE orders SET status = 'VOID', cancel_reason = 'ONLINE_PAY_ABANDONED' WHERE id = ? AND status = 'HOLD' RETURNING id", [orderId]).catch(() => {});
       res.status(e.userFacing ? 400 : 500).json({ error: e.userFacing ? e.message : 'Payment shuru nahi ho paaya. Dobara try karein.' });
     }
   });
@@ -147,7 +147,7 @@ function register(app, { dbAllAsync, createOrderHandler, extraMarkPaid }) {
   app.post('/api/razorpay/cancel', async (req, res) => {
     try {
       const rows = await dbAllAsync("UPDATE razorpay_payments SET status = 'CANCELLED' WHERE rp_order_id = ? AND status = 'CREATED' RETURNING pos_order_id", [req.body && req.body.rpOrderId]);
-      if (rows.length) await dbAllAsync("UPDATE orders SET status = 'VOID' WHERE id = ? AND status = 'HOLD' RETURNING id", [rows[0].pos_order_id]);
+      if (rows.length) await dbAllAsync("UPDATE orders SET status = 'VOID', cancel_reason = 'ONLINE_PAY_ABANDONED' WHERE id = ? AND status = 'HOLD' RETURNING id", [rows[0].pos_order_id]);
     } catch (e) { /* best effort */ }
     res.json({ ok: true });
   });

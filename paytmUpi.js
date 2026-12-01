@@ -288,7 +288,7 @@ function register(app, { dbAllAsync, createOrderHandler, computeDiscount, discou
       res.json({ paytmOrderId, amount: total, upiLink: qrData, qrImage: await QRCode.toDataURL(qrData, { margin: 1, width: 420 }), orderId, token_no: o.token_no, profile_token: o.profile_token, mock: isMock() });
     } catch (e) {
       console.error('[UPI] web-create error:', e.message);
-      if (orderId) dbAllAsync("UPDATE orders SET status = 'VOID' WHERE id = ? AND status = 'HOLD' RETURNING id", [orderId]).catch(() => {});
+      if (orderId) dbAllAsync("UPDATE orders SET status = 'VOID', cancel_reason = 'ONLINE_PAY_ABANDONED' WHERE id = ? AND status = 'HOLD' RETURNING id", [orderId]).catch(() => {});
       res.status(e.userFacing ? 400 : 500).json({ error: e.userFacing ? e.message : 'Payment shuru nahi ho paaya. Dobara try karein.' });
     }
   });
@@ -351,7 +351,7 @@ function register(app, { dbAllAsync, createOrderHandler, computeDiscount, discou
       const cancelled = await dbAllAsync("UPDATE upi_payments SET status = 'CANCELLED' WHERE id = ? AND status = 'PENDING' RETURNING payload", [row.id]);
       try {
         const pk = cancelled.length ? JSON.parse(cancelled[0].payload || '{}') : {};
-        if (pk._web_order) await dbAllAsync("UPDATE orders SET status = 'VOID' WHERE id = ? AND status = 'HOLD' RETURNING id", [pk._web_order]);
+        if (pk._web_order) await dbAllAsync("UPDATE orders SET status = 'VOID', cancel_reason = 'ONLINE_PAY_ABANDONED' WHERE id = ? AND status = 'HOLD' RETURNING id", [pk._web_order]);
       } catch (e) { /* best effort */ }
       res.json({ status: 'EXPIRED' });
     } catch (e) {

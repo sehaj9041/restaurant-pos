@@ -1536,6 +1536,8 @@ app.get('/api/orders/history', (req, res) => {
        OR COALESCE(paid_amount, 0) >= total)
       -- merged-away orders (items moved into another table's bill) are empty shells: not real sales
       AND UPPER(status) <> 'MERGED'
+      -- customer left/failed the online payment screen: never a real order
+      AND COALESCE(cancel_reason, '') <> 'ONLINE_PAY_ABANDONED'
       AND NOT (status <> 'VOID' AND COALESCE(total, 0) = 0 AND NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id))
     ORDER BY id DESC
     LIMIT 50
@@ -2629,6 +2631,7 @@ async function saveSettingsConfig(patch) {
   await dbAllAsync(`INSERT INTO settings (id, config) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET config = excluded.config RETURNING id`, [JSON.stringify(cfg)]);
 }
 engagement = require('./engagement').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk });
+require('./pushNotify').register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder });
 require('./paytmUpi').register(app, { dbAllAsync, createOrderHandler, computeDiscount: (a) => engagement.computeDiscount(a), discountPasswordOk }); require('./razorpayPay').register(app, { dbAllAsync, createOrderHandler, extraMarkPaid: tableQrApi.markBillPaid });
 // Purane link (jaise TadkaTech ki installed home-screen app ka /vishal_foodiez/... ya /menu) par "Cannot GET" ki jagah customer menu kholo.
 // Sirf browser page-navigation: /api, /uploads aur extension wali files (js/css/img) ko nahi chhedta.

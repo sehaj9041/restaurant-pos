@@ -1,0 +1,109 @@
+// Customer push notifications for website orders (iOS app, via Firebase Cloud Messaging).
+// The app registers its FCM token with the customer's phone (/api/push/register, same profile token as the website login).
+// A small poller then watches the website orders of those phones and pushes when the track-page step moves forward
+// (accepted, ready, out for delivery, delivered, cancelled). Needs env FIREBASE_SERVICE_ACCOUNT (service-account JSON, plain or base64);
+// without it everything stays off and the register endpoint just stores tokens.
+const POLL_MS = 7000;
+
+function loadAdmin() {
+  let raw = String(process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+  if (!raw) return null;
+  try {
+    if (raw[0] !== '{') raw = Buffer.from(raw, 'base64').toString('utf8');
+    const admin = require('firebase-admin');
+    admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
+    return admin;
+  } catch (e) { console.error('[PUSH] Firebase init fail:', e.message); return null; }
+}
+
+// step rank used to push only forward moves (a recall from the KDS must not re-notify)
+function stageOf(shaped) {
+  const isDel = /delivery/i.test(shaped.order_type || '');
+  if (shaped.state === 'rejected') return { key: 'rejected', rank: 9 };
+  if (shaped.state === 'done') return { key: 'done', rank: isDel ? 4 : 2 };
+  return { key: 'a' + shaped.step, rank: shaped.step };
+}
+
+function messageFor(o, shaped, st) {
+  const isDel = /delivery/i.test(o.order_type || '');
+  const tk = o.token_no ? `Token #${o.token_no}: ` : '';
+  if (st.key === 'rejected') return { title: 'Order cancel ho gaya ❌', body: tk + 'Zyada jaankari ke liye restaurant se sampark karein.' };
+  if (st.key === 'a1') return { title: 'Order accept ho gaya ✅', body: tk + 'Aapka khana ban raha hai.' };
+  if (st.key === 'a3') return { title: 'Out for delivery 🛵', body: tk + (o.rider_name ? o.rider_name + ' aapka order le kar aa raha hai.' : 'Rider aapka order le kar aa raha hai.') };
+  if (st.key === 'done' && isDel) return { title: 'Order deliver ho gaya 🎉', body: tk + 'Khana enjoy karein! Rate karna na bhulein.' };
+  if (st.key === 'a2' || st.key === 'done') return { title: 'Order ready hai 🍽', body: tk + (isDel ? 'Rider jaldi hi nikalne wala hai.' : (/takeaway|pickup/i.test(o.order_type || '') ? 'Pickup ke liye taiyaar hai.' : 'Serve hone wala hai.')) };
+  return null;
+}
+
+function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
+  dbAllAsync(`CREATE TABLE IF NOT EXISTS push_tokens (token TEXT PRIMARY KEY, phone TEXT NOT NULL, platform TEXT DEFAULT 'ios', updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`, [])
+    .then(() => dbAllAsync('CREATE INDEX IF NOT EXISTS push_tokens_phone ON push_tokens (phone)', []))
+    .catch(e => console.error('push_tokens table error:', e.message));
+  dbAllAsync(`CREATE TABLE IF NOT EXISTS push_order_state (order_id INTEGER PRIMARY KEY, key TEXT, rank INTEGER DEFAULT 0)`, [])
+    .catch(e => console.error('push_order_state table error:', e.message));
+
+  app.post('/api/push/register', async (req, res) => {
+    try {
+      const phone = String(req.body.phone || '').replace(/\D/g, '').slice(-10);
+      const token = String(req.body.token || '').trim();
+      if (phone.length !== 10 || token.length < 20 || token.length > 400) return res.status(400).json({ error: 'phone/token sahi nahi' });
+      if (!(await profileTokenOk(phone, req.body.profile_token))) return res.status(401).json({ error: 'verify nahi hua' });
+      await dbAllAsync(`INSERT INTO push_tokens (token, phone, platform, updated_at) VALUES (?, ?, 'ios', CURRENT_TIMESTAMP)
+        ON CONFLICT (token) DO UPDATE SET phone = excluded.phone, updated_at = CURRENT_TIMESTAMP RETURNING token`, [token, phone]);
+      res.json({ ok: true });
+    } catch (e) { console.error('[PUSH] register:', e.message); res.status(500).json({ error: 'register nahi hua' }); }
+  });
+
+  // Logout / number change in the app
+  app.post('/api/push/unregister', async (req, res) => {
+    try { await dbAllAsync('DELETE FROM push_tokens WHERE token = ? RETURNING token', [String(req.body.token || '')]); } catch (e) { /* best effort */ }
+    res.json({ ok: true });
+  });
+
+  const admin = loadAdmin();
+  if (!admin) { console.log('[PUSH] FIREBASE_SERVICE_ACCOUNT set nahi hai: push notifications band (tokens save hote rahenge).'); return; }
+
+  async function send(phone, msg, orderId) {
+    const rows = await dbAllAsync('SELECT token FROM push_tokens WHERE phone = ?', [phone]);
+    if (!rows.length) return;
+    const tokens = rows.map(r => r.token);
+    const r = await admin.messaging().sendEachForMulticast({
+      tokens, notification: { title: msg.title, body: msg.body }, data: { order_id: String(orderId) },
+      apns: { payload: { aps: { sound: 'default' } } }
+    });
+    const dead = [];
+    r.responses.forEach((x, i) => { if (!x.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test((x.error && x.error.code) || '')) dead.push(tokens[i]); });
+    for (const t of dead) await dbAllAsync('DELETE FROM push_tokens WHERE token = ? RETURNING token', [t]).catch(() => {});
+  }
+
+  let busy = false;
+  async function tick() {
+    if (busy) return;
+    busy = true;
+    try {
+      const orders = await dbAllAsync(`
+        SELECT o.id, o.order_type, o.status, o.delivered_at, o.rider_name, o.token_no, RIGHT(o.customer_phone, 10) AS ph, s.key AS prev_key, COALESCE(s.rank, -1) AS prev_rank
+        FROM orders o LEFT JOIN push_order_state s ON s.order_id = o.id
+        WHERE o.source = 'ONLINE' AND o.created_at > NOW() - INTERVAL '1 day'
+          AND UPPER(COALESCE(o.status, '')) <> 'HOLD' AND COALESCE(o.cancel_reason, '') <> 'ONLINE_PAY_ABANDONED'
+          AND RIGHT(o.customer_phone, 10) IN (SELECT phone FROM push_tokens)
+          AND (s.key IS NULL OR s.key NOT IN ('done', 'rejected'))`, []);
+      for (const o of orders) {
+        const shaped = shapeTrackOrder(o, []);
+        const st = stageOf(shaped);
+        if (o.prev_key === st.key) continue;
+        const first = o.prev_key == null;
+        await dbAllAsync(`INSERT INTO push_order_state (order_id, key, rank) VALUES (?, ?, ?) ON CONFLICT (order_id) DO UPDATE SET key = excluded.key, rank = excluded.rank RETURNING order_id`, [o.id, st.key, st.rank]);
+        if (st.rank <= Number(o.prev_rank)) continue; // went back (KDS recall): no push
+        if (first && st.key === 'a0') continue;        // just placed, the customer is looking at it
+        const msg = messageFor(o, shaped, st);
+        if (msg) await send(o.ph, msg, o.id).catch(e => console.error('[PUSH] send:', e.message));
+      }
+    } catch (e) { console.error('[PUSH] poll:', e.message); }
+    busy = false;
+  }
+  setInterval(tick, POLL_MS).unref();
+  console.log('[PUSH] Firebase push chalu hai.');
+}
+
+module.exports = { register };
