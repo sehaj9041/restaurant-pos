@@ -10,9 +10,10 @@ function loadAdmin() {
   if (!raw) return null;
   try {
     if (raw[0] !== '{') raw = Buffer.from(raw, 'base64').toString('utf8');
-    const admin = require('firebase-admin');
-    admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
-    return admin;
+    const { initializeApp, cert } = require('firebase-admin/app');
+    const { getMessaging } = require('firebase-admin/messaging');
+    initializeApp({ credential: cert(JSON.parse(raw)) });
+    return { messaging: () => getMessaging() };
   } catch (e) { console.error('[PUSH] Firebase init fail:', e.message); return null; }
 }
 
