@@ -1664,7 +1664,7 @@
                       <span class="font-bold text-slate-500 text-[11px]">#ORD-${order.id}</span>
                       <span class="bg-orange-100 text-orange-800 font-black px-2 py-0.5 rounded text-base">Token ${tokenLabel(order)}</span>
                       <span class="text-xs font-bold text-slate-600">${order.customer_name || 'Guest'} (${order.customer_phone || 'N/A'})</span>
-                      ${Number(order.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(order.order_no_30d) === 1 ? '🆕 1st order' : (order.order_no_30d + (order.order_no_30d == 2 ? 'nd' : order.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''}
+                      ${Number(order.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(order.order_no_30d) === 1 ? '🆕 1st order' : (order.order_no_30d + (order.order_no_30d == 2 ? 'nd' : order.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''} ${stampChip(order)}
                     </div>
                   </div>
                   <div class="text-right">
@@ -3235,7 +3235,7 @@
                     <span class="bg-pink-100 text-pink-700 font-black px-1.5 py-0.5 rounded text-[10px]">Kiosk Order</span>
                     <span class="text-gray-900 font-black text-base">Token ${tokenLabel(o)}</span>
                     <span class="text-gray-500 font-bold text-[10px]">ORD-${o.id}</span>
-                  ${Number(o.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(o.order_no_30d) === 1 ? '🆕 1st order' : (o.order_no_30d + (o.order_no_30d == 2 ? 'nd' : o.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''}
+                  ${Number(o.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(o.order_no_30d) === 1 ? '🆕 1st order' : (o.order_no_30d + (o.order_no_30d == 2 ? 'nd' : o.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''} ${stampChip(o)}
                   </div>
                   <div class="text-[11px] text-gray-600 mt-0.5 line-clamp-1">${itemsText || 'Order placed'}</div>
                   <div class="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
@@ -3304,7 +3304,7 @@
                 <div class="flex items-center gap-1.5">
                   <span class="text-gray-900 font-black text-base">Token ${tokenLabel(o)}</span>
                   <span class="text-gray-500 font-bold text-[10px]">ORD-${o.id}</span>
-                  ${Number(o.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(o.order_no_30d) === 1 ? '🆕 1st order' : (o.order_no_30d + (o.order_no_30d == 2 ? 'nd' : o.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''}
+                  ${Number(o.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(o.order_no_30d) === 1 ? '🆕 1st order' : (o.order_no_30d + (o.order_no_30d == 2 ? 'nd' : o.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''} ${stampChip(o)}
                 </div>
                 <div class="text-[11px] text-gray-600 mt-0.5 line-clamp-1">${itemsText || 'Order placed'}</div>
                 <div class="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
@@ -3377,6 +3377,34 @@
         body: JSON.stringify({ phone: ph.trim() })
       }).then(function(){ fetchActiveOrders(); });
     }
+
+    // Stamp-card progress chip on live order cards (phone -> /api/stamps/:phone, cached for a minute; chips are filled from the cache and refreshed below)
+    var stampCache = {}, stampPending = {};
+    function stampText(ph) {
+      var c = stampCache[ph]; if (!c) return '🎟 …';
+      var d = c.d || {}; if (!d.enabled && !(d.premium && d.premium.enabled)) return '';
+      var one = function(x, icon) { return x && x.enabled ? icon + ' ' + (x.available > 0 ? '🎁 free item ready' : (x.progress + '/' + x.orders_needed)) : ''; };
+      var n = d.normal || d, parts = [];
+      if (d.premium) { parts.push(one(n, '🎟'), one(d.premium, '⭐')); } else parts.push(one(d, '🎟'));
+      return parts.filter(Boolean).join(' • ');
+    }
+    function stampChip(o) {
+      var ph = String((o && o.customer_phone) || '').replace(/\D/g, '').slice(-10);
+      if (ph.length !== 10) return '';
+      var t = stampText(ph);
+      return '<span class="vf-stamp bg-amber-100 text-amber-800 font-black px-1.5 py-0.5 rounded text-[10px]" data-ph="' + ph + '"' + (t ? '' : ' style="display:none"') + '>' + t + '</span>';
+    }
+    function fillStampChips() {
+      document.querySelectorAll('.vf-stamp[data-ph]').forEach(function(el) {
+        var ph = el.getAttribute('data-ph'), c = stampCache[ph];
+        if (c) { var t = stampText(ph); el.textContent = t; el.style.display = t ? '' : 'none'; }
+        if ((!c || Date.now() - c.t > 60000) && !stampPending[ph]) {
+          stampPending[ph] = true;
+          fetch('/api/stamps/' + ph).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) { if (d) stampCache[ph] = { t: Date.now(), d: d }; }).catch(function() {}).then(function() { stampPending[ph] = false; });
+        }
+      });
+    }
+    setInterval(fillStampChips, 2500);
 
     function actionPrintKOT(orderId) {
       var ord = allActiveOrders.find(function(o) { return o.id === orderId; });
