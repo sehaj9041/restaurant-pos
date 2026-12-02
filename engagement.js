@@ -527,6 +527,18 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // Stamp card for the bill of one order (POS print): the phone, source and value come from the order itself, so the POS needs to know nothing.
+  // Counter (POS) orders earn no stamps, so they get no stamp line. paying=1: the order is being paid right now, count it as paid.
+  app.get('/api/orders/:id/stamp-bill', async (req, res) => {
+    const id = Number(req.params.id) || 0;
+    try {
+      const o = (await dbAllAsync('SELECT source, customer_phone, total, subtotal FROM orders WHERE id = ?', [id]))[0];
+      const ph = o ? cleanPhone(o.customer_phone) : '';
+      if (!o || !o.source || ph.length !== 10) { console.log(`[STAMP-BILL] order #${id}: no stamp line (${!o ? 'order not found' : !o.source ? 'counter order' : 'no phone'})`); return res.json({ enabled: false }); }
+      const st = await stampStatusAll(ph, 0, req.query.paying ? id : 0);
+      res.json(Object.assign({}, st, { order_total: Math.max(numOr(o.total), numOr(o.subtotal)) }));
+    } catch (e) { console.error('[STAMP-BILL]', e.message); res.json({ enabled: false }); }
+  });
   app.get('/api/stamps/:phone', async (req, res) => {
     try {
       const bill = Number(req.query.bill) || 0; // asked for a bill print: counter (POS) orders earn no stamps, so no stamp line is printed on their bill
