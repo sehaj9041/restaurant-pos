@@ -4283,24 +4283,31 @@
     }
     // Stamp card line for the bill (from the same cache as the live-card chips; plain text because the bill is printed as a bitmap)
     var billStamp = {}; // orderId -> /api/stamps answer fetched for that bill (enabled:false for counter orders)
+    // One card (normal or premium) as a block of the bill's stamp box: title, "3/5 ●●●○○" and what to do next
+    function stampBillCard(c, title, bill, sizePx) {
+      if (!c || !c.enabled) return '';
+      var n = Number(c.orders_needed) || 0, names = (c.free_items || []).map(function(i) { return i.name; }).slice(0, 4).join(', ');
+      var free = names ? billEsc(names) : 'item', big, sub;
+      if (c.available > 0) { big = 'FREE ITEM READY!'; sub = 'Agle order me chuniye'; }
+      else if (c.progress !== undefined && n) {
+        big = c.progress + '/' + n + ' ' + '&#9679;'.repeat(c.progress) + '&#9675;'.repeat(Math.max(0, n - c.progress));
+        var minO = Number(c.min_order) || 0, left = n - c.progress;
+        if (c.max_order && Number(bill) >= Number(c.max_order)) sub = 'Is bade bill ka stamp Premium card me judega<br>' + left + ' stamp aur = FREE: ' + free; // above the premium limit the stamp goes to the premium card
+        else if (minO > 0 && Number(bill) > 0 && Number(bill) < minO) sub = 'Stamp ' + String.fromCharCode(8377) + minO + '+ ke order par milta hai<br>' + left + ' stamp aur = FREE: ' + free; // this bill is below the stamp minimum: it earns no stamp
+        else sub = left + ' order aur = FREE: ' + free;
+      } else return '';
+      return '<div style="font-size:11px; font-weight:900; letter-spacing:1px;">' + title + '</div><div style="font-size:' + sizePx + 'px; font-weight:900; line-height:1.15;">' + big + '</div>' + (sub ? '<div style="font-size:11px; font-weight:700;">' + sub + '</div>' : '');
+    }
+    // billStamp[orderId] = what /api/orders/:id/stamp-bill returned; the order's own value (from the server) decides the "below the minimum" text
     function stampBillLine(orderId, bill) {
       var d = billStamp[orderId];
       if (!d || !d.enabled) return '';
-      var n = Number(d.orders_needed) || 0, names = (d.free_items || []).map(function(i) { return i.name; }).slice(0, 4).join(', ');
-      var big, sub;
-      if (d.available > 0) { big = 'FREE ITEM READY!'; sub = 'Agle order me chuniye'; }
-      else if (d.progress !== undefined && n) {
-        big = d.progress + '/' + n + ' ' + '&#9679;'.repeat(d.progress) + '&#9675;'.repeat(Math.max(0, n - d.progress));
-        var minO = Number(d.min_order) || 0;
-        bill = Number(d.order_total) || bill; // the order's own value from the server
-        // this bill is below the stamp minimum: it earns no stamp, so say that (and what earns one) instead of the usual "N more orders" line
-        var freeLine = (names ? billEsc(names) : 'item');
-        sub = minO > 0 && Number(bill) > 0 && Number(bill) < minO
-          ? 'Stamp ' + String.fromCharCode(8377) + minO + '+ ke order par milta hai<br>' + (n - d.progress) + ' stamp aur = FREE: ' + freeLine
-          : (n - d.progress) + ' order aur = FREE' + (names ? ': ' + freeLine : ' item');
-      }
-      else return '';
-      return '<div style="text-align:center; margin:4px 0; border:1.5px solid #000; padding:3px 2px;"><div style="font-size:11px; font-weight:900; letter-spacing:1px;">STAMP CARD</div><div style="font-size:22px; font-weight:900; line-height:1.15;">' + big + '</div>' + (sub ? '<div style="font-size:11px; font-weight:700;">' + sub + '</div>' : '') + '</div>';
+      bill = Number(d.order_total) || bill;
+      var normal = d.normal || d, prem = d.premium && d.premium.enabled ? d.premium : null;
+      var parts = [stampBillCard(normal, 'STAMP CARD', bill, 22)];
+      if (prem) parts.push('<div style="border-top:1px dashed #000; margin:3px 0 2px;"></div>' + stampBillCard(prem, 'PREMIUM CARD', bill, 20));
+      parts = parts.filter(Boolean);
+      return parts.length ? '<div style="text-align:center; margin:4px 0; border:1.5px solid #000; padding:3px 2px;">' + parts.join('') + '</div>' : '';
     }
     // The bill is printed right when the payment is taken, before the order is saved as paid: ask the server for the stamps with THIS order counted as paid (otherwise a first/next stamp shows one too low)
     var PAID_MODES = { CASH: 1, UPI: 1, CARD: 1, PAID: 1, RAZORPAY: 1 };
