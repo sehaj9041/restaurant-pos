@@ -239,18 +239,24 @@ setTimeout(async () => {
   const q = (sql, params) => new Promise((resolve, reject) => db.all(sql, params || [], (e, rows) => e ? reject(e) : resolve(rows)));
   try {
     const list = await q("SELECT name FROM uploaded_files WHERE mime ~* '^image/(png|jpe?g|webp)$' AND length(data) > 150000 ORDER BY length(data) DESC");
-    let before = 0, after = 0, n = 0;
+    // photos of the kiosk welcome slideshow fill the whole screen: keep them at 1920px, everything else 900px
+    let welcome = '';
+    try { welcome = String(((await q("SELECT config FROM settings WHERE id = 1"))[0] || {}).config || ''); } catch (e) { welcome = ''; }
+    let before = 0, after = 0, n = 0, failed = 0;
     for (const r of list) {
-      const [f] = await q("SELECT data FROM uploaded_files WHERE name = ?", [r.name]);
-      if (!f) continue;
-      const out = await sharp(f.data).rotate().resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
-      if (out.length >= f.data.length * 0.9) continue;
-      await q("UPDATE uploaded_files SET mime = 'image/webp', data = ? WHERE name = ? RETURNING name", [out, r.name]);
-      const c = uploadCache.get(r.name); if (c) { uploadCacheBytes -= c.data.length; uploadCache.delete(r.name); }
-      before += f.data.length; after += out.length; n++;
+      try { // one bad file must not stop the rest
+        const [f] = await q("SELECT data FROM uploaded_files WHERE name = ?", [r.name]);
+        if (!f) continue;
+        const px = welcome.includes(r.name) ? 1920 : 900;
+        const out = await sharp(f.data).rotate().resize({ width: px, height: px, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+        if (out.length >= f.data.length * 0.9) continue;
+        await q("UPDATE uploaded_files SET mime = 'image/webp', data = ? WHERE name = ? RETURNING name", [out, r.name]);
+        const c = uploadCache.get(r.name); if (c) { uploadCacheBytes -= c.data.length; uploadCache.delete(r.name); }
+        before += f.data.length; after += out.length; n++;
+      } catch (e) { failed++; console.error('[images] ' + r.name + ' compress fail:', e.message); }
       await new Promise(ok => setTimeout(ok, 200));
     }
-    if (n) console.log('[images] ' + n + ' purani images compress hui: ' + (before / 1048576).toFixed(1) + ' MB -> ' + (after / 1048576).toFixed(1) + ' MB');
+    if (n || failed) console.log('[images] ' + n + ' purani images compress hui: ' + (before / 1048576).toFixed(1) + ' MB -> ' + (after / 1048576).toFixed(1) + ' MB' + (failed ? ' (' + failed + ' fail)' : ''));
   } catch (e) { console.error('[images] auto-compress fail:', e.message); }
 }, 30000);
 const uploadExcel = multer({ dest: 'uploads/' });
