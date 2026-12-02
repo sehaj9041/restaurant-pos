@@ -1828,6 +1828,21 @@
       printKioskBill({ orderId: 'TEST', token_no: 'TEST' }, { items: [{ name: 'Test Item', qty: 1, price: 100, notes: '' }], subtotal: 100, gst: 5, total: 105, order_type: 'Dine-In', payment_mode: 'TEST' }, true);
     }
 
+    // Stamp card block for the printed bill: where the customer stands after THIS order (same logic as the done screen). null = nothing to print.
+    function kioskStampBill(o) {
+      const st = kioskStamp; if (!st || !st.enabled) return null;
+      const c = st.normal || st, n = Number(c.orders_needed) || 0; if (!n) return null;
+      const total = Number(o.total) || 0, minO = Number(c.min_order) || 0, used = !!(kioskPromo && kioskPromo.stampLine);
+      const counts = total >= minO && total > 0 && !(c.max_order && total >= c.max_order);
+      const left = c.available - (used && (c.free_items || []).some(i => i.id === kioskPromo.stampLine.id) ? 1 : 0);
+      const now = left > 0 ? n : Math.min(n, c.progress + (counts ? 1 : 0));
+      const names = (c.free_items || []).map(i => String(i.name || '')).filter(Boolean).slice(0, 4).join(', ');
+      if (left > 0 || now >= n) return { big: 'FREE ITEM UNLOCKED!', lines: ['Use it on your next order'] };
+      const lines = [];
+      if (!counts && minO > 0) lines.push('Stamp on orders of Rs ' + minO + '+');
+      lines.push((n - now) + ' more stamp' + (n - now > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item'));
+      return { big: now + '/' + n + ' ' + '\u25CF'.repeat(now) + '\u25CB'.repeat(Math.max(0, n - now)), dots: now, n, lines };
+    }
     // Plain-text bill for RawBT (thermal printers don't have the rupee glyph, so "Rs")
     function kioskBillText(data, o, width) {
       const s = kioskStoreCfg, c = kioskReceiptCfg;
@@ -1861,6 +1876,7 @@
       out.push(line);
       out.push(center('TOKEN #' + (data.token_no || data.orderId)));
       out.push(line);
+      { const sb = kioskStampBill(o); if (sb) { out.push(center('STAMP CARD')); out.push(center(sb.big.replace(/[\u25CF\u25CB]/g, c => c === '\u25CF' ? '*' : 'o'))); sb.lines.forEach(l => out.push(center(l))); out.push(line); } }
       out.push(lr('Order: #' + data.orderId, String(o.order_type).toUpperCase()));
       out.push('Date: ' + new Date().toLocaleDateString('en-IN') + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
       out.push(line);
@@ -1922,6 +1938,7 @@
         ${s.phone ? `<div class="center" style="font-size:11px">Ph: ${esc(s.phone)}</div>` : ''}
         ${s.gstin ? `<div class="center" style="font-size:11px">GSTIN: ${esc(s.gstin)}</div>` : ''}`}
         <div class="token">TOKEN #${esc(data.token_no || data.orderId)}</div>
+        ${(() => { const sb = kioskStampBill(o); return sb ? '<div style="text-align:center;margin:4px 0;border:1.5px solid #000;padding:3px 2px"><div style="font-size:11px;font-weight:900;letter-spacing:1px">STAMP CARD</div><div style="font-size:22px;font-weight:900;line-height:1.15">' + esc(sb.big) + '</div>' + sb.lines.map(l => '<div style="font-size:11px;font-weight:700">' + esc(l) + '</div>').join('') + '</div>' : ''; })()}
         <div class="row"><span>Order: #${esc(data.orderId)}</span><span>(${esc(String(o.order_type).toUpperCase())})</span></div>
         <div>Date: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</div>
         <div class="divider"></div>
