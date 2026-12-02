@@ -171,7 +171,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     && (S.all_day ? (!S.days.length || S.days.includes(numOr(r.dow))) : inBonusWindow({ bonus_enabled: true, bonus_start: S.start, bonus_end: S.end, bonus_days: S.days }, numOr(r.hh), numOr(r.mm), numOr(r.dow)));
 
   // Stamps come from the orders themselves (any source, phone needed): fully paid, not complimentary (an order that took a free item still earns its own stamp).
-  async function stampStatus(phone, S, excludeId = 0, card = 1) {
+  // assumePaidId: an order being paid right now (POS bill printed at settlement, before the payment is saved): counts as fully paid
+  async function stampStatus(phone, S, excludeId = 0, card = 1, assumePaidId = 0) {
     phone = cleanPhone(phone);
     const base = { enabled: S.enabled, orders_needed: S.orders_needed, start: S.start, end: S.end, all_day: S.all_day, days: S.days, min_order: S.min_order, redeem_min: S.redeem_min, free_items: [], stamps: 0, progress: 0, earned: 0, used: 0, available: 0 };
     if (S.enabled) base.free_items = await stampFreeItems(S);
@@ -179,7 +180,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     const rows = await dbAllAsync(`SELECT ${ledgerCols}, COALESCE(stamp_redeemed, 0) AS stamp_redeemed FROM orders WHERE RIGHT(customer_phone, 10) = ? AND id <> ? AND UPPER(COALESCE(status, '')) NOT IN ${DEAD_STATUS}`, [phone, excludeId]);
     const P = card === 1 ? await stampConfig(2) : null; // an order big enough for the premium card counts only there, not on the normal card
     let stamps = 0, used = 0;
-    for (const r of rows) {
+    for (let r of rows) {
+      if (assumePaidId && Number(r.id) === assumePaidId) r = Object.assign({}, r, { paid_amount: r.total });
       if (Math.floor(numOr(r.stamp_redeemed)) === card) used += 1; // orders.stamp_redeemed holds the card number (1 regular, 2 premium) of the free item the order took
       if (P && P.enabled && stampOk(r, P)) continue;
       if (stampOk(r, S)) stamps++;
@@ -192,11 +194,11 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
   }
 
   // What the ordering screens read: card 1's numbers, but available / free_items / redeem_min cover whichever cards have a free item waiting; card 2's own progress is in `premium`.
-  async function stampStatusAll(phone, excludeId = 0) {
+  async function stampStatusAll(phone, excludeId = 0, assumePaidId = 0) {
     const S1 = await stampConfig(1), S2 = await stampConfig(2);
-    const a = await stampStatus(phone, S1, excludeId, 1);
+    const a = await stampStatus(phone, S1, excludeId, 1, assumePaidId);
     if (!S2.enabled) return a;
-    const b = await stampStatus(phone, S2, excludeId, 2);
+    const b = await stampStatus(phone, S2, excludeId, 2, assumePaidId);
     if (!S1.enabled) return b;
     const out = Object.assign({}, a, { normal: Object.assign({}, a, { max_order: S2.min_order }), premium: b }); // normal / premium = each card on its own (progress screens); top level = pickers
     const live = [a, b].filter(x => x.available > 0);
@@ -526,7 +528,11 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
   });
 
   app.get('/api/stamps/:phone', async (req, res) => {
-    try { res.json(await stampStatusAll(req.params.phone)); }
+    try {
+      const bill = Number(req.query.bill) || 0; // asked for a bill print: counter (POS) orders earn no stamps, so no stamp line is printed on their bill
+      if (bill) { const r = (await dbAllAsync('SELECT source FROM orders WHERE id = ?', [bill]))[0]; if (!r || !r.source) return res.json({ enabled: false }); }
+      res.json(await stampStatusAll(req.params.phone, 0, Number(req.query.paying) || 0));
+    }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.get('/api/loyalty-admin/stamps', async (req, res) => { try { res.json(await stampConfig(Number(req.query.card) === 2 ? 2 : 1)); } catch (e) { res.status(500).json({ error: e.message }); } });

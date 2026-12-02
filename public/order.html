@@ -1872,6 +1872,7 @@
       if (!id || !phone) return toast('Order nahi mila', true);
       trackCtx = { id, phone };
       trackPrev = null;
+      if (!stampSt) { try { loadCkLoyalty(); } catch (e) {} } // first order of a new customer: the profile exists only now
       const bn = document.getElementById('trackBanner');
       if (banner) { document.getElementById('trackBannerToken').innerText = '#' + banner.token; document.getElementById('trackBannerSummary').innerText = banner.summary || ''; bn.classList.remove('hidden'); }
       else bn.classList.add('hidden');
@@ -2163,6 +2164,17 @@
       }).catch(() => { list.innerHTML = '<div class="text-center py-10 text-rose-500 text-xs font-bold">Orders load nahi ho paaye. Dobara try karein.</div>'; });
     }
 
+    // While the order is running: its stamp is not counted yet (it needs payment / delivery to complete), so say that instead of leaving "0/5" unexplained
+    function trackStampNote(o) {
+      const st = stampSt; if (!st || !st.enabled) return '';
+      const c = st.normal || st, n = Number(c.orders_needed) || 0, minO = Number(c.min_order) || 0, bill = Math.max(Number(o.total) || 0, Number(o.subtotal) || 0);
+      if (!n || c.progress === undefined || c.available > 0) return '';
+      let msg;
+      if (bill < minO) msg = `Stamp ke liye ₹${minO} ya zyada ka order chahiye (is order par stamp nahi judega).`;
+      else if (st.premium && st.premium.enabled && st.max_order && bill >= st.max_order) msg = 'Is order ka stamp Premium card me judega, payment / delivery complete hone ke baad.';
+      else msg = `Is order ka stamp payment / delivery complete hone ke baad judega (${Math.min(n, c.progress + 1)}/${n}).`;
+      return `<div class="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800">🎟 ${msg}</div>`;
+    }
     // Order finished: where the customer stands on the stamp card now (fresh from the server, so this order is counted)
     function loadTrackStamp(card) {
       const p = getProfile(); if (!p || !p.token || !card) return;
@@ -2206,6 +2218,7 @@
         }).join('') + (o.state === 'done' && o.feedback_url
           ? (o.feedback_done ? '<div class="text-center text-xs font-black text-emerald-600 pt-2">✓ Aapka feedback mil gaya, shukriya!</div>'
             : `<a href="${esc(o.feedback_url)}&back=1" class="block text-center bg-amber-500 hover:bg-amber-600 text-white font-black text-sm py-3 rounded-xl mt-3">⭐ Order kaisa laga? Rate karein</a>`) : '');
+        if (o.state !== 'done') { const sn = trackStampNote(o); if (sn) card.insertAdjacentHTML('beforeend', sn); }
         if (o.state === 'done') { clearInterval(trackTimer); loadTrackStamp(card); }
       }
       document.getElementById('trackDetails').innerHTML =
