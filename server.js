@@ -266,7 +266,9 @@ app.post('/api/upload', upload.single('image'), async (req, res) => {
   let ext = path.extname(req.file.originalname), mime = req.file.mimetype, buf = req.file.buffer;
   // Kiosk/website par tile chhote dikhte hain: bade photo ko 900px WebP bana do (GIF/SVG/video jaisa tha waisa)
   if (/^image\/(png|jpe?g|webp)$/i.test(mime)) {
-    try { buf = await sharp(buf).rotate().resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer(); ext = '.webp'; mime = 'image/webp'; }
+    // kind=welcome: the kiosk welcome slideshow fills the whole screen, so it keeps 1920px (menu photos / logos stay 900px)
+    const px = (req.body && req.body.kind) === 'welcome' ? 1920 : 900;
+    try { buf = await sharp(buf).rotate().resize({ width: px, height: px, fit: 'inside', withoutEnlargement: true }).webp({ quality: px > 900 ? 85 : 80 }).toBuffer(); ext = '.webp'; mime = 'image/webp'; }
     catch (e) { console.error('image resize failed, original save kiya:', e.message); buf = req.file.buffer; }
   }
   const name = Date.now() + '-' + Math.round(Math.random() * 1E9) + ext;

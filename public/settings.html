@@ -1199,7 +1199,7 @@
         if (!isVideo && !isImage) { toast(f.name + ': sirf MP4/WebM video ya PNG/JPG/WebP photo', true); continue; }
         if (f.size > 25 * 1024 * 1024) { toast(f.name + ': 25 MB se chhoti honi chahiye', true); continue; }
         $('kwStatus').innerText = 'Uploading ' + f.name + '...';
-        const fd = new FormData(); fd.append('image', f);
+        const fd = new FormData(); fd.append('kind', 'welcome'); fd.append('image', f); // kind first: the server keeps these at 1920px
         try {
           const r = await fetch('/api/upload', { method: 'POST', body: fd });
           const d = await r.json().catch(() => ({}));
