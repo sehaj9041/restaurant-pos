@@ -36,7 +36,17 @@ function messageFor(o, shaped, st) {
   return null;
 }
 
-function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
+// Stamp card line added to the "delivered / ready" push: where the customer stands now
+function stampLine(d) {
+  if (!d || !d.enabled) return '';
+  const n = Number(d.orders_needed) || 0;
+  if (d.available > 0) return '🎁 Aapka FREE item ready hai! Agle order me chuniye.';
+  if (!n || d.progress === undefined) return '';
+  const left = n - d.progress;
+  return left === 1 ? `🔥 Aapke ${d.progress}/${n} stamps hain. Bas 1 order aur → FREE item!` : `🎟 Aapke ${d.progress}/${n} stamps hain. ${left} order aur → FREE item.`;
+}
+
+function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatus }) {
   dbAllAsync(`CREATE TABLE IF NOT EXISTS push_tokens (token TEXT PRIMARY KEY, phone TEXT NOT NULL, platform TEXT DEFAULT 'ios', updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`, [])
     .then(() => dbAllAsync('CREATE INDEX IF NOT EXISTS push_tokens_phone ON push_tokens (phone)', []))
     .catch(e => console.error('push_tokens table error:', e.message));
@@ -104,6 +114,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder }) {
         if (first && Number(o.age_s) > 1800) continue;  // old order seen for the first time (e.g. token just registered): remember it, do not replay old updates
         console.log(`[PUSH] order #${o.id} -> ${st.key}`);
         const msg = messageFor(o, shaped, st);
+        if (msg && st.key === 'done' && stampStatus) { try { const sl = stampLine(await stampStatus(o.ph)); if (sl) msg.body += ' ' + sl; } catch (e) { /* stamp line is a bonus: never block the push */ } }
         if (msg) await send(o.ph, msg, o.id).catch(e => console.error('[PUSH] send:', e.message));
       }
     } catch (e) { console.error('[PUSH] poll:', e.message); }

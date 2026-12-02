@@ -56,6 +56,8 @@
     </div>
   </div>
 
+  <div id="foot" class="foot" style="display:none"><div><div class="t1" id="footT1"></div><div class="t2" id="footT2"></div></div></div>
+
   <!-- Desktop browsers block sound until someone clicks once (the Android TV app skips this) -->
   <div id="gate"><button id="gateBtn" onclick="enableSound()">&#128266; Tap to start (sound on)</button></div>
 
@@ -166,6 +168,19 @@
     fetch('/api/token-display', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) render(d); }).catch(function () {});
   }
   setInterval(poll, 3000); poll();
+  // Stamp card offer strip at the bottom (the owner's real free items), refreshed every 10 minutes
+  function loadOffer() {
+    fetch('/api/loyalty-info', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var st = d && d.stamp && d.stamp.enabled ? d.stamp : null, el = $('foot');
+      if (!st) { el.style.display = 'none'; return; }
+      var names = [], l = st.free_items || [], i;
+      for (i = 0; i < l.length && i < 4; i++) if (l[i].name) names.push(l[i].name);
+      $('footT1').innerText = '\uD83C\uDF81 ' + st.orders_needed + ' ORDER = 1 FREE ITEM';
+      $('footT2').innerText = (names.length ? 'Inme se ek FREE: ' + names.join(', ') + (l.length > 4 ? ' +' + (l.length - 4) + ' aur' : '') + '. ' : '') + 'Website/app pe apne number se login karein.' + (Number(st.min_order) > 0 ? ' (\u20B9' + st.min_order + '+ ke order par 1 stamp)' : '');
+      el.style.display = '-webkit-flex'; el.style.display = 'flex';
+    }).catch(function () {});
+  }
+  loadOffer(); setInterval(loadOffer, 600000);
   function tick() { var n = new Date(), h = n.getHours(), m = n.getMinutes(); $('clock').innerText = ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + (h >= 12 ? ' PM' : ' AM'); }
   setInterval(tick, 1000); tick();
 

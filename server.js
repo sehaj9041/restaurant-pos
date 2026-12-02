@@ -2631,7 +2631,7 @@ async function saveSettingsConfig(patch) {
   await dbAllAsync(`INSERT INTO settings (id, config) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET config = excluded.config RETURNING id`, [JSON.stringify(cfg)]);
 }
 engagement = require('./engagement').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk });
-require('./pushNotify').register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder });
+require('./pushNotify').register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatus: (phone) => engagement.stampStatusAll(phone) });
 require('./paytmUpi').register(app, { dbAllAsync, createOrderHandler, computeDiscount: (a) => engagement.computeDiscount(a), discountPasswordOk }); require('./razorpayPay').register(app, { dbAllAsync, createOrderHandler, extraMarkPaid: tableQrApi.markBillPaid });
 // Purane link (jaise TadkaTech ki installed home-screen app ka /vishal_foodiez/... ya /menu) par "Cannot GET" ki jagah customer menu kholo.
 // Sirf browser page-navigation: /api, /uploads aur extension wali files (js/css/img) ko nahi chhedta.

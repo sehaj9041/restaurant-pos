@@ -823,7 +823,7 @@ else location.replace(isA?(a||o):o);
     } catch (e) { console.error('Promo (edit) error:', e.message); res.status(500).json({ error: 'Coupon / points check nahi ho paaya' }); }
   }
 
-  return { computeDiscount, applyPromoToOrderEdit, feedbackInfo };
+  return { computeDiscount, applyPromoToOrderEdit, feedbackInfo, stampStatusAll };
 }
 
 module.exports = { register, simulateLoyalty };

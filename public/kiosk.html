@@ -29,6 +29,8 @@
     .tile:active { transform: scale(.97); }
     .tile.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgba(217,83,30,.3); }
     .screen { position: absolute; inset: 0; animation: screenIn .24s ease-out; }
+    @keyframes stampPulse { 0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 50% { transform: scale(1.025); box-shadow: 0 0 0 12px rgba(52,211,153,0); } }
+    .stamp-pulse { animation: stampPulse 2.2s ease-in-out infinite; }
     @keyframes screenIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
     @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
     .bump { animation: bump .45s ease-out; }
@@ -119,6 +121,7 @@
       </div>
       <div id="idleMedia" class="hidden absolute inset-0 bg-black"></div>
       <div class="absolute inset-x-0 bottom-0 pb-8 px-6 grid grid-cols-2 gap-4">
+        <div id="welcomeStamp" class="hidden col-span-2"></div>
         <button onclick="startKioskOrderWithMode('Dine-In')" class="bg-white text-[var(--ink)] font-black rounded-3xl py-1 px-3 text-[clamp(2rem,6.5vw,3.75rem)] leading-none shadow-2xl pop active:scale-95 transition-transform flex flex-row items-center justify-center gap-2"><svg class="-my-4" style="width:clamp(70px,13vw,130px);height:auto" viewBox="0 0 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="95" cy="150" rx="78" ry="9" fill="#000" opacity=".08"/><ellipse cx="95" cy="136" rx="82" ry="12" fill="#cbd5e1"/><ellipse cx="95" cy="132" rx="82" ry="12" fill="#e5e7eb"/><path d="M28 128C28 70 58 40 95 40s67 30 67 88z" fill="#f59e0b"/><path d="M44 118C46 80 64 58 88 52" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".55"/><path d="M140 70c10 14 14 32 14 56h8c0-26-6-44-22-56z" fill="#d97706" opacity=".6"/><rect x="26" y="124" width="138" height="9" rx="4.5" fill="#d97706"/><circle cx="95" cy="34" r="9" fill="#b45309"/><rect x="91" y="38" width="8" height="8" fill="#b45309"/><path d="M70 22c-4-6 4-8 0-14M95 18c-4-6 4-8 0-14M120 22c-4-6 4-8 0-14" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" fill="none"/></svg>Eat In</button>
         <button onclick="startKioskOrderWithMode('Takeaway')" class="bg-white text-[var(--ink)] font-black rounded-3xl py-1 px-3 text-[clamp(2rem,6.5vw,3.75rem)] leading-none shadow-2xl pop active:scale-95 transition-transform flex flex-row items-center justify-center gap-2"><svg class="-my-4" style="width:clamp(90px,17vw,170px);height:auto" viewBox="0 10 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="95" cy="152" rx="66" ry="9" fill="#000" opacity=".08"/><path d="M68 52c0-26 54-26 54 0" stroke="#92400e" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M42 52h106l10 94a6 6 0 0 1-6 7H38a6 6 0 0 1-6-7z" fill="#d6a15c"/><path d="M42 52h106l3 28H39z" fill="#e4b676"/><path d="M148 52l10 94a6 6 0 0 1-6 7h-22l8-101z" fill="#b9853f" opacity=".55"/><rect class="pack-label" x="58" y="84" width="74" height="52" rx="8" fill="#fff" opacity=".95"/><image class="pack-logo" display="none" x="38" y="68" width="114" height="80" preserveAspectRatio="xMidYMid meet" href=""/><text class="pack-text" x="95" y="115" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="18" fill="#b45309">PACK</text>
           </svg>Pack</button>
@@ -1261,7 +1264,44 @@
     }
     function closePhoneStep(backToTray) {
       $('phoneModal').classList.add('hidden');
+      if (phoneWelcomeMode) { phoneWelcomeMode = false; $('phoneModal').style.zIndex = ''; if (!welcomeStamp) kioskPhone = ''; return; } // cancelled on the welcome screen
       if (backToTray) $('trayReviewModal').classList.remove('hidden');
+    }
+    // Optional on the welcome screen: the customer enters their number to see their own stamps. The number is kept, so checkout shows it pre-filled.
+    let phoneWelcomeMode = false, welcomeStamp = null; // welcomeStamp = /api/stamps/<phone> answer for that number
+    function openWelcomePhone() {
+      phoneWelcomeMode = true; kioskPhone = '';
+      $('phoneErr').innerText = '';
+      renderPhone();
+      $('phoneModal').style.zIndex = '60'; // the welcome screen is z-50, above the normal phone step
+      $('phoneModal').classList.remove('hidden');
+    }
+    function finishWelcomePhone() {
+      phoneWelcomeMode = false; $('phoneModal').classList.add('hidden'); $('phoneModal').style.zIndex = '';
+      fetch('/api/stamps/' + kioskPhone).then(r => r.ok ? r.json() : null).catch(() => null).then(st => { welcomeStamp = st && st.enabled ? st : { enabled: false }; renderWelcomeStamp(); });
+    }
+    function changeWelcomePhone() { welcomeStamp = null; kioskPhone = ''; renderWelcomeStamp(); openWelcomePhone(); }
+    function welcomeNames(st) {
+      const l = ((st && st.free_items) || (stampOffer && stampOffer.free_items) || []).map(i => String(i.name || '').replace(/</g, '&lt;')).filter(Boolean);
+      return l.slice(0, 4).join(', ') + (l.length > 4 ? ' +' + (l.length - 4) + ' more' : '');
+    }
+    // Big pulsing stamp card on the welcome screen (above Eat In / Pack): the offer, or the customer's own progress once they entered a number
+    function renderWelcomeStamp() {
+      const el = $('welcomeStamp'), o = stampOffer;
+      if (!el) return;
+      if (!o) { el.classList.add('hidden'); return; }
+      el.classList.remove('hidden');
+      const box = (inner) => '<div class="stamp-pulse rounded-2xl px-4 py-3 text-center" style="background:#ecfdf5;border:3px solid #34d399;color:#064e3b">' + inner + '</div>';
+      const ws = welcomeStamp && welcomeStamp.enabled ? (welcomeStamp.normal || welcomeStamp) : null;
+      if (ws) {
+        const n = ws.orders_needed, left = n - ws.progress, names = welcomeNames(ws), tail = '<div class="text-xs font-bold opacity-70 mt-1">Number ending ' + String(kioskPhone).slice(-4) + ' &bull; <span onclick="changeWelcomePhone()" style="text-decoration:underline">Not you?</span></div>';
+        if (welcomeStamp.available > 0) { el.innerHTML = box('<div class="text-2xl font-black">&#127873; You have a FREE item waiting!</div><div class="text-sm font-bold mt-0.5">Choose it at checkout' + (names ? ': ' + names : '') + '</div>' + tail); return; }
+        el.innerHTML = box('<div class="text-sm font-black tracking-wide">YOUR STAMP CARD</div><div class="text-3xl font-black leading-tight">' + ws.progress + ' / ' + n + ' <span class="tracking-widest" style="color:#059669">' + '&#9679;'.repeat(ws.progress) + '&#9675;'.repeat(Math.max(0, n - ws.progress)) + '</span></div><div class="text-sm font-bold mt-0.5">' + left + ' more order' + (left > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item') + '</div>' + tail);
+        return;
+      }
+      const names = welcomeNames(o);
+      el.innerHTML = box('<div class="text-2xl font-black leading-tight">&#127873; ' + o.orders_needed + ' ORDERS = 1 FREE ITEM</div>' + (names ? '<div class="text-sm font-bold mt-0.5">Choose from: ' + names + '</div>' : '') +
+        '<button onclick="openWelcomePhone()" class="mt-2 rounded-xl px-5 py-2 text-base font-black" style="background:#059669;color:#fff">Check my stamps &rsaquo;</button>');
     }
     function phoneKey(k) {
       $('phoneErr').innerText = '';
@@ -1272,6 +1312,7 @@
     }
     function submitPhoneStep() {
       if (!/^[6-9]\d{9}$/.test(kioskPhone)) { $('phoneErr').innerText = 'Please enter a valid 10-digit mobile number'; return; }
+      if (phoneWelcomeMode) return finishWelcomePhone();
       closePhoneStep(false);
       openPointsStep();
     }
@@ -2190,6 +2231,7 @@
       fetch('/api/loyalty-info').then(r => r.ok ? r.json() : null).then(d => {
         stampOffer = d && d.stamp && d.stamp.enabled ? d.stamp : null;
         [['stampBannerMenu', false], ['stampBannerMode', true]].forEach(([id, big]) => { const el = $(id); el.innerHTML = stampBannerHtml(big); el.classList.toggle('hidden', !stampOffer); });
+        renderWelcomeStamp();
       }).catch(() => {});
     }
     window.addEventListener('load', loadStampBanner);
@@ -2221,7 +2263,8 @@
     function resetKioskSession() {
       if (upiPaytmId) cancelUpiPayment();
       kioskTray = [];
-      kioskPhone = '';
+      kioskPhone = ''; welcomeStamp = null; phoneWelcomeMode = false; $('phoneModal').style.zIndex = '';
+      loadStampBanner(); // also redraws the welcome stamp card for the next customer
       kioskPromo = null; pointsCode = ''; pointsAmount = ''; pointsOffer = null; kioskLoyalty = null; kioskStamp = null; stampPick = 0;
       selectedMenuItem = null;
       selectedVariation = null;

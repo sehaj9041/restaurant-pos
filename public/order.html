@@ -393,6 +393,13 @@
     </div>
   </div>
 
+  <div id="stampWelcomeModal" class="hidden fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" onclick="if (event.target === this) closeStampWelcome()">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-3 max-h-[85vh] flex flex-col">
+      <div class="shrink-0 text-center"><div class="text-4xl">🎁</div><h3 class="font-black text-gray-900 text-base mt-1">Aapka Stamp Card</h3></div>
+      <div id="stampWelcomeBody" class="overflow-y-auto min-h-0"></div>
+      <button onclick="closeStampWelcome()" class="shrink-0 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-2.5 rounded-xl text-sm">Menu dekhein</button>
+    </div>
+  </div>
   <div id="stampShortModal" class="hidden fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-3 max-h-[85vh] flex flex-col">
       <div class="shrink-0 text-center"><div class="text-4xl">🎁</div><h3 id="stampShortTitle" class="font-black text-gray-900 text-base mt-1"></h3><p id="stampShortInfo" class="text-xs font-bold text-gray-600 mt-1"></p></div>
@@ -684,7 +691,17 @@
       window.scrollTo(0, 0);
       spy();
       quoteIfNeeded();
+      showStampWelcome();
     }
+    // After Delivery / Takeaway is chosen: the logged-in customer's stamp progress + the free items they are collecting for (not again within 30 min)
+    let stampWelcomeAt = 0;
+    function showStampWelcome() {
+      if (!stampSt || Date.now() - stampWelcomeAt < 30 * 60 * 1000) return;
+      stampWelcomeAt = Date.now();
+      document.getElementById('stampWelcomeBody').innerHTML = stampProgHtml(stampSt, 0, true);
+      document.getElementById('stampWelcomeModal').classList.remove('hidden');
+    }
+    function closeStampWelcome() { document.getElementById('stampWelcomeModal').classList.add('hidden'); }
     function backToLanding() {
       if (viewOnly) { viewOnly = false; renderMenu(); }
       document.getElementById('app').classList.add('hidden');
@@ -1248,13 +1265,19 @@
       var prem = st.premium && st.premium.enabled ? st.premium : null;
       return stampProgOne(st.normal || st, bill, menu) + (prem ? '<div class="mt-2"></div>' + stampProgOne(prem, bill, menu).split('🍽 Stamp card').join('👑 Premium card') : '');
     }
+    // "Crispy Burger, Wrap, Fries me se ek FREE": the real free items (max 4) instead of a vague "1 FREE item"
+    function stampNames(st) {
+      const l = ((st && st.free_items) || []).map(i => i.name).filter(Boolean);
+      if (!l.length) return '1 FREE item';
+      return l.slice(0, 4).join(', ') + (l.length > 4 ? ' +' + (l.length - 4) + ' aur' : '') + ' me se ek FREE';
+    }
     function stampProgOne(st, bill, menu) {
       bill = Math.round((Number(bill) || 0) * 1.05); // stamp / free-item limits count the bill with GST too (items alone reaching the limit also qualifies)
       if (!st) return '';
       const n = st.orders_needed, minO = Number(st.min_order) || 0, minR = Number(st.redeem_min) || 0;
       const ready = st.available > 0 && (!minR || bill >= minR); // when the free item can be picked now, the picker below shows the list
       const box = (head, msg, tone) => `<div class="rounded-xl bg-${tone}-50 border border-${tone}-200 px-3 py-2 text-left"><div class="text-xs font-black text-${tone}-900">${head}</div><div class="text-[11px] font-bold text-${tone}-800 mt-1">${msg}</div>${ready ? '' : stampFreeChips(st)}</div>`;
-      if (st.progress === undefined) return box(`🍽 Stamp card: ${n} orders = 1 FREE item`, minO > 0 ? `₹${minO} ya zyada ke har paid order par 1 stamp. Apna number verify karke progress dekhein.` : 'Har paid order par 1 stamp. Apna number verify karke progress dekhein.', 'emerald');
+      if (st.progress === undefined) return box(`🍽 Stamp card: ${n} orders = 1 FREE item`, `${n} order karo, ${stampNames(st)}! ` + (minO > 0 ? `₹${minO} ya zyada ke har paid order par 1 stamp. ` : 'Har paid order par 1 stamp. ') + 'Apna number verify karke progress dekhein.', 'emerald');
       const dots = '●'.repeat(st.progress) + '○'.repeat(Math.max(0, n - st.progress)), head = `🍽 Stamp card: ${st.progress}/${n} <span class="tracking-widest text-emerald-600">${dots}</span>`;
       if (st.available > 0) {
         if (!minR || bill >= minR) return box(head, (menu ? '🎁 Aapka FREE item ready hai! Checkout par apna item chunein.' : '🎁 Aapka FREE item ready hai! Neeche list se chunein.'), 'emerald');
@@ -1262,8 +1285,8 @@
       }
       if (st.max_order && bill >= st.max_order) return box(head, '👑 Is bade bill se Premium card ka stamp milega (is card ka nahi).', 'emerald');
       const counts = bill > 0 && bill >= minO;
-      if (counts) return box(head, st.progress + 1 >= n ? '✅ Is order ke baad aapka FREE item unlock ho jayega!' : `✅ Is order se stamp milega (${st.progress + 1}/${n}). ${n - st.progress - 1} aur → 1 FREE item.`, 'emerald');
-      return box(head, minO > 0 ? `Stamp ke liye ₹${minO} ya zyada ka order karein${bill > 0 ? ' (₹' + Math.ceil(minO - bill) + ' aur)' : ''}. ${n - st.progress} stamp aur → 1 FREE item.` : `${n - st.progress} order aur → 1 FREE item.`, 'emerald');
+      if (counts) return box(head, st.progress + 1 >= n ? '✅ Is order ke baad aapka FREE item unlock ho jayega!' : `✅ Is order se stamp milega (${st.progress + 1}/${n}). ${n - st.progress - 1} aur → ${stampNames(st)}.`, 'emerald');
+      return box(head, minO > 0 ? `Stamp ke liye ₹${minO} ya zyada ka order karein${bill > 0 ? ' (₹' + Math.ceil(minO - bill) + ' aur)' : ''}. ${n - st.progress} stamp aur → ${stampNames(st)}.` : `${n - st.progress} order aur → ${stampNames(st)}.`, 'emerald');
     }
     // Most points this cart can redeem (balance, min points and "max % of bill" all respected); 0 = not possible
     function maxPoints() {
@@ -2140,6 +2163,17 @@
       }).catch(() => { list.innerHTML = '<div class="text-center py-10 text-rose-500 text-xs font-bold">Orders load nahi ho paaye. Dobara try karein.</div>'; });
     }
 
+    // Order finished: where the customer stands on the stamp card now (fresh from the server, so this order is counted)
+    function loadTrackStamp(card) {
+      const p = getProfile(); if (!p || !p.token || !card) return;
+      fetch('/api/loyalty/my', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: p.phone, token: p.token }) })
+        .then(r => r.ok ? r.json() : null).then(d => {
+          if (!d || !d.stamp || !d.stamp.enabled || card.querySelector('.vf-track-stamp')) return;
+          stampSt = d.stamp; stampCk = stampSt.available > 0 ? stampSt : null;
+          const div = document.createElement('div'); div.className = 'vf-track-stamp pt-3';
+          div.innerHTML = stampProgHtml(d.stamp, 0, true); card.appendChild(div);
+        }).catch(() => {});
+    }
     function renderTrack(o) {
       const isDel = /delivery/i.test(o.order_type);
       const isTake = /takeaway|pickup/i.test(o.order_type);
@@ -2172,7 +2206,7 @@
         }).join('') + (o.state === 'done' && o.feedback_url
           ? (o.feedback_done ? '<div class="text-center text-xs font-black text-emerald-600 pt-2">✓ Aapka feedback mil gaya, shukriya!</div>'
             : `<a href="${esc(o.feedback_url)}&back=1" class="block text-center bg-amber-500 hover:bg-amber-600 text-white font-black text-sm py-3 rounded-xl mt-3">⭐ Order kaisa laga? Rate karein</a>`) : '');
-        if (o.state === 'done') clearInterval(trackTimer);
+        if (o.state === 'done') { clearInterval(trackTimer); loadTrackStamp(card); }
       }
       document.getElementById('trackDetails').innerHTML =
         (o.delivery_address ? `<div><div class="text-[10px] font-black uppercase text-gray-400">Delivery Address</div><div class="font-semibold text-gray-800">${esc(o.delivery_address)}</div></div>` : '') +
