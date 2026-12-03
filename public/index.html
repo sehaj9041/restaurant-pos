@@ -3411,9 +3411,10 @@
       var ord = allActiveOrders.find(function(o) { return o.id === orderId; });
       if (!ord) return;
       posCart = (ord.items || []).map(function(i){ return { name: i.name, qty: i.qty }; });
-      selectedPOSTableId = ord.table_no || ord.order_type;
+      var webDine = /^WEB-\d{10}$/i.test(ord.table_no || ''); // website Dine-In (virtual table WEB-<phone>): print "Website", not the phone-based table name
+      selectedPOSTableId = webDine ? 'Dine-In Website' : (ord.table_no || ord.order_type);
       currentPOSOrderType = ord.order_type;
-      triggerManualKOTDirect(ord.source);
+      triggerManualKOTDirect(webDine ? 'ONLINE' : ord.source);
     }
 
     function actionPrintReceipt(orderId) {
@@ -4418,7 +4419,7 @@
           ${bOn('show_token') ? `<div class="token">TOKEN #${payload.token_no || orderId || '---'}</div>` : ''}
           ${stampBillLine(orderId, Math.max(Number(calc && calc.grandTotal) || 0, Number(calc && calc.subtotal) || 0))}
           <div class="row"><span>Order: #${orderId}</span><span>(${payload.order_type.toUpperCase()})</span></div>
-          ${payload.table_no ? `<div style="font-weight:700;">Table: ${payload.table_no}</div>` : ''}
+          ${payload.table_no ? `<div style="font-weight:700;">${/^WEB-\d{10}$/i.test(payload.table_no) ? 'Dine-In Website' : 'Table: ' + payload.table_no}</div>` : ''}
           ${payload.customer_name && bOn('show_guest') ? `<div>Guest: ${payload.customer_name}</div>` : ''}
           ${payload.customer_phone && bOn('show_customer_phone') ? `<div>Phone: ${payload.customer_phone}</div>` : ''}
           ${payload.customer_address && bOn('show_address') ? `<div>Address: ${String(payload.customer_address).replace(/[&<>]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; })}</div>` : ''}

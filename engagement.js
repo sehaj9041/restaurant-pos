@@ -561,6 +561,52 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       res.json((await stampAfterOrder(id, phone)) || { enabled: false });
     } catch (e) { console.error('[STAMP-AFTER]', e.message); res.json({ enabled: false }); }
   });
+  // ---- Website offers: "Buy N, get M of the same item FREE", only for website orders (Delivery / Takeaway) and website Dine-In ----
+  // Rules live in settings (cfg.web_offers). The free line is added by the server in createOrderHandler, a client can never send one.
+  const normOffer = (o) => {
+    const id = Math.floor(num(o && o.item_id)); if (!(id > 0)) return null;
+    return { item_id: id, buy: Math.min(10, Math.max(1, Math.floor(num(o.buy, 1)))), free: Math.min(10, Math.max(1, Math.floor(num(o.free, 1)))),
+      max_free: Math.min(50, Math.max(0, Math.floor(num(o.max_free, 2)))), active: !(o.active === false || o.active === 0 || o.active === '0') };
+  };
+  async function webOfferRules(onlyActive) {
+    const raw = (await getSettingsConfig()).web_offers;
+    const list = (Array.isArray(raw) ? raw : []).map(normOffer).filter(Boolean).slice(0, 20);
+    return onlyActive ? list.filter(r => r.active) : list;
+  }
+  async function applyWebOffers(items) {
+    const rules = await webOfferRules(true);
+    if (!rules.length || !Array.isArray(items)) return items;
+    let out = items;
+    for (const r of rules) {
+      const lines = items.filter(i => i && i.name !== 'Delivery Charge' && !i.stamp_free && !i.offer_free && Number(i.id || i.menu_id) === r.item_id && num(i.price) > 0);
+      const qty = lines.reduce((t, i) => t + Math.max(0, Math.floor(num(i.qty))), 0);
+      let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
+      if (n < 1) continue;
+      const base = lines.slice().sort((a, b) => num(b.qty) - num(a.qty))[0]; // the line the customer ordered most of: the free ones are the same item / size
+      out = out.concat([{ id: r.item_id, name: base.name + ' (FREE)', qty: n, price: 0, notes: '', is_exempt: base.is_exempt, addons: [], offer_free: true }]);
+    }
+    return out;
+  }
+  app.get('/api/web-offers', async (req, res) => { // public: the website shows the badge and the free line from this
+    try {
+      const rules = await webOfferRules(true);
+      if (!rules.length) return res.json([]);
+      const rows = await dbAllAsync(`SELECT id, name FROM menu WHERE id IN (${rules.map(() => '?').join(',')})`, rules.map(r => r.item_id));
+      res.json(rules.map(r => { const m = rows.find(x => Number(x.id) === r.item_id); return m ? Object.assign({ name: m.name }, r) : null; }).filter(Boolean));
+    } catch (e) { res.json([]); }
+  });
+  app.get('/api/loyalty-admin/web-offers', async (req, res) => { try { res.json(await webOfferRules(false)); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.put('/api/loyalty-admin/web-offers', async (req, res) => {
+    try {
+      const list = (Array.isArray(req.body && req.body.offers) ? req.body.offers : []).map(normOffer).filter(Boolean).slice(0, 20);
+      const ids = [...new Set(list.map(r => r.item_id))];
+      const have = ids.length ? (await dbAllAsync(`SELECT id FROM menu WHERE id IN (${ids.map(() => '?').join(',')})`, ids)).map(r => Number(r.id)) : [];
+      const clean = list.filter(r => have.includes(r.item_id));
+      await saveSettingsConfig({ web_offers: clean });
+      res.json({ success: true, offers: clean });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   app.get('/api/stamps/:phone', async (req, res) => {
     try {
       const bill = Number(req.query.bill) || 0; // asked for a bill print: counter (POS) orders earn no stamps, so no stamp line is printed on their bill
@@ -863,7 +909,7 @@ else location.replace(isA?(a||o):o);
     } catch (e) { console.error('Promo (edit) error:', e.message); res.status(500).json({ error: 'Coupon / points check nahi ho paaya' }); }
   }
 
-  return { computeDiscount, applyPromoToOrderEdit, feedbackInfo, stampStatusAll };
+  return { computeDiscount, applyPromoToOrderEdit, feedbackInfo, stampStatusAll, applyWebOffers };
 }
 
 module.exports = { register, simulateLoyalty };

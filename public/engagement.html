@@ -23,6 +23,7 @@
       <button data-tab="coupons" class="tab px-4 py-2 font-black text-sm">🏷 Coupons</button>
       <button data-tab="loyalty" class="tab px-4 py-2 font-black text-sm">⭐ Loyalty</button>
       <button data-tab="feedback" class="tab px-4 py-2 font-black text-sm">💬 Feedback</button>
+      <button data-tab="offers" class="tab px-4 py-2 font-black text-sm">🎁 Website Offers</button>
     </div>
 
     <!-- COUPONS -->
@@ -173,6 +174,19 @@
     </section>
 
     <!-- FEEDBACK -->
+    <!-- WEBSITE OFFERS -->
+    <section id="tab-offers" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
+        <h2 class="font-black text-gray-800">🎁 Website Offers (jaise Buy 1 Get 1 FREE)</h2>
+        <p class="text-xs text-gray-500 mt-1 mb-3">Ye offer sirf <b>website / app</b> (Delivery, Takeaway) aur <b>website Dine-In</b> orders par lagta hai. Kiosk, POS aur asli table QR par nahi. Free item customer ke cart me apne aap judta hai (server lagata hai).</p>
+        <div id="offerRows" class="space-y-2"></div>
+        <div class="flex gap-2 mt-3">
+          <button onclick="addOfferRow()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-4 py-2 rounded-xl font-black text-sm">+ Offer jodein</button>
+          <button onclick="saveOffers()" class="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-xl font-black text-sm">Save</button>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-feedback" class="hidden space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
@@ -244,7 +258,7 @@
     }
 
     function showTab(name) {
-      ['coupons', 'loyalty', 'feedback'].forEach(function(t) { $('tab-' + t).classList.toggle('hidden', t !== name); });
+      ['coupons', 'loyalty', 'feedback', 'offers'].forEach(function(t) { $('tab-' + t).classList.toggle('hidden', t !== name); });
       document.querySelectorAll('.tab').forEach(function(b) {
         var on = b.dataset.tab === name;
         b.className = 'tab px-4 py-2 font-black text-sm ' + (on ? 'border-b-2 border-orange-500 text-orange-600' : 'text-gray-500');
@@ -252,9 +266,35 @@
       if (name === 'coupons') loadCoupons();
       if (name === 'loyalty') loadLoyalty();
       if (name === 'feedback') loadFeedback();
+      if (name === 'offers') loadOffers();
       location.hash = name;
     }
     document.querySelectorAll('.tab').forEach(function(b) { b.onclick = function() { showTab(b.dataset.tab); }; });
+
+    // ---- website offers (Buy N Get M FREE) ----
+    var offerRules = [], offerMenu = [];
+    function loadOffers() {
+      Promise.all([api('/api/menu?admin=1'), api('/api/loyalty-admin/web-offers')]).then(function(r) {
+        var seen = {}; offerMenu = (r[0] || []).filter(function(i) { if (seen[i.id]) return false; seen[i.id] = 1; return true; }).sort(function(a, b) { return String(a.name).localeCompare(String(b.name)); });
+        offerRules = r[1] || []; renderOffers();
+      }).catch(fail);
+    }
+    function renderOffers() {
+      $('offerRows').innerHTML = offerRules.length ? offerRules.map(function(r, i) {
+        var opts = '<option value="">-- item chunein --</option>' + offerMenu.map(function(m) { return '<option value="' + m.id + '"' + (Number(m.id) === Number(r.item_id) ? ' selected' : '') + '>' + esc(m.name) + ' (₹' + esc(m.price) + ')</option>'; }).join('');
+        var num = function(f, v, min, w) { return '<input type="number" min="' + min + '" value="' + v + '" onchange="offerRules[' + i + '].' + f + ' = Number(this.value)" class="border rounded-lg px-2 py-1.5 text-sm ' + w + '">'; };
+        return '<div class="flex flex-wrap items-center gap-2 border rounded-xl p-3 bg-gray-50"><select onchange="offerRules[' + i + '].item_id = Number(this.value)" class="border rounded-lg px-2 py-1.5 text-sm min-w-[220px] flex-1">' + opts + '</select>' +
+          '<span class="text-xs font-bold text-gray-600">Khareedo</span>' + num('buy', r.buy, 1, 'w-16') + '<span class="text-xs font-bold text-gray-600">Free milega</span>' + num('free', r.free, 1, 'w-16') +
+          '<span class="text-xs font-bold text-gray-600">Max free / order</span>' + num('max_free', r.max_free, 0, 'w-16') + '<span class="text-[10px] text-gray-400">(0 = bina limit)</span>' +
+          '<label class="flex items-center gap-1 text-xs font-bold"><input type="checkbox"' + (r.active !== false ? ' checked' : '') + ' onchange="offerRules[' + i + '].active = this.checked"> Chalu</label>' +
+          '<button onclick="offerRules.splice(' + i + ', 1); renderOffers()" class="text-rose-600 font-black text-sm px-2">✕</button></div>';
+      }).join('') : '<p class="text-sm text-gray-400">Abhi koi offer nahi. "+ Offer jodein" dabayein.</p>';
+    }
+    function addOfferRow() { offerRules.push({ item_id: 0, buy: 1, free: 1, max_free: 2, active: true }); renderOffers(); }
+    function saveOffers() {
+      var rules = offerRules.filter(function(r) { return Number(r.item_id) > 0; });
+      api('/api/loyalty-admin/web-offers', 'PUT', { offers: rules }).then(function(d) { offerRules = d.offers || []; renderOffers(); (window.uiAlert || window.alert)('Offers save ho gaye ✓'); }).catch(fail);
+    }
 
     // ---- coupons ----
     function loadCoupons() {

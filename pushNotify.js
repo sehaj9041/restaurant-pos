@@ -32,7 +32,7 @@ function messageFor(o, shaped, st) {
   if (st.key === 'a1') return { title: 'Order accept ho gaya ✅', body: tk + 'Aapka khana ban raha hai.' };
   if (st.key === 'a3') return { title: 'Out for delivery 🛵', body: tk + (o.rider_name ? o.rider_name + ' aapka order le kar aa raha hai.' : 'Rider aapka order le kar aa raha hai.') };
   if (st.key === 'done' && isDel) return { title: 'Order deliver ho gaya 🎉', body: tk + 'Khana enjoy karein! Rate karna na bhulein.' };
-  if (st.key === 'a2' || st.key === 'done') return { title: 'Order ready hai 🍽', body: tk + (isDel ? 'Rider jaldi hi nikalne wala hai.' : (/takeaway|pickup/i.test(o.order_type || '') ? 'Pickup ke liye taiyaar hai.' : 'Serve hone wala hai.')) };
+  if (st.key === 'a2' || st.key === 'done') return { title: 'Order ready hai 🍽', body: tk + (isDel ? 'Rider jaldi hi nikalne wala hai.' : (/takeaway|pickup/i.test(o.order_type || '') ? 'Pickup ke liye taiyaar hai.' : 'Counter se apna order collect karein.')) };
   return null;
 }
 

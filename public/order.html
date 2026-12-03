@@ -895,6 +895,19 @@
 
     function onSearch(v) { searchTerm = v.trim().toLowerCase(); renderMenu(); }
 
+    // Website offers ("Buy 1 Get 1 FREE"): the server adds the free line to the order; here only the badge on the item and the free line in the cart are shown
+    let webOffers = [];
+    fetch('/api/web-offers').then(r => r.ok ? r.json() : []).then(d => { webOffers = Array.isArray(d) ? d : []; try { if (menu.length) renderMenu(); if (cart.length) renderCartList(); } catch (e) {} }).catch(() => {});
+    const offerFor = (id) => webOffers.find(r => Number(r.item_id) === Number(id));
+    function offerFreeLines() {
+      const out = [];
+      webOffers.forEach(r => {
+        const qty = cart.filter(c => Number(c.id) === Number(r.item_id)).reduce((t, c) => t + c.qty, 0);
+        let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
+        if (n > 0) out.push({ name: r.name, qty: n });
+      });
+      return out;
+    }
     function itemCard(item) {
       const inCart = cart.filter(i => i.id === item.id).reduce((s, c) => s + c.qty, 0);
       const lines = cart.map((c, i) => ({ c, i })).filter(x => x.c.id === item.id);
@@ -916,6 +929,7 @@
             ${src ? `<img src="${esc(src)}" loading="lazy" alt="" onerror="this.remove()" class="w-16 h-16 rounded-xl object-cover shrink-0 ${soldOut ? 'grayscale opacity-60' : ''}">` : ''}
             <div class="space-y-0.5 min-w-0">
               <h3 class="font-bold text-gray-900 text-sm flex items-center gap-1.5">${vegIcon(item.food_type)}<span>${esc(item.name)}</span></h3>
+              ${(() => { const o = offerFor(item.id); return o ? `<p class="inline-block bg-rose-50 text-rose-600 border border-rose-200 rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 Buy ${o.buy} Get ${o.free} FREE</p>` : ''; })()}
               <p class="text-emerald-600 font-black text-sm">${hasVars ? 'From ' : ''}₹${esc(startPrice)}</p>
             </div>
           </div>
@@ -1483,7 +1497,7 @@
           <span class="font-black text-gray-900 w-14 text-right shrink-0">₹${i.price * i.qty}</span>
           <button onclick="removeLine(${idx})" aria-label="Remove" class="text-rose-500 font-black px-1 shrink-0">🗑</button>
         </div>
-      `).join('');
+      `).join('') + offerFreeLines().map(f => `<div class="flex justify-between items-center py-2 text-xs gap-2 bg-emerald-50 rounded-lg px-2"><div class="min-w-0 flex-1"><div class="font-bold text-emerald-800">🎁 ${esc(f.name)} × ${f.qty}</div><div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div></div><div class="font-black text-emerald-700">FREE</div></div>`).join('');
     }
 
     function changeQty(idx, d) {

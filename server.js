@@ -2019,6 +2019,11 @@ const createOrderHandler = async (req, res) => {
       finalDiscount = promo.discount; pointsRedeemed = promo.pointsRedeemed || 0; stampRedeemed = promo.stampRedeemed || 0; if (promo.stampItem) addFreeLine(promo.stampItem); discountReason = promo.reason; promoApplied = true;
     } catch (e) { console.error('Online points error:', e.message); return res.status(500).json({ error: 'Points check nahi ho paaya' }); }
   }
+  // Website offers ("Buy 1 Get 1 FREE" on chosen items): website orders and website Dine-In only. The free line is added here; a client can never send one.
+  if (Array.isArray(items)) items = items.filter(i => !(i && i.offer_free));
+  if (Array.isArray(items) && (isOnlineOrder || (req.tableQr && /^WEB-\d{10}$/i.test(String(req.tableQr.table || ''))))) {
+    try { items = await engagement.applyWebOffers(items); } catch (e) { console.error('Web offers error:', e.message); }
+  }
   if (isComp || (finalDiscount > 0 && !promoApplied)) {
     if (!discountPasswordOk(req.body.auth_password)) return res.status(403).json({ error: 'Discount / Complimentary ke liye sahi password chahiye' });
     if (isComp && !discountReason) return res.status(400).json({ error: 'Complimentary order ka reason likhna zaroori hai' });

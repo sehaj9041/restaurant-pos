@@ -247,6 +247,16 @@
       return '<section id="cat-' + idx + '"><h2 class="font-black text-sm uppercase tracking-wide text-gray-500 mb-2">' + esc(c) + '</h2><div class="space-y-2.5">' + rows.map(card).join('') + '</div></section>';
     }).join('');
   }
+  // Website offers ("Buy 1 Get 1 FREE"): only for website Dine-In (WEB- tables). The server adds the free line; here only the badge and the free line in the cart are shown.
+  var webOffers = [];
+  if (/^WEB-\d{10}$/i.test(qs.get('t') || '')) fetch('/api/web-offers').then(function (r) { return r.ok ? r.json() : []; }).then(function (d) { webOffers = Array.isArray(d) ? d : []; try { if (menu.length) renderMenu(); } catch (e) {} }).catch(function () {});
+  function offerFor(id) { return webOffers.filter(function (r) { return Number(r.item_id) === Number(id); })[0]; }
+  function offerFreeHtml() {
+    return webOffers.map(function (r) {
+      var q = cart.filter(function (c) { return Number(c.id) === Number(r.item_id); }).reduce(function (t, c) { return t + c.qty; }, 0), n = Math.floor(q / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
+      return n > 0 ? '<div class="flex items-center justify-between gap-2 border-b pb-2 bg-emerald-50 rounded-lg px-2 py-1.5"><div class="text-sm font-bold text-emerald-800">🎁 ' + esc(r.name) + ' × ' + n + '<div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div></div><div class="font-black text-emerald-700 text-sm">FREE</div></div>' : '';
+    }).join('');
+  }
   function card(i) {
     var vars = variationsOf(i), sold = isSoldOut(i), im = i.image || i.image_url, n = qtyInCart(i.id);
     var price = vars.length ? 'From ' + rs(Math.min.apply(null, vars.map(function (v) { return Number(v.price) || 0; }))) : rs(i.price);
@@ -258,6 +268,7 @@
     return '<div class="bg-white rounded-2xl border border-gray-200 p-3 flex gap-3 ' + (sold ? 'opacity-50' : '') + '">' +
       '<div class="w-20 h-20 shrink-0 rounded-xl bg-gray-100 overflow-hidden flex items-center justify-center">' + (im ? '<img src="' + esc(imgSrc(im)) + '" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display=\'none\'">' : '<span class="text-2xl">🍽️</span>') + '</div>' +
       '<div class="flex-1 min-w-0 flex flex-col justify-between"><div><div class="font-bold text-sm leading-tight">' + vegIcon(i.food_type) + esc(i.name) + '</div>' +
+      (offerFor(i.id) ? '<div class="inline-block bg-rose-50 text-rose-600 border border-rose-200 rounded-md px-1.5 py-0.5 text-[10px] font-black mt-0.5">🎁 Buy ' + offerFor(i.id).buy + ' Get ' + offerFor(i.id).free + ' FREE</div>' : '') +
       (i.description ? '<div class="text-[11px] text-gray-500 mt-0.5 line-clamp-2">' + esc(i.description) + '</div>' : '') + '</div>' +
       '<div class="flex items-center justify-between mt-1"><span class="font-black text-sm text-emerald-700">' + price + '</span>' +
       (sold ? '<span class="text-[11px] font-black text-rose-600">Sold out</span>' : stepper || '<button onclick="addItem(' + i.id + ')" class="bg-indigo-50 border border-indigo-200 text-indigo-700 font-black text-xs px-4 py-1.5 rounded-lg">' + (n ? 'Add +' + n : 'ADD') + '</button>') + '</div></div></div>';
@@ -519,7 +530,7 @@
           '<div class="text-xs text-gray-500">' + rs(c.price) + ' each</div></div>' +
           '<div class="flex items-center gap-2"><button onclick="chg(' + i + ',-1)" class="w-8 h-8 rounded-lg border font-black">−</button><span class="w-5 text-center font-black text-sm">' + c.qty + '</span><button onclick="chg(' + i + ',1)" class="w-8 h-8 rounded-lg border font-black">+</button></div>' +
           '<div class="w-16 text-right font-black text-sm">' + rs(c.price * c.qty) + '</div></div>';
-      }).join('') + '</div>' +
+      }).join('') + offerFreeHtml() + '</div>' +
       '<div id="freeAdded" class="hidden mb-3"></div>' +
       '<div class="space-y-2 mb-3"><input id="gName" placeholder="Your name *" maxlength="40" class="w-full border rounded-xl px-3 py-2.5 text-sm"><input id="gPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number (10 digit) *" class="w-full border rounded-xl px-3 py-2.5 text-sm"><div id="tqOtp" class="space-y-2"></div><input id="gNote" placeholder="Any note for the kitchen? (optional)" maxlength="150" class="w-full border rounded-xl px-3 py-2.5 text-sm"></div>' +
       '<div class="flex justify-between font-black text-base mb-1"><span>Subtotal</span><span>' + rs(cartSub()) + '</span></div>' +

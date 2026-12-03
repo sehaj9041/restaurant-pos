@@ -13,7 +13,7 @@ const PROTECTED_PAGES = /^\/(pos|index\.html|kitchen\.html|kiosk\.html|punch\.ht
 
 // /api routes that must work without a login (customer ordering, rider links, payment callbacks, login itself). Matched on req.path under /api.
 const PUBLIC_API = [
-  ['GET', /^\/(menu|categories|addon-groups|upsells|kiosk-suggestions|store-status|settings\/config|loyalty-info|my-orders)$/],
+  ['GET', /^\/(menu|categories|addon-groups|upsells|kiosk-suggestions|store-status|settings\/config|loyalty-info|my-orders|web-offers)$/],
   ['GET', /^\/track\/[^/]+$/],
   ['GET', /^\/feedback\/(qr|order)\/[^/]+$/],
   ['GET', /^\/app\/qr$/],            // bill QR: app download link
