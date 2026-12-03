@@ -4304,9 +4304,12 @@
       if (!d || !d.enabled) return '';
       bill = Number(d.order_total) || bill;
       var normal = d.normal || d, prem = d.premium && d.premium.enabled ? d.premium : null;
-      if (prem && !(Number(prem.stamps) > 0 || Number(prem.available) > 0)) prem = null; // premium card only when the customer has premium stamps (this order counts too: the server asked with it as paid)
-      var parts = [stampBillCard(normal, 'STAMP CARD', bill, 22)];
-      if (prem) parts.push('<div style="border-top:1px dashed #000; margin:3px 0 2px;"></div>' + stampBillCard(prem, 'PREMIUM CARD', bill, 20));
+      // Each card shows only for a customer who has stamps in it (this order counts too: the server asked with it as paid). Nobody has any: the normal card.
+      var has = function(c) { return !!c && (Number(c.stamps) > 0 || Number(c.available) > 0); };
+      var showPrem = !!prem && has(prem), showNormal = has(normal) || !showPrem;
+      var parts = [];
+      if (showNormal) parts.push(stampBillCard(normal, 'STAMP CARD', bill, 22));
+      if (showPrem) parts.push((showNormal ? '<div style="border-top:1px dashed #000; margin:3px 0 2px;"></div>' : '') + stampBillCard(prem, 'PREMIUM CARD', bill, showNormal ? 20 : 22));
       parts = parts.filter(Boolean);
       return parts.length ? '<div style="text-align:center; margin:4px 0; border:1.5px solid #000; padding:3px 2px;">' + parts.join('') + '</div>' : '';
     }

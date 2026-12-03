@@ -1832,21 +1832,26 @@
     function kioskStampBill(o) {
       const st = kioskStamp; if (!st || !st.enabled) return [];
       const total = Number(o.total) || 0, used = !!(kioskPromo && kioskPromo.stampLine);
-      const one = (c, title, skipEmpty) => {
+      const one = (c, title) => {
         const n = Number(c && c.orders_needed) || 0; if (!c || !c.enabled || !n) return null;
         const minO = Number(c.min_order) || 0, counts = total >= minO && total > 0 && !(c.max_order && total >= c.max_order);
         const left = c.available - (used && (c.free_items || []).some(i => i.id === kioskPromo.stampLine.id) ? 1 : 0);
         const now = left > 0 ? n : Math.min(n, c.progress + (counts ? 1 : 0));
         const names = (c.free_items || []).map(i => String(i.name || '')).filter(Boolean).slice(0, 4).join(', ');
-        if (skipEmpty && left <= 0 && now <= 0) return null; // premium card: only for customers who have premium stamps (or earn their first one with this order)
-        if (left > 0 || now >= n) return { title, big: 'FREE ITEM UNLOCKED!', lines: ['Use it on your next order'] };
+        const has = left > 0 || now > 0; // the customer has (or, with this order, gets) stamps on this card
+        if (left > 0 || now >= n) return { title, has, big: 'FREE ITEM UNLOCKED!', lines: ['Use it on your next order'] };
         const lines = [];
         if (!counts && minO > 0) lines.push('Stamp on orders of Rs ' + minO + '+');
         lines.push((n - now) + ' more stamp' + (n - now > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item'));
-        return { title, big: now + '/' + n + ' ' + '\u25CF'.repeat(now) + '\u25CB'.repeat(Math.max(0, n - now)), lines };
+        return { title, has, big: now + '/' + n + ' ' + '\u25CF'.repeat(now) + '\u25CB'.repeat(Math.max(0, n - now)), lines };
       };
       const prem = st.premium && st.premium.enabled ? st.premium : null;
-      return [one(st.normal || st, 'STAMP CARD'), prem ? one(prem, 'PREMIUM CARD', true) : null].filter(Boolean);
+      // each card shows only for a customer who has stamps in it; nobody has any: the normal card
+      const nrm = one(st.normal || st, 'STAMP CARD'), pr = prem ? one(prem, 'PREMIUM CARD') : null;
+      const list = [];
+      if (nrm && (nrm.has || !(pr && pr.has))) list.push(nrm);
+      if (pr && pr.has) list.push(pr);
+      return list;
     }
     // Plain-text bill for RawBT (thermal printers don't have the rupee glyph, so "Rs")
     function kioskBillText(data, o, width) {
