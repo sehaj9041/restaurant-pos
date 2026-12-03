@@ -6,7 +6,23 @@
   <title>Order Online - Vishal Foodiez</title>
   <script src="/ui-dialogs.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Is this page open inside our own Android / iOS app? Then the "download our app" banners are hidden.
+    // New app versions add "VishalFoodiezApp" to the user agent. The apps already in the stores send fixed fake user agents, so they are recognised by those:
+    //  - Android app: "(Linux; Android 14; Mobile) ... Chrome/128.0.0.0" (real browsers never send that "Mobile" device name)
+    //  - iOS app: the fixed iOS 17.5 Safari string (tested: the app's WKWebView sends exactly this; Safari on iOS 18+ sends its own version, only a Safari still on iOS 17.5.x would match too, which is harmless)
+    (function () {
+      try {
+        var ua = navigator.userAgent, hit = /VishalFoodiezApp/i.test(ua)
+          || ua === 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36'
+          || ua === 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+        if (hit) document.documentElement.classList.add('vf-in-app');
+        if (/[?&]vfdebug=1/.test(location.search)) setTimeout(function () { alert('inApp=' + hit + '\nUA=' + ua); }, 800); // open the site with ?vfdebug=1 inside the app / a browser to check
+      } catch (e) {}
+    })();
+  </script>
   <style>
+    .vf-in-app .vf-app-banner { display: none !important; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .shadow-xs { box-shadow: 0 1px 2px rgba(0,0,0,.05); }
@@ -30,7 +46,7 @@
   <!-- ================= LANDING: ORDER TYPE ================= -->
   <div id="landing" class="fixed inset-0 z-[45] bg-gradient-to-b from-indigo-50 to-white overflow-y-auto">
     <div class="max-w-md mx-auto min-h-full flex flex-col justify-center p-6 space-y-6">
-<div class="bg-white border border-gray-200 rounded-2xl px-3 py-3">
+<div class="vf-app-banner bg-white border border-gray-200 rounded-2xl px-3 py-3">
   <p class="text-[11px] font-black text-gray-800 text-center leading-snug">Vishal Foodiez app is available on App Store and Play Store</p>
   <div class="flex justify-center items-center gap-2 mt-2">
     <a href="https://apps.apple.com/in/app/vishal-foodiez/id6822999854" aria-label="Download on the App Store"><img src="/img/badge-appstore.svg" alt="Download on the App Store" class="h-10 w-auto"></a>
@@ -76,7 +92,7 @@
   </div>
 
   <div id="app" class="hidden flex-1 flex flex-col">
-<div class="bg-gray-50 border-b px-3 py-2">
+<div class="vf-app-banner bg-gray-50 border-b px-3 py-2">
   <p class="text-[11px] font-black text-gray-800 text-center leading-snug">Vishal Foodiez app is available on App Store and Play Store</p>
   <div class="flex justify-center items-center gap-2 mt-2">
     <a href="https://apps.apple.com/in/app/vishal-foodiez/id6822999854" aria-label="Download on the App Store"><img src="/img/badge-appstore.svg" alt="Download on the App Store" class="h-10 w-auto"></a>
