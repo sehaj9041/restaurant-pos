@@ -130,7 +130,7 @@
     <!-- Menu Listing (grouped by category) -->
     <main class="p-3 flex-1">
       <div id="loginStrip" class="hidden mb-3"></div>
-      <div id="stampBanner" class="hidden mb-3"></div>
+      <div id="offerBanner" class="hidden mb-3"></div>
       <div id="menuGrid" class="space-y-6">
         <div class="space-y-3 animate-pulse" aria-label="Loading menu">
           <div class="h-5 w-32 bg-gray-200 rounded"></div>
@@ -897,8 +897,18 @@
 
     // Website offers ("Buy 1 Get 1 FREE"): the server adds the free line to the order; here only the badge on the item and the free line in the cart are shown
     let webOffers = [];
-    fetch('/api/web-offers').then(r => r.ok ? r.json() : []).then(d => { webOffers = Array.isArray(d) ? d : []; try { if (menu.length) renderMenu(); if (cart.length) renderCartList(); } catch (e) {} }).catch(() => {});
+    fetch('/api/web-offers').then(r => r.ok ? r.json() : []).then(d => { webOffers = Array.isArray(d) ? d : []; try { if (menu.length) renderMenu(); if (cart.length) renderCartList(); renderOfferBanner(); } catch (e) {} }).catch(() => {});
     const offerFor = (id) => webOffers.find(r => Number(r.item_id) === Number(id));
+    // Menu page banner: every running website offer (Admin > Coupons > Website Offers), tap ADD to pick the item
+    function renderOfferBanner() {
+      const el = document.getElementById('offerBanner'); if (!el) return;
+      if (!webOffers.length) { el.classList.add('hidden'); return; }
+      el.innerHTML = `<div class="rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-amber-50 px-3 py-2.5 space-y-2">
+        <div class="text-xs font-black text-rose-700 uppercase tracking-wide">🎁 Website Offers</div>
+        ${webOffers.map(o => `<div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-black text-gray-900 truncate">${esc(o.name)}</div><div class="text-[11px] font-black text-rose-600">Buy ${o.buy} Get ${o.free} FREE</div></div><button onclick="addItemCheckAddons(${Number(o.item_id)})" class="shrink-0 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs px-4 py-2 rounded-xl">+ ADD</button></div>`).join('')}
+      </div>`;
+      el.classList.remove('hidden');
+    }
     function offerFreeLines() {
       const out = [];
       webOffers.forEach(r => {
@@ -1427,8 +1437,6 @@
       document.getElementById('cPtsBox').classList.toggle('hidden', !mp);
       document.getElementById('cUsePts').checked = usePts;
       document.getElementById('cPtsText').textContent = `⭐ ${mp} points use karein (−₹${off}) • aapke paas ${loyCk ? loyCk.balance : 0}`;
-      const sb = document.getElementById('stampBanner');
-      if (sb) { sb.innerHTML = stampProgHtml(stampSt || stampGen, cartSubtotal(), true); sb.classList.toggle('hidden', !(stampSt || stampGen)); }
       const sItems = stampItems();
       if (stampPick && !sItems.some(x => x.id === stampPick)) stampPick = 0;
       const pk = sItems.find(x => x.id === stampPick), fa = document.getElementById('cFreeAdded'); // the picked free item, shown right under the cart items
