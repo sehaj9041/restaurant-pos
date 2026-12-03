@@ -62,6 +62,7 @@
         <p id="landingContact" class="hidden text-[11px] text-gray-500 pt-1"></p>
         <p id="landingHello" class="hidden text-sm font-black text-indigo-700 pt-2"></p>
       </div>
+      <div id="dineInResume" class="hidden"></div>
       <div class="space-y-3">
         <div id="landingClosed" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black rounded-2xl px-4 py-3 text-center"></div>
         <p class="text-center text-[11px] font-black uppercase tracking-wider text-gray-400">Aap kaise order karna chahte hain?</p>
@@ -710,6 +711,18 @@
     }
     // Dine-In: the customer gets the table-QR ordering page for a virtual table made from their phone (order again and again, one bill, pay now or at the end).
     // Needs the WhatsApp login, because the table is tied to the verified number.
+    // Landing page: a customer whose Dine-In is running (orders placed, bill not paid) gets a card to go straight back to it
+    function refreshDineInCard() {
+      const el = document.getElementById('dineInResume'), pf = getProfile(); if (!el) return;
+      if (!pf || !pf.token) { el.classList.add('hidden'); return; }
+      fetch('/api/dinein/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: pf.phone, token: pf.token }) })
+        .then(r => r.ok ? r.json() : null).then(d => {
+          if (!d || !d.active) { el.classList.add('hidden'); return; }
+          el.innerHTML = `<button onclick="location.href='${esc(d.url)}'" class="w-full text-left bg-emerald-50 border-2 border-emerald-500 rounded-3xl p-4 flex items-center gap-3 shadow-sm active:scale-[.98]"><span class="text-3xl">🍽</span><span class="flex-1 min-w-0"><span class="block font-black text-emerald-900 text-base">Aapka Dine-In chal raha hai</span><span class="block text-xs font-bold text-emerald-800">${d.orders} order${d.orders > 1 ? 's' : ''} • ₹${d.total} • Aur order karein ya bill dekhein</span></span><span class="text-emerald-700 font-black text-xl">›</span></button>`;
+          el.classList.remove('hidden');
+        }).catch(() => {});
+    }
+    window.addEventListener('load', () => { try { refreshDineInCard(); } catch (e) {} });
     function startDineIn() {
       if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
       const pf = getProfile();
@@ -788,6 +801,7 @@
       document.getElementById('app').classList.add('hidden');
       document.getElementById('landing').classList.remove('hidden');
       refreshProfileUI();
+      try { refreshDineInCard(); } catch (e) {}
     }
     setMode('Delivery');
     refreshProfileUI();

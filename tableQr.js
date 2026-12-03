@@ -97,6 +97,18 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
     } catch (e) { console.error('[DINEIN START]', e.message); res.status(500).json({ error: 'Dine-In shuru nahi hua' }); }
   });
 
+  // Does this customer have a Dine-In running (orders placed, bill not paid yet)? The website landing page shows a "continue" card for it.
+  app.post('/api/dinein/status', async (req, res) => {
+    try {
+      const phone = cleanText((req.body || {}).phone, 15).replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(phone) || !(await profileTokenOk(phone, (req.body || {}).token))) return res.json({ active: false });
+      const t = 'WEB-' + phone;
+      const r = (await q(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total), 0) AS total FROM orders WHERE ${tableWhere(t).sql} AND UPPER(status) IN ('NEEDS_APPROVAL', 'RUNNING_TABLE', 'KOT_DONE')`, tableWhere(t).p))[0] || {};
+      if (!r.n) return res.json({ active: false });
+      res.json({ active: true, orders: r.n, total: Math.round(Number(r.total) || 0), url: `/table-order.html?t=${encodeURIComponent(t)}&k=${await tableSig(t)}` });
+    } catch (e) { console.error('[DINEIN STATUS]', e.message); res.json({ active: false }); }
+  });
+
   app.post('/api/table-qr/order', async (req, res) => {
     try {
       const b = req.body || {};
@@ -174,11 +186,18 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
   const rzHmac = (data) => crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET || '').update(data).digest('hex');
   const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+  // Which orders belong to a table. A website Dine-In "table" (WEB-<phone>) is the customer's own table-QR orders of the last 12 hours: staff move those to a real table
+  // (the POS "Dine-in - needs a table" box), which changes table_no, so the customer's bill must follow the phone, not the table name.
+  const webPhone = (table) => { const m = /^WEB-(\d{10})$/i.exec(String(table || '')); return m ? m[1] : ''; };
+  const tableWhere = (table) => webPhone(table)
+    ? { sql: "RIGHT(customer_phone, 10) = ? AND source = 'TABLE_QR' AND created_at > NOW() - INTERVAL '12 hours'", p: [webPhone(table)] }
+    : { sql: 'UPPER(table_no) = UPPER(?)', p: [table] };
+
   // The table's bill = every accepted (running) dine-in order on the table. Orders still waiting for staff are listed apart and not payable yet.
   async function tableBill(table) {
     const live = await q(`SELECT id, token_no, status, subtotal, discount, gst, total, customer_phone, COALESCE(points_redeemed, 0) AS points_redeemed, COALESCE(paid_amount, 0) AS paid FROM orders
-      WHERE ${LIVE_BILL} AND UPPER(table_no) = UPPER(?) ORDER BY id`, [table]);
-    const pending = await q(`SELECT id, token_no FROM orders WHERE source = 'TABLE_QR' AND UPPER(status) = 'NEEDS_APPROVAL' AND UPPER(table_no) = UPPER(?) ORDER BY id`, [table]);
+      WHERE ${LIVE_BILL} AND ${tableWhere(table).sql} ORDER BY id`, tableWhere(table).p);
+    const pending = await q(`SELECT id, token_no FROM orders WHERE source = 'TABLE_QR' AND UPPER(status) = 'NEEDS_APPROVAL' AND ${tableWhere(table).sql} ORDER BY id`, tableWhere(table).p);
     const lineMap = new Map();
     for (const o of live) {
       for (const it of await q('SELECT name, qty, price FROM order_items WHERE order_id = ? AND name <> ? ORDER BY id', [o.id, 'Delivery Charge'])) {
