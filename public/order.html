@@ -226,7 +226,6 @@
         <input type="checkbox" id="cUsePts" onchange="togglePoints()" class="w-4 h-4 accent-amber-500">
         <span id="cPtsText" class="text-xs font-black text-amber-900"></span>
       </label>
-      <div id="cStampProg" class="hidden"></div>
       <div id="cStampBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 space-y-1.5">
         <div class="text-xs font-black text-emerald-900">🍽 Stamp card: apna FREE item chunein</div>
         <div id="cStampSel" class="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto p-0.5"></div>
@@ -1371,8 +1370,6 @@
       document.getElementById('cPtsText').textContent = `⭐ ${mp} points use karein (−₹${off}) • aapke paas ${loyCk ? loyCk.balance : 0}`;
       const sb = document.getElementById('stampBanner');
       if (sb) { sb.innerHTML = stampProgHtml(stampSt || stampGen, cartSubtotal(), true); sb.classList.toggle('hidden', !(stampSt || stampGen)); }
-      document.getElementById('cStampProg').innerHTML = stampProgHtml(stampSt || stampGen, cartSubtotal());
-      document.getElementById('cStampProg').classList.toggle('hidden', !(stampSt || stampGen) || !cart.length);
       const sItems = stampItems();
       if (stampPick && !sItems.some(x => x.id === stampPick)) stampPick = 0;
       const pk = sItems.find(x => x.id === stampPick), fa = document.getElementById('cFreeAdded'); // the picked free item, shown right under the cart items
