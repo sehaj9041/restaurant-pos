@@ -397,6 +397,8 @@
     }
     return base || null;
   }
+  // the add-on options the customer picked in group g (used by the cart line and by the meal tiles; it must not live inside mealData, "Add to Cart" needs it too)
+  function chosenOpts(g) { return (pick.sel[g.id] || []).map(function (n) { return groupOptions(g).filter(function (x) { return x.name === n; })[0]; }).filter(Boolean); }
   function mealData() {
     var groups = pick.groups, tiles = [], shown = {}, burgerIdx = -1, burgerNote = '';
     var chosenOpts = function (g) { return (pick.sel[g.id] || []).map(function (n) { return groupOptions(g).filter(function (x) { return x.name === n; })[0]; }).filter(Boolean); };
