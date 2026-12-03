@@ -527,6 +527,17 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // Where the customer stands AFTER this order (the order counts as paid: COD / pay-at-counter orders are paid a little later, the stamp is already theirs),
+  // and which card this order earns its stamp on (0 = none: counter order, below the minimum, outside the card's days / time, complimentary...).
+  async function stampAfterOrder(orderId, phone) {
+    const o = (await dbAllAsync(`SELECT ${ledgerCols}, customer_phone FROM orders WHERE id = ?`, [orderId]))[0];
+    if (!o || !o.source || cleanPhone(o.customer_phone).length !== 10 || (phone && cleanPhone(o.customer_phone) !== cleanPhone(phone))) return null;
+    const S1 = await stampConfig(1), S2 = await stampConfig(2), paid = Object.assign({}, o, { paid_amount: o.total });
+    const earnedCard = S2.enabled && stampOk(paid, S2) ? 2 : (S1.enabled && stampOk(paid, S1) ? 1 : 0);
+    const st = await stampStatusAll(cleanPhone(o.customer_phone), 0, orderId);
+    return { enabled: !!st.enabled || !!(st.premium && st.premium.enabled), earned_card: earnedCard, order_total: Math.max(numOr(o.total), numOr(o.subtotal)), stamp: st };
+  }
+
   // Stamp card for the bill of one order (POS print): the phone, source and value come from the order itself, so the POS needs to know nothing.
   // Counter (POS) orders earn no stamps, so they get no stamp line. paying=1: the order is being paid right now, count it as paid.
   app.get('/api/orders/:id/stamp-bill', async (req, res) => {
@@ -536,8 +547,19 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const ph = o ? cleanPhone(o.customer_phone) : '';
       if (!o || !o.source || ph.length !== 10) { console.log(`[STAMP-BILL] order #${id}: no stamp line (${!o ? 'order not found' : !o.source ? 'counter order' : 'no phone'})`); return res.json({ enabled: false }); }
       const st = await stampStatusAll(ph, 0, req.query.paying ? id : 0);
-      res.json(Object.assign({}, st, { order_total: Math.max(numOr(o.total), numOr(o.subtotal)) }));
+      const after = await stampAfterOrder(id, ph); // earned_card: which card this order's stamp goes to (kiosk done screen)
+      res.json(Object.assign({}, st, { order_total: Math.max(numOr(o.total), numOr(o.subtotal)), earned_card: after ? after.earned_card : 0 }));
     } catch (e) { console.error('[STAMP-BILL]', e.message); res.json({ enabled: false }); }
+  });
+  // Website / table QR "you earned a stamp" popup right after ordering: needs the customer's profile token, and the order must be theirs and recent
+  app.post('/api/stamps/after-order', async (req, res) => {
+    try {
+      const { phone, token } = req.body || {}, id = Number(req.body && req.body.order_id) || 0;
+      if (!id || !(await profileOk(phone, token))) return res.status(401).json({ error: 'Profile verify nahi hui' });
+      const rec = (await dbAllAsync("SELECT 1 AS ok FROM orders WHERE id = ? AND created_at > NOW() - INTERVAL '12 hours'", [id]))[0];
+      if (!rec) return res.json({ enabled: false });
+      res.json((await stampAfterOrder(id, phone)) || { enabled: false });
+    } catch (e) { console.error('[STAMP-AFTER]', e.message); res.json({ enabled: false }); }
   });
   app.get('/api/stamps/:phone', async (req, res) => {
     try {

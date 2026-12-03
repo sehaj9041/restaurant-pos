@@ -31,6 +31,12 @@
     .screen { position: absolute; inset: 0; animation: screenIn .24s ease-out; }
     @keyframes stampPulse { 0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 50% { transform: scale(1.025); box-shadow: 0 0 0 12px rgba(52,211,153,0); } }
     .stamp-pulse { animation: stampPulse 2.2s ease-in-out infinite; }
+    @keyframes vfFall { 0% { transform: translateY(-12vh) rotate(0); opacity: 1; } 100% { transform: translateY(108vh) rotate(720deg); opacity: .9; } }
+    .vf-confetti { position: fixed; top: 0; width: 12px; height: 16px; z-index: 95; pointer-events: none; animation: vfFall linear forwards; }
+    @keyframes vfPop { 0% { transform: scale(0); } 60% { transform: scale(1.6); } 100% { transform: scale(1); } }
+    .vf-pop { animation: vfPop .7s ease-out .4s both; }
+    @keyframes vfBounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    .vf-bounce { animation: vfBounce 1s ease-in-out infinite; }
     @keyframes screenIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
     @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
     .bump { animation: bump .45s ease-out; }
@@ -388,6 +394,7 @@
         <img id="kioskRateQr" alt="Rate us" class="w-40 h-40 mt-2 bg-white rounded-lg">
         <span class="text-[14px] font-bold text-neutral-600 mt-1">Scan with your phone camera</span>
       </div>
+      <button onclick="resetKioskSession()" class="btn-yellow w-full max-w-[300px] mt-5 py-3.5 text-lg">New Order</button>
     </div>
 
     <!-- ============ PRINTER SETUP (staff only: tap the store name 5 times) ============ -->
@@ -1601,6 +1608,44 @@
       });
     }
 
+    // ---------- "You earned a stamp" celebration on the done screen ----------
+    // Asked from the server: which card this order's stamp goes to + where the customer stands after it. Pay-at-counter orders show it too: the stamp is already theirs, it just counts once paid.
+    let doneResetTimer = null;
+    function vfConfetti() {
+      const colors = ['#10b981', '#f59e0b', '#ef4444', '#6366f1', '#ec4899', '#14b8a6'];
+      for (let i = 0; i < 70; i++) {
+        const el = document.createElement('div'); el.className = 'vf-confetti';
+        el.style.left = Math.random() * 100 + 'vw'; el.style.background = colors[i % colors.length];
+        el.style.animationDuration = (2.6 + Math.random() * 2.6) + 's'; el.style.animationDelay = (Math.random() * 1.6) + 's';
+        document.body.appendChild(el); setTimeout(() => el.remove(), 8000);
+      }
+    }
+    function kioskCelebrateHtml(res) {
+      if (!res || !res.enabled) return null;
+      const prem = res.earned_card === 2, c = prem ? (res.premium || res) : (res.normal || res);
+      const n = Number(c.orders_needed) || 0, p = Math.min(n, Number(c.progress) || 0), earned = res.earned_card > 0, done = c.available > 0;
+      if (!n) return null;
+      const who = prem ? 'PREMIUM ' : '', names = (c.free_items || []).map(i => String(i.name || '').replace(/</g, '&lt;')).filter(Boolean).slice(0, 4).join(', ') + ((c.free_items || []).length > 4 ? ' +' + ((c.free_items || []).length - 4) + ' more' : '');
+      let icon = '&#127881;', title = 'Congratulations!', sub = 'You earned a ' + who + 'STAMP on this order!';
+      if (!earned) { icon = '&#127903;'; title = 'Stamp card'; sub = Number(c.min_order) > 0 ? 'Orders of ' + money(c.min_order) + ' or more earn a stamp.' : 'Every paid order earns a stamp.'; }
+      else if (done) { icon = '&#127873;'; title = 'FREE item unlocked!'; sub = 'Use it on your next order: choose one of these.'; }
+      else if (n - p === 1) { icon = '&#128293;'; title = 'Just 1 more order!'; sub = 'You earned a ' + who + 'STAMP on this order.'; }
+      let dots = '';
+      for (let i = 0; i < n; i++) dots += '<span class="inline-block w-7 h-7 rounded-full ' + (i < p ? 'bg-emerald-500' : 'bg-white') + ' border-2 ' + (i < p ? 'border-emerald-600' : 'border-neutral-300') + (earned && i === p - 1 ? ' vf-pop' : '') + '"></span>';
+      const rest = done ? (names ? '<div class="text-sm font-bold mt-2">' + names + '</div>' : '') : '<div class="text-sm font-bold opacity-80 mt-2">' + (n - p) + ' more order' + (n - p > 1 ? 's' : '') + ' = a FREE item' + (names ? ': ' + names : '') + '</div>';
+      return { earned, html: '<div class="' + (earned ? 'vf-bounce' : '') + '" style="font-size:44px;line-height:1.1">' + icon + '</div><div class="text-2xl font-black leading-tight mt-1">' + title + '</div><div class="text-sm font-bold mt-1" style="color:#047857">' + sub + '</div>' +
+        '<div class="flex justify-center flex-wrap gap-1.5 mt-3">' + dots + '</div><div class="text-xl font-black mt-1">' + p + ' / ' + n + '</div>' + rest };
+    }
+    function showKioskCelebration(orderId, afterMs) {
+      if (!orderId) return;
+      fetch('/api/orders/' + encodeURIComponent(orderId) + '/stamp-bill?paying=1').then(r => r.ok ? r.json() : null).then(res => {
+        const h = kioskCelebrateHtml(res); if (!h) return;
+        if ($('tokenSuccessModal').classList.contains('hidden')) return; // the customer already started a new order
+        const sd = $('kioskStampDone'); sd.innerHTML = h.html; sd.classList.remove('hidden');
+        if (h.earned) vfConfetti();
+        clearTimeout(doneResetTimer); doneResetTimer = setTimeout(resetKioskSession, Math.max(afterMs, 12000)); // let the animation play (~10 s), or press New Order
+      }).catch(() => {});
+    }
     function showKioskToken(data, snapshot, note, payAtCounter) {
       printKioskBill(data, payAtCounter ? Object.assign({}, snapshot, { slip: true }) : snapshot);
       $('kioskTokenDisplay').innerText = '#' + (data.token_no || data.orderId);
@@ -1629,7 +1674,9 @@
       $('kioskRateBox').classList.toggle('hidden', !showRate);
       if (showRate) $('kioskRateQr').src = '/api/feedback/qr/' + encodeURIComponent(data.orderId);
       $('tokenSuccessModal').classList.remove('hidden');
-      setTimeout(resetKioskSession, payAtCounter ? 10000 : (showRate ? 12000 : 5000));
+      const afterMs = payAtCounter ? 10000 : (showRate ? 12000 : 5000);
+      clearTimeout(doneResetTimer); doneResetTimer = setTimeout(resetKioskSession, afterMs);
+      showKioskCelebration(data.orderId, afterMs);
     }
 
     // ---------- UPI QR payment (Paytm) ----------
@@ -2289,6 +2336,7 @@
     }
 
     function resetKioskSession() {
+      clearTimeout(doneResetTimer); // the New Order button (or the timer) ends this screen; an old timer must not reset the next customer's session
       if (upiPaytmId) cancelUpiPayment();
       kioskTray = [];
       kioskPhone = ''; welcomeStamp = null; phoneWelcomeMode = false; $('phoneModal').style.zIndex = '';

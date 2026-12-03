@@ -17,7 +17,7 @@ const PUBLIC_API = [
   ['GET', /^\/track\/[^/]+$/],
   ['GET', /^\/feedback\/(qr|order)\/[^/]+$/],
   ['GET', /^\/app\/qr$/],            // bill QR: app download link
-  ['POST', /^\/(delivery-charge|orders|coupons\/validate|loyalty\/my|loyalty\/statement|loyalty\/code|otp\/send|otp\/verify|feedback|push\/register|push\/unregister)$/],
+  ['POST', /^\/(delivery-charge|orders|coupons\/validate|loyalty\/my|loyalty\/statement|loyalty\/code|otp\/send|otp\/verify|feedback|push\/register|push\/unregister|stamps\/after-order)$/],
   ['ALL', /^\/razorpay\//],
   ['ALL', /^\/table-qr\//],            // table-qr-admin is a different prefix and stays protected
   ['ALL', /^\/rider\/[^/]+\//],        // rider links carry their own token
