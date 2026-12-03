@@ -73,6 +73,10 @@
           <span class="text-4xl">🛍</span>
           <span><span class="block font-black text-gray-900 text-lg">Takeaway</span><span class="block text-xs text-gray-500 font-semibold">Order karein, restaurant se khud le jayein</span></span>
         </button>
+        <button id="startDineIn" onclick="startOrder('Dine-In')" class="w-full bg-white border-2 border-gray-100 hover:border-indigo-500 active:scale-[.98] rounded-3xl p-5 flex items-center gap-4 shadow-sm transition text-left">
+          <span class="text-4xl">🍽</span>
+          <span><span class="block font-black text-gray-900 text-lg">Dine-In</span><span class="block text-xs text-gray-500 font-semibold">Restaurant me baith kar order karein</span></span>
+        </button>
       </div>
       <button id="viewMenuBtn" onclick="viewMenuOnly()" class="hidden w-full bg-indigo-600 text-white font-black py-3.5 rounded-2xl text-sm shadow-sm">📖 View Menu</button>
       <button id="landingOrdersBtn" onclick="openOrders()" class="hidden w-full border border-gray-300 bg-white text-gray-700 font-black py-3 rounded-2xl text-sm">📦 My Orders &amp; Tracking</button>
@@ -270,9 +274,10 @@
         </div>
       </div>
       <div class="p-4 space-y-3 flex-1">
-        <div class="bg-white border rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 text-xs font-black">
+        <div class="bg-white border rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 text-xs font-black">
           <button type="button" id="modeBtnTakeaway" onclick="pageSetMode('Takeaway')" class="rounded-xl py-2.5 transition">🛍 Takeaway</button>
           <button type="button" id="modeBtnDelivery" onclick="pageSetMode('Delivery')" class="rounded-xl py-2.5 transition">🛵 Delivery</button>
+          <button type="button" id="modeBtnDine" onclick="pageSetMode('Dine-In')" class="rounded-xl py-2.5 transition">🍽 Dine-In</button>
         </div>
         <div id="takeawayBlock" class="hidden bg-white border rounded-2xl p-3.5 space-y-2">
           <label class="block text-[11px] font-black text-gray-600">Pickup note (optional)</label>
@@ -610,7 +615,7 @@
         box.innerText = storeMsg; box.classList.toggle('hidden', storeOpen);
         document.getElementById('viewMenuBtn').classList.toggle('hidden', storeOpen);
         if (storeOpen && viewOnly) { viewOnly = false; backToLanding(); }
-        ['startDelivery', 'startTakeaway'].forEach(id => { const b = document.getElementById(id); b.disabled = !storeOpen; b.style.opacity = storeOpen ? '' : '0.45'; b.style.cursor = storeOpen ? '' : 'not-allowed'; });
+        ['startDelivery', 'startTakeaway', 'startDineIn'].forEach(id => { const b = document.getElementById(id); b.disabled = !storeOpen; b.style.opacity = storeOpen ? '' : '0.45'; b.style.cursor = storeOpen ? '' : 'not-allowed'; });
         if (!storeOpen && !viewOnly && !document.getElementById('app').classList.contains('hidden')) backToLanding();
       }).catch(() => {});
     }
@@ -678,17 +683,19 @@
     // ---------- Order type (Delivery / Takeaway) ----------
     function setMode(m) {
       mode = m;
-      document.getElementById('modeChip').innerText = (m === 'Delivery' ? '🛵 Delivery' : '🛍 Takeaway') + ' order';
+      document.getElementById('modeChip').innerText = (m === 'Delivery' ? '🛵 Delivery' : m === 'Dine-In' ? '🍽 Dine-In' : '🛍 Takeaway') + ' order';
       document.getElementById('modalModeText').innerText = `${m} Order`;
       document.getElementById('submitLabel').innerText = 'Next: Checkout →';
       // checkout page: Takeaway/Delivery toggle + the blocks that belong to each
       const on = 'bg-indigo-600 text-white', off = 'text-gray-500';
       document.getElementById('modeBtnTakeaway').className = 'rounded-xl py-2.5 transition ' + (m === 'Takeaway' ? on : off);
       document.getElementById('modeBtnDelivery').className = 'rounded-xl py-2.5 transition ' + (m === 'Delivery' ? on : off);
+      document.getElementById('modeBtnDine').className = 'rounded-xl py-2.5 transition ' + (m === 'Dine-In' ? on : off);
       document.getElementById('takeawayBlock').classList.toggle('hidden', m !== 'Takeaway');
       document.getElementById('deliveryBlocks').classList.toggle('hidden', m !== 'Delivery');
       document.getElementById('aDelRow').classList.toggle('hidden', m !== 'Delivery');
-      const cashLabel = m === 'Delivery' ? '💵 Cash on Delivery' : '💵 Pay at Pickup';
+      const cashLabel = m === 'Delivery' ? '💵 Cash on Delivery' : (m === 'Dine-In' ? '🕒 Pay at the end' : '💵 Pay at Pickup');
+      document.getElementById('payBtnOnline2').innerText = m === 'Dine-In' ? '💳 Pay now (UPI / Card)' : '💳 Pay Online (UPI / Card)';
       document.getElementById('payBtnCod2').innerText = cashLabel;
       document.getElementById('payCodOnly').innerText = cashLabel;
     }
@@ -1839,7 +1846,7 @@
 
       const orderBody = {
           order_type: `Online ${mode}`,
-          table_no: mode,
+          table_no: mode === 'Dine-In' ? '' : mode, // website Dine-In: no table number, like the table QR the staff serve it and the bill is paid now or at the end
           customer_name: name || 'Online Guest',
           customer_phone: phone,
           profile_token: (getProfile() || {}).token || '',
