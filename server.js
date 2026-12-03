@@ -1914,8 +1914,7 @@ const createOrderHandler = async (req, res) => {
     payment_mode = 'ONLINE_PENDING';
     is_hold = false;
 
-    if (!/DELIVERY|TAKEAWAY|PICKUP|DINE/i.test(String(order_type))) return res.status(400).json({ error: 'Online ordering sirf Delivery, Takeaway ya Dine-In ke liye hai' });
-    if (/DINE/i.test(String(order_type))) table_no = ''; // website Dine-In has no table number: staff serve it (like the table QR), the bill is paid now or at the end
+    if (!/DELIVERY|TAKEAWAY|PICKUP/i.test(String(order_type))) return res.status(400).json({ error: 'Online ordering sirf Delivery ya Takeaway ke liye hai' });
     if (/DELIVERY/i.test(String(order_type))) {
       deliveryAddress = String(req.body.delivery_address || '').trim().slice(0, 500);
       if (deliveryAddress.length < 8) return res.status(400).json({ error: 'Poora delivery address likhein' });

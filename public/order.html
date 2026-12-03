@@ -73,7 +73,7 @@
           <span class="text-4xl">🛍</span>
           <span><span class="block font-black text-gray-900 text-lg">Takeaway</span><span class="block text-xs text-gray-500 font-semibold">Order karein, restaurant se khud le jayein</span></span>
         </button>
-        <button id="startDineIn" onclick="startOrder('Dine-In')" class="w-full bg-white border-2 border-gray-100 hover:border-indigo-500 active:scale-[.98] rounded-3xl p-5 flex items-center gap-4 shadow-sm transition text-left">
+        <button id="startDineIn" onclick="startDineIn()" class="w-full bg-white border-2 border-gray-100 hover:border-indigo-500 active:scale-[.98] rounded-3xl p-5 flex items-center gap-4 shadow-sm transition text-left">
           <span class="text-4xl">🍽</span>
           <span><span class="block font-black text-gray-900 text-lg">Dine-In</span><span class="block text-xs text-gray-500 font-semibold">Restaurant me baith kar order karein</span></span>
         </button>
@@ -274,10 +274,9 @@
         </div>
       </div>
       <div class="p-4 space-y-3 flex-1">
-        <div class="bg-white border rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 text-xs font-black">
+        <div class="bg-white border rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 text-xs font-black">
           <button type="button" id="modeBtnTakeaway" onclick="pageSetMode('Takeaway')" class="rounded-xl py-2.5 transition">🛍 Takeaway</button>
           <button type="button" id="modeBtnDelivery" onclick="pageSetMode('Delivery')" class="rounded-xl py-2.5 transition">🛵 Delivery</button>
-          <button type="button" id="modeBtnDine" onclick="pageSetMode('Dine-In')" class="rounded-xl py-2.5 transition">🍽 Dine-In</button>
         </div>
         <div id="takeawayBlock" class="hidden bg-white border rounded-2xl p-3.5 space-y-2">
           <label class="block text-[11px] font-black text-gray-600">Pickup note (optional)</label>
@@ -683,19 +682,17 @@
     // ---------- Order type (Delivery / Takeaway) ----------
     function setMode(m) {
       mode = m;
-      document.getElementById('modeChip').innerText = (m === 'Delivery' ? '🛵 Delivery' : m === 'Dine-In' ? '🍽 Dine-In' : '🛍 Takeaway') + ' order';
+      document.getElementById('modeChip').innerText = (m === 'Delivery' ? '🛵 Delivery' : '🛍 Takeaway') + ' order';
       document.getElementById('modalModeText').innerText = `${m} Order`;
       document.getElementById('submitLabel').innerText = 'Next: Checkout →';
       // checkout page: Takeaway/Delivery toggle + the blocks that belong to each
       const on = 'bg-indigo-600 text-white', off = 'text-gray-500';
       document.getElementById('modeBtnTakeaway').className = 'rounded-xl py-2.5 transition ' + (m === 'Takeaway' ? on : off);
       document.getElementById('modeBtnDelivery').className = 'rounded-xl py-2.5 transition ' + (m === 'Delivery' ? on : off);
-      document.getElementById('modeBtnDine').className = 'rounded-xl py-2.5 transition ' + (m === 'Dine-In' ? on : off);
       document.getElementById('takeawayBlock').classList.toggle('hidden', m !== 'Takeaway');
       document.getElementById('deliveryBlocks').classList.toggle('hidden', m !== 'Delivery');
       document.getElementById('aDelRow').classList.toggle('hidden', m !== 'Delivery');
-      const cashLabel = m === 'Delivery' ? '💵 Cash on Delivery' : (m === 'Dine-In' ? '🕒 Pay at the end' : '💵 Pay at Pickup');
-      document.getElementById('payBtnOnline2').innerText = m === 'Dine-In' ? '💳 Pay now (UPI / Card)' : '💳 Pay Online (UPI / Card)';
+      const cashLabel = m === 'Delivery' ? '💵 Cash on Delivery' : '💵 Pay at Pickup';
       document.getElementById('payBtnCod2').innerText = cashLabel;
       document.getElementById('payCodOnly').innerText = cashLabel;
     }
@@ -710,6 +707,17 @@
       renderMenu();
       window.scrollTo(0, 0);
       spy();
+    }
+    // Dine-In: the customer gets the table-QR ordering page for a virtual table made from their phone (order again and again, one bill, pay now or at the end).
+    // Needs the WhatsApp login, because the table is tied to the verified number.
+    function startDineIn() {
+      if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
+      const pf = getProfile();
+      if (!pf || !pf.token) { toast('Dine-In ke liye pehle login karein (WhatsApp OTP)', true); return openLandingLogin(); }
+      fetch('/api/dinein/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: pf.phone, token: pf.token }) })
+        .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Dine-In shuru nahi hua'); return d; }))
+        .then(d => { location.href = d.url; })
+        .catch(e => toast(e.message || 'Dine-In shuru nahi hua. Dobara try karein.', true));
     }
     function startOrder(m) {
       if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
@@ -1846,7 +1854,7 @@
 
       const orderBody = {
           order_type: `Online ${mode}`,
-          table_no: mode === 'Dine-In' ? '' : mode, // website Dine-In: no table number, like the table QR the staff serve it and the bill is paid now or at the end
+          table_no: mode,
           customer_name: name || 'Online Guest',
           customer_phone: phone,
           profile_token: (getProfile() || {}).token || '',

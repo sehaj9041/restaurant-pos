@@ -36,6 +36,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
   async function verifyTable(t, k) {
     const table = cleanText(t, 20);
     if (!table || !k || !safeEq(k, await tableSig(table))) return null;
+    if (/^WEB-[6-9]\d{9}$/i.test(table)) return table.toUpperCase(); // website Dine-In: a virtual table per customer (their phone), signed like any table QR
     const found = (await tableList()).find(x => x.toUpperCase() === table.toUpperCase());
     return found || null;
   }
@@ -82,6 +83,18 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
       const st = storeStatus(cfg);
       res.json({ table, open: !!st.open, message: st.message || '', restaurant: await restaurantName(), require_otp: (cfg.ordering_rules || {}).require_otp !== false });
     } catch (e) { res.status(500).json({ error: 'Load nahi hua' }); }
+  });
+
+  // Website "Dine-In": a customer with a verified phone gets their own virtual table, so everything the table QR does (orders merged into one bill, pay now / at the end) works for them too
+  app.post('/api/dinein/start', async (req, res) => {
+    try {
+      const phone = cleanText((req.body || {}).phone, 15).replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(phone) || !(await profileTokenOk(phone, (req.body || {}).token))) return res.status(401).json({ error: 'Pehle WhatsApp OTP se login karein' });
+      const st = storeStatus(await getSettingsConfig());
+      if (!st.open) return res.status(400).json({ error: st.message || 'Abhi restaurant band hai' });
+      const t = 'WEB-' + phone;
+      res.json({ url: `/table-order.html?t=${encodeURIComponent(t)}&k=${await tableSig(t)}` });
+    } catch (e) { console.error('[DINEIN START]', e.message); res.status(500).json({ error: 'Dine-In shuru nahi hua' }); }
   });
 
   app.post('/api/table-qr/order', async (req, res) => {

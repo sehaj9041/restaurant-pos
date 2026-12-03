@@ -114,6 +114,9 @@
 
   var qs = new URLSearchParams(location.search);
   var T = qs.get('t') || '', K = qs.get('k') || '';
+  // website "Dine-In": a virtual table made from the customer's phone (WEB-<phone>): shown as "Dine-In", the phone is fixed
+  function webTable() { return /^WEB-\d{10}$/i.test(T); }
+  function tblName() { return webTable() ? 'Dine-In' : 'Table ' + T; }
   var menu = [], groups = [], upsells = [], suggestNames = [], suggestShown = {}, fromSuggest = false, hiddenCats = {}, outCats = {}, catImages = {};
   var cart = [], search = '', activeCat = '', storeOpen = true, storeMsg = '', closedBanner = '';
   var CART_KEY = 'vf_tq_cart_' + T, ORD_KEY = 'vf_tq_orders_' + T, GUEST_KEY = 'vf_tq_guest';
@@ -135,8 +138,8 @@
       T = info.table; storeOpen = info.open; storeMsg = info.message; tqOtpOn = info.require_otp !== false;
       CART_KEY = 'vf_tq_cart_' + T; ORD_KEY = 'vf_tq_orders_' + T;
       if (info.restaurant) $('restName').textContent = info.restaurant;
-      $('tableBadge').textContent = 'Table ' + T;
-      document.title = 'Table ' + T + ' - ' + (info.restaurant || 'Order');
+      $('tableBadge').textContent = tblName();
+      document.title = tblName() + ' - ' + (info.restaurant || 'Order');
       var get = function (u) { return fetch(u).then(function (x) { return x.json(); }).catch(function () { return []; }); };
       var res = await Promise.all([fetch('/api/menu').then(function (x) { if (!x.ok) throw new Error('menu'); return x.json(); }), get('/api/categories'), get('/api/addon-groups'), get('/api/upsells'), get('/api/kiosk-suggestions')]);
       menu = res[0] || []; groups = res[2] || [];
@@ -474,6 +477,7 @@
       '<button id="placeBtn" onclick="placeOrder()" class="w-full bg-indigo-600 text-white rounded-2xl py-3.5 font-black text-sm">🚀 Place Order</button>');
     $('gName').value = keep.gName != null ? keep.gName : (g.name || '');
     $('gPhone').value = keep.gPhone != null ? keep.gPhone : (g.phone || '');
+    if (webTable()) { $('gPhone').value = T.slice(4); $('gPhone').readOnly = true; } // a website Dine-In table belongs to one verified phone
     $('gNote').value = keep.gNote || '';
     $('gPhone').oninput = function () { this.value = this.value.replace(/\D/g, ''); renderPts(); loadStampSt(); };
     renderTqLogin(); loadPts(); loadStampSt();
@@ -635,7 +639,7 @@
         var resp = await new Promise(function (resolve, reject) {
           new Razorpay({
             key: d.pay.keyId, amount: d.pay.amount, currency: 'INR', order_id: d.pay.rpOrderId, name: $('restName').textContent || 'Vishal Foodiez',
-            description: 'Table ' + T + (d.token_no ? ' • Token #' + d.token_no : ''), prefill: { name: pg.name, contact: pg.phone }, theme: { color: '#059669' },
+            description: tblName() + (d.token_no ? ' • Token #' + d.token_no : ''), prefill: { name: pg.name, contact: pg.phone }, theme: { color: '#059669' },
             handler: resolve, modal: { ondismiss: function () { reject(Object.assign(new Error('Payment cancel ho gayi. Order place nahi hua.'), { cancelled: true })); } }
           }).open();
         });
@@ -677,7 +681,7 @@
   function showOrderPage(rec, s) {
     openOrder = rec;
     $('orderPage').classList.remove('hidden');
-    $('opTable').textContent = 'Table ' + T + ' • ' + rs(rec.total) + ' + GST';
+    $('opTable').textContent = tblName() + ' • ' + rs(rec.total) + ' + GST';
     $('opToken').textContent = '#' + (rec.token || rec.id);
     $('opShared').classList.toggle('hidden', !rec.shared);
     $('opShared').textContent = 'Aapke items table ke pehle order me jod diye gaye hain, isliye token wahi hai.';
@@ -707,7 +711,7 @@
   }
   function trackSheet() {
     var cards = trackCards();
-    var html = sheetHead('📦 Track your order', 'Table ' + esc(T));
+    var html = sheetHead('📦 Track your order', esc(tblName()));
     if (!cards.length) html += '<p class="text-center py-8 text-gray-400 font-bold">Abhi koi order nahi hai.</p>';
     else html += '<div class="space-y-2.5">' + cards.map(function (c) {
       var s = c.s, t = STATE_TEXT[s.state] || STATE_TEXT.waiting;
@@ -1088,7 +1092,7 @@
       var resp = await new Promise(function (resolve, reject) {
         new Razorpay({
           key: d.keyId, amount: d.amount, currency: 'INR', order_id: d.rpOrderId, name: $('restName').textContent || 'Vishal Foodiez',
-          description: 'Table ' + T + (d.token ? ' • Token #' + d.token : ''), prefill: { name: g.name || '', contact: g.phone || '' }, theme: { color: '#059669' },
+          description: tblName() + (d.token ? ' • Token #' + d.token : ''), prefill: { name: g.name || '', contact: g.phone || '' }, theme: { color: '#059669' },
           handler: resolve, modal: { ondismiss: function () { reject(Object.assign(new Error('Payment cancel ho gayi.'), { cancelled: true })); } }
         }).open();
       });
