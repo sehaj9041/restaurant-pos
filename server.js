@@ -2225,6 +2225,19 @@ app.get('/api/token-display', async (req, res) => {
 app.get('/token-display', (req, res) => res.sendFile(path.join(__dirname, 'public', 'token-display.html')));
 
 // ================= KDS API ROUTE (STRICT FILTER) =================
+// The kitchen only needs to know how many to make: "Aloo Tikki Burger x2" + the website-offer / stamp free line "Aloo Tikki Burger (FREE) x2" show as ONE row, "Aloo Tikki Burger x4"
+// (the order itself keeps both lines for the bill). A free line with no paid twin is shown as a normal row without the "(FREE)" tag.
+function mergeFreeLines(items) {
+  const isFree = (i) => / \(FREE\)$/i.test(String(i.name || ''));
+  const out = (items || []).filter(i => !isFree(i)).map(i => ({ ...i }));
+  (items || []).filter(isFree).forEach(f => {
+    const base = String(f.name).replace(/ \(FREE\)$/i, '');
+    const twin = out.find(i => i.name === base);
+    if (twin) { twin.qty = (Number(twin.qty) || 0) + (Number(f.qty) || 0); twin.done_qty = (Number(twin.done_qty) || 0) + (Number(f.done_qty) || 0); }
+    else out.push({ ...f, name: base });
+  });
+  return out;
+}
 app.get('/api/kot', (req, res) => {
   const query = `
     SELECT o.id, o.token_no, o.order_type, o.table_no, o.source, o.status, o.created_at, TO_CHAR(o.created_at, 'HH12:MI AM') as time,
@@ -2265,7 +2278,7 @@ app.get('/api/kot', (req, res) => {
               ELSE 'DISPATCHED' END, ready_at = COALESCE(ready_at, CURRENT_TIMESTAMP) WHERE id = ? RETURNING id`, [o.id]).catch(() => {});
         } else keep.push(o);
       }
-      res.json(keep);
+      res.json(keep.map(o => ({ ...o, items: mergeFreeLines(o.items) })));
     } catch (e) {
       res.json(orders.map(o => ({ ...o, items: [] })));
     }
