@@ -4314,10 +4314,9 @@
       return parts.length ? '<div style="text-align:center; margin:4px 0; border:1.5px solid #000; padding:3px 2px;">' + parts.join('') + '</div>' : '';
     }
     // The bill is printed right when the payment is taken, before the order is saved as paid: ask the server for the stamps with THIS order counted as paid (otherwise a first/next stamp shows one too low)
-    var PAID_MODES = { CASH: 1, UPI: 1, CARD: 1, PAID: 1, RAZORPAY: 1 };
     function withFreshStamp(orderId, payload, done) {
       if (!orderId) return done();
-      var paying = PAID_MODES[String((payload && payload.payment_mode) || '').toUpperCase()] ? '?paying=1' : '';
+      var paying = '?paying=1'; // the bill shows where the customer stands AFTER this order (COD / pay-at-counter orders are paid a bit later, but this order is theirs)
       var over = false, finish = function() { if (!over) { over = true; done(); } };
       setTimeout(finish, 1500); // never hold the bill back for long
       fetch('/api/orders/' + encodeURIComponent(orderId) + '/stamp-bill' + paying).then(function(r) { return r.ok ? r.json() : null; })

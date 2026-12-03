@@ -1841,7 +1841,8 @@
         const has = left > 0 || now > 0; // the customer has (or, with this order, gets) stamps on this card
         if (left > 0 || now >= n) return { title, has, big: 'FREE ITEM UNLOCKED!', lines: ['Use it on your next order'] };
         const lines = [];
-        if (!counts && minO > 0) lines.push('Stamp on orders of Rs ' + minO + '+');
+        if (c.max_order && total >= c.max_order) lines.push('This bigger order earns a Premium stamp'); // above the premium limit the stamp goes to the premium card, not this one
+        else if (!counts && minO > 0) lines.push('Stamp on orders of Rs ' + minO + '+');
         lines.push((n - now) + ' more stamp' + (n - now > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item'));
         return { title, has, big: now + '/' + n + ' ' + '\u25CF'.repeat(now) + '\u25CB'.repeat(Math.max(0, n - now)), lines };
       };
