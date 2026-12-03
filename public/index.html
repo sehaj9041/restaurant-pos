@@ -4304,6 +4304,7 @@
       if (!d || !d.enabled) return '';
       bill = Number(d.order_total) || bill;
       var normal = d.normal || d, prem = d.premium && d.premium.enabled ? d.premium : null;
+      if (prem && !(Number(prem.stamps) > 0 || Number(prem.available) > 0)) prem = null; // premium card only when the customer has premium stamps (this order counts too: the server asked with it as paid)
       var parts = [stampBillCard(normal, 'STAMP CARD', bill, 22)];
       if (prem) parts.push('<div style="border-top:1px dashed #000; margin:3px 0 2px;"></div>' + stampBillCard(prem, 'PREMIUM CARD', bill, 20));
       parts = parts.filter(Boolean);

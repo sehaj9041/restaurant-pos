@@ -1832,12 +1832,13 @@
     function kioskStampBill(o) {
       const st = kioskStamp; if (!st || !st.enabled) return [];
       const total = Number(o.total) || 0, used = !!(kioskPromo && kioskPromo.stampLine);
-      const one = (c, title) => {
+      const one = (c, title, skipEmpty) => {
         const n = Number(c && c.orders_needed) || 0; if (!c || !c.enabled || !n) return null;
         const minO = Number(c.min_order) || 0, counts = total >= minO && total > 0 && !(c.max_order && total >= c.max_order);
         const left = c.available - (used && (c.free_items || []).some(i => i.id === kioskPromo.stampLine.id) ? 1 : 0);
         const now = left > 0 ? n : Math.min(n, c.progress + (counts ? 1 : 0));
         const names = (c.free_items || []).map(i => String(i.name || '')).filter(Boolean).slice(0, 4).join(', ');
+        if (skipEmpty && left <= 0 && now <= 0) return null; // premium card: only for customers who have premium stamps (or earn their first one with this order)
         if (left > 0 || now >= n) return { title, big: 'FREE ITEM UNLOCKED!', lines: ['Use it on your next order'] };
         const lines = [];
         if (!counts && minO > 0) lines.push('Stamp on orders of Rs ' + minO + '+');
@@ -1845,7 +1846,7 @@
         return { title, big: now + '/' + n + ' ' + '\u25CF'.repeat(now) + '\u25CB'.repeat(Math.max(0, n - now)), lines };
       };
       const prem = st.premium && st.premium.enabled ? st.premium : null;
-      return [one(st.normal || st, 'STAMP CARD'), prem ? one(prem, 'PREMIUM CARD') : null].filter(Boolean);
+      return [one(st.normal || st, 'STAMP CARD'), prem ? one(prem, 'PREMIUM CARD', true) : null].filter(Boolean);
     }
     // Plain-text bill for RawBT (thermal printers don't have the rupee glyph, so "Rs")
     function kioskBillText(data, o, width) {
