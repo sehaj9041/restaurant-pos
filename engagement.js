@@ -582,8 +582,12 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const qty = lines.reduce((t, i) => t + Math.max(0, Math.floor(num(i.qty))), 0);
       let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
       if (n < 1) continue;
-      const base = lines.slice().sort((a, b) => num(b.qty) - num(a.qty))[0]; // the line the customer ordered most of: the free ones are the same item / size
-      out = out.concat([{ id: r.item_id, name: base.name + ' (FREE)', qty: n, price: 0, notes: '', is_exempt: base.is_exempt, addons: [], offer_free: true }]);
+      // The free ones are the same item / size, but never with the customer's add-ons: take a plain line when there is one, otherwise the biggest line without its add-on part
+      const plain = lines.filter(i => !(Array.isArray(i.addons) && i.addons.length));
+      const base = (plain.length ? plain : lines).slice().sort((a, b) => num(b.qty) - num(a.qty))[0];
+      let baseName = String(base.name);
+      if (Array.isArray(base.addons) && base.addons.length) { const suffix = ` (${base.addons.map(x => x.name).join(', ')})`; if (baseName.endsWith(suffix)) baseName = baseName.slice(0, -suffix.length); }
+      out = out.concat([{ id: r.item_id, name: baseName + ' (FREE)', qty: n, price: 0, notes: '', is_exempt: base.is_exempt, addons: [], offer_free: true }]);
     }
     return out;
   }
