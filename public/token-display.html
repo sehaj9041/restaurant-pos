@@ -21,9 +21,9 @@
     .prep h2 { color: #fbbf24; } .rdy h2 { color: #34d399; }
     .col p.sub { color: #94a3b8; font-size: 14px; margin: 4px 0 16px; }
     .list { -webkit-flex: 1; flex: 1; min-height: 0; overflow: hidden; display: block; }   /* inline-block tokens: old WebViews stretch flex-wrap rows to the full height */
-    .tok { display: inline-block; vertical-align: top; font-weight: 900; margin: 0 12px 12px 0; text-align: center; }
-    .tok.p { font-size: 48px; padding: 10px 24px; border-radius: 16px; color: #fcd34d; background: rgba(245,158,11,.15); border: 1px solid rgba(251,191,36,.5); }
-    .tok.r { font-size: 72px; padding: 16px 34px; border-radius: 24px; color: #fff; background: #10b981; box-shadow: 0 6px 18px rgba(0,0,0,.4); margin: 0 16px 16px 0; }
+    .tok { display: inline-block; vertical-align: top; font-weight: 900; margin: 0 2% 12px 0; text-align: center; width: 31%; white-space: nowrap; overflow: hidden; }   /* 3 tokens per row: 3 x (31% + 2% gap); old WebViews, so plain percentages */
+    .tok.p { font-size: 48px; padding: 10px 0; border-radius: 16px; color: #fcd34d; background: rgba(245,158,11,.15); border: 1px solid rgba(251,191,36,.5); }
+    .tok.r { font-size: 72px; padding: 16px 0; border-radius: 24px; color: #fff; background: #10b981; box-shadow: 0 6px 18px rgba(0,0,0,.4); margin: 0 2% 16px 0; }
     .empty { color: #64748b; font-size: 22px; font-weight: bold; }
     .foot { -webkit-flex-shrink: 0; flex-shrink: 0; background: #1e293b; border-top: 1px solid #334155; padding: 10px 32px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
     .foot img { width: 96px; height: 96px; background: #fff; border-radius: 10px; padding: 4px; margin-right: 24px; }
