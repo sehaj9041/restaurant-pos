@@ -99,7 +99,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
       const orders = await dbAllAsync(`
         SELECT o.id, o.order_type, o.status, o.delivered_at, o.rider_name, o.token_no, RIGHT(o.customer_phone, 10) AS ph, EXTRACT(EPOCH FROM (NOW() - o.created_at)) AS age_s, s.key AS prev_key, COALESCE(s.rank, -1) AS prev_rank
         FROM orders o LEFT JOIN push_order_state s ON s.order_id = o.id
-        WHERE o.source = 'ONLINE' AND o.created_at > NOW() - INTERVAL '1 day'
+        WHERE o.source IN ('ONLINE', 'TABLE_QR') AND o.created_at > NOW() - INTERVAL '1 day'
           AND UPPER(COALESCE(o.status, '')) <> 'HOLD' AND COALESCE(o.cancel_reason, '') <> 'ONLINE_PAY_ABANDONED'
           AND RIGHT(o.customer_phone, 10) IN (SELECT phone FROM push_tokens)
           AND (s.key IS NULL OR s.key NOT IN ('done', 'rejected'))`, []);
