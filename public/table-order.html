@@ -62,7 +62,7 @@
     </header>
 
     <div id="loginStrip" class="hidden mx-4 mt-3"></div>
-    <div id="stampBanner" class="hidden mx-4 mt-3"></div>
+    <div id="offerBanner" class="hidden mx-4 mt-3"></div>
     <div id="offerBanner" class="hidden mx-4 mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-bold text-amber-900 space-y-0.5"></div>
     <div id="statusBox" class="px-4 pt-3 space-y-2"></div>
 
@@ -249,7 +249,18 @@
   }
   // Website offers ("Buy 1 Get 1 FREE"): only for website Dine-In (WEB- tables). The server adds the free line; here only the badge and the free line in the cart are shown.
   var webOffers = [];
-  if (/^WEB-\d{10}$/i.test(qs.get('t') || '')) fetch('/api/web-offers').then(function (r) { return r.ok ? r.json() : []; }).then(function (d) { webOffers = Array.isArray(d) ? d : []; try { if (menu.length) renderMenu(); } catch (e) {} }).catch(function () {});
+  if (/^WEB-\d{10}$/i.test(qs.get('t') || '')) fetch('/api/web-offers').then(function (r) { return r.ok ? r.json() : []; }).then(function (d) { webOffers = Array.isArray(d) ? d : []; try { if (menu.length) renderMenu(); renderOfferBanner(); } catch (e) {} }).catch(function () {});
+  // Menu page banner: every running website offer (Admin > Coupons > Website Offers), tap ADD to pick the item
+  function renderOfferBanner() {
+    var el = $('offerBanner'); if (!el) return;
+    if (!webOffers.length) { el.classList.add('hidden'); return; }
+    el.innerHTML = '<div class="rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-amber-50 px-3 py-2.5 space-y-2"><div class="text-xs font-black text-rose-700 uppercase tracking-wide">🎁 Website Offers</div>' +
+      webOffers.map(function (o) {
+        return '<div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-black text-gray-900 truncate">' + esc(o.name) + '</div><div class="text-[11px] font-black text-rose-600">Buy ' + o.buy + ' Get ' + o.free + ' FREE</div></div><button onclick="addOfferItem(' + Number(o.item_id) + ')" class="shrink-0 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs px-4 py-2 rounded-xl">+ ADD</button></div>';
+      }).join('') + '</div>';
+    el.classList.remove('hidden');
+  }
+  function addOfferItem(id) { var t = menu.filter(function (m) { return Number(m.id) === Number(id); })[0]; if (t) startItem(t, false); }
   function offerFor(id) { return webOffers.filter(function (r) { return Number(r.item_id) === Number(id); })[0]; }
   function offerFreeHtml() {
     return webOffers.map(function (r) {
@@ -968,7 +979,7 @@
       if (!st) { var g = await fetch('/api/loyalty-info').then(jsonOrThrow); if (g && g.stamp && g.stamp.enabled) st = g.stamp; }
       if (!st) return;
       stampBannerSt = st;
-      $('stampBanner').innerHTML = stampProgHtml(st, cartSub(), true); $('stampBanner').classList.remove('hidden'); renderLoginStrip();
+      renderLoginStrip();
       showStampWelcome(st);
     } catch (e) {}
   }
