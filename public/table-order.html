@@ -9,7 +9,21 @@
     body { -webkit-tap-highlight-color: transparent; }
     .chips::-webkit-scrollbar { display: none; }
     .sheet { max-height: 90vh; }
+    .vf-in-app .vf-app-banner { display: none !important; }
+    #menuFab { bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+    #menuFab.above-cart { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
   </style>
+  <script>
+    // Inside our own Android / iOS app the "download our app" banner is hidden (new app versions send "VishalFoodiezApp"; the store versions send these fixed user agents)
+    (function () {
+      try {
+        var ua = navigator.userAgent;
+        if (/VishalFoodiezApp/i.test(ua)
+          || ua === 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36'
+          || ua === 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1') document.documentElement.classList.add('vf-in-app');
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="bg-gray-50 min-h-screen font-sans text-gray-900 pb-28">
 
@@ -19,7 +33,7 @@
   </div>
 
   <div id="app" class="hidden">
-<div class="bg-gray-50 border-b px-3 py-2">
+<div class="vf-app-banner bg-gray-50 border-b px-3 py-2">
   <p class="text-[11px] font-black text-gray-800 text-center leading-snug">Vishal Foodiez app is available on App Store and Play Store</p>
   <div class="flex justify-center items-center gap-2 mt-2">
     <a href="https://apps.apple.com/in/app/vishal-foodiez/id6822999854" aria-label="Download on the App Store"><img src="/img/badge-appstore.svg" alt="Download on the App Store" class="h-10 w-auto"></a>
@@ -52,6 +66,19 @@
   </div>
 
   <!-- Cart bar -->
+  <!-- Floating Menu button + category sheet (same as the website ordering page) -->
+  <button id="menuFab" onclick="openCatSheet()" aria-label="Browse menu categories" class="hidden fixed right-3 z-[44] bg-gray-900 text-white font-black text-xs px-4 py-3 rounded-full shadow-xl active:scale-95 transition inline-flex items-center gap-1.5">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Menu
+  </button>
+  <div id="catSheet" class="hidden fixed inset-0 bg-black/60 z-[55] flex items-end justify-center" onclick="if (event.target === this) closeCatSheet()">
+    <div class="bg-white w-full max-w-md rounded-t-3xl max-h-[75vh] flex flex-col" style="padding-bottom: env(safe-area-inset-bottom)">
+      <div class="flex items-center justify-between px-5 pt-4 pb-2">
+        <h3 class="font-black text-gray-900 text-base">Menu</h3>
+        <button onclick="closeCatSheet()" aria-label="Close" class="text-gray-500 text-xl font-black px-2">✕</button>
+      </div>
+      <div id="catSheetList" class="overflow-y-auto px-3 pb-4"></div>
+    </div>
+  </div>
   <div id="cartBar" class="hidden fixed bottom-0 inset-x-0 z-40 p-3 bg-gradient-to-t from-gray-50 via-gray-50 to-transparent">
     <button onclick="openCart()" class="w-full bg-indigo-600 text-white rounded-2xl px-5 py-3.5 flex items-center justify-between font-black shadow-lg">
       <span id="cartCount">0 items</span><span>View cart • <span id="cartTotal">₹0</span></span>
@@ -166,11 +193,13 @@
     return menu.filter(function (i) { return isShown(i) && (!search || String(i.name).toLowerCase().indexOf(search) >= 0); })
       .sort(function (a, b) { return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || Number(a.id) - Number(b.id); });
   }
-  function cats() { var seen = []; visibleItems().forEach(function (i) { var c = i.category || 'General'; if (seen.indexOf(c) < 0) seen.push(c); }); return seen; }
+  // categories in the same order as the website ordering page: the order the menu API returns them (only the items inside a category are sorted)
+  function cats() { var seen = []; menu.filter(function (i) { return isShown(i) && (!search || String(i.name).toLowerCase().indexOf(search) >= 0); }).forEach(function (i) { var c = i.category || 'General'; if (seen.indexOf(c) < 0) seen.push(c); }); return seen; }
 
   function renderChips() {
     var list = cats();
     if (list.indexOf(activeCat) < 0) activeCat = list[0] || '';
+    $('menuFab').classList.toggle('hidden', !list.length);
     $('chips').innerHTML = list.map(function (c, idx) {
       return '<button onclick="goCat(' + idx + ')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold ' + (c === activeCat ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700') + '">' + esc(c) + '</button>';
     }).join('');
@@ -186,6 +215,16 @@
     }, 120);
   }, { passive: true });
   function goCat(idx) { var el = $('cat-' + idx); if (el) { catSpyLock = Date.now() + 900; activeCat = cats()[idx]; renderChips(); window.scrollTo({ top: el.offsetTop - 150, behavior: 'smooth' }); } }
+  function openCatSheet() {
+    var list = cats(), act = activeCat;
+    $('catSheetList').innerHTML = list.map(function (c, idx) {
+      var n = menu.filter(function (i) { return isShown(i) && (i.category || 'General') === c; }).length;
+      return '<button onclick="pickCatFromSheet(' + idx + ')" class="w-full flex items-center justify-between gap-3 px-3 py-3 rounded-xl text-left ' + (act === c ? 'bg-indigo-50 text-indigo-700' : 'text-gray-800 hover:bg-gray-50') + '"><span class="truncate font-bold text-sm">' + esc(c) + '</span><span class="text-xs font-black text-gray-400 shrink-0">' + n + '</span></button>';
+    }).join('');
+    $('catSheet').classList.remove('hidden');
+  }
+  function closeCatSheet() { $('catSheet').classList.add('hidden'); }
+  function pickCatFromSheet(idx) { closeCatSheet(); goCat(idx); }
   function onSearch(v) { search = v.trim().toLowerCase(); renderChips(); renderMenu(); }
 
   function menuQty(k, d) { if (!cart[k]) return; cart[k].qty += d; if (cart[k].qty < 1) cart.splice(k, 1); saveCart(); updateCartBar(); renderMenu(); }
@@ -427,6 +466,7 @@
   function updateCartBar() {
     var n = cart.reduce(function (s, c) { return s + c.qty; }, 0);
     $('cartBar').classList.toggle('hidden', !n);
+    $('menuFab').classList.toggle('above-cart', n > 0);
     $('cartCount').textContent = n + (n === 1 ? ' item' : ' items'); $('cartTotal').textContent = rs(cartSub());
   }
   function guest() { try { return JSON.parse(localStorage.getItem(GUEST_KEY) || '{}') || {}; } catch (e) { return {}; } }
