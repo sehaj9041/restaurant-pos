@@ -1637,9 +1637,11 @@ app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(
       }
     }
 
+    // The POS changed the order type to Dine-In but the order still carries the old "Takeaway" / "Delivery" label as its table: that is not a table, and such an order is shown nowhere on the POS. Clear it so it lands in "Dine-in - needs a table".
+    const putTableNo = (/dine/i.test(String(order_type || '')) && /^(takeaway|delivery|pickup)$/i.test(String(table_no || '').trim())) ? '' : (table_no || '');
     db.run(
       `UPDATE orders SET order_type = ?, table_no = ?, customer_name = ?, customer_phone = ?, subtotal = ?, discount = ?, gst = ?, total = ?, payment_mode = ?, status = ?, paid_amount = ?, discount_reason = ?, is_complimentary = ? WHERE id = ?`,
-      [order_type, table_no || '', customer_name || '', customer_phone || '', subtotal, putComp ? subtotal : putDiscount, putComp ? 0 : (gst || 0), finalTotal, finalMode, status, finalPaid, (putComp || putDiscount > 0) ? putReason : '', putComp ? 1 : 0, orderId],
+      [order_type, putTableNo, customer_name || '', customer_phone || '', subtotal, putComp ? subtotal : putDiscount, putComp ? 0 : (gst || 0), finalTotal, finalMode, status, finalPaid, (putComp || putDiscount > 0) ? putReason : '', putComp ? 1 : 0, orderId],
       async (err) => {
         if (err) return res.status(500).json({ error: err.message });
         // New items / more qty sent to the kitchen: the KOT timer on the KDS starts again

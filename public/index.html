@@ -3198,7 +3198,7 @@
       var unassignedKiosk = allActiveOrders.filter(function(o) {
         var type = (o.order_type || '').toLowerCase();
         // website Dine-In orders (virtual table WEB-<phone>) also wait here until staff give them a real table, like kiosk orders
-        return (type.includes('kiosk') || type.includes('dine')) && (!o.table_no || o.table_no.trim() === '' || o.table_no === 'Direct' || /^WEB-\d{10}$/i.test(o.table_no));
+        return (type.includes('kiosk') || type.includes('dine')) && (!o.table_no || o.table_no.trim() === '' || o.table_no === 'Direct' || /^WEB-\d{10}$/i.test(o.table_no) || (type.includes('dine') && /^(takeaway|delivery|pickup)$/i.test(o.table_no.trim()))); // the last one: a Dine-In order that still has the old Takeaway / Delivery label as its table (type changed in the POS)
       });
 
       var kioskBox = document.getElementById('kioskUnassignedBox');
@@ -3233,7 +3233,7 @@
               <div class="flex justify-between items-start">
                 <div>
                   <div class="flex items-center gap-1.5">
-                    ${/^WEB-\d{10}$/i.test(o.table_no || '') ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">🌐 Website Dine-In</span>' : '<span class="bg-pink-100 text-pink-700 font-black px-1.5 py-0.5 rounded text-[10px]">Kiosk Order</span>'}
+                    ${/^WEB-\d{10}$/i.test(o.table_no || '') ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">🌐 Website Dine-In</span>' : (o.source === 'ONLINE' ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">🌐 Website Order</span>' : '<span class="bg-pink-100 text-pink-700 font-black px-1.5 py-0.5 rounded text-[10px]">Kiosk Order</span>')}
                     <span class="text-gray-900 font-black text-base">Token ${tokenLabel(o)}</span>
                     <span class="text-gray-500 font-bold text-[10px]">ORD-${o.id}</span>
                   ${Number(o.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(o.order_no_30d) === 1 ? '🆕 1st order' : (o.order_no_30d + (o.order_no_30d == 2 ? 'nd' : o.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''} ${stampChip(o)}
