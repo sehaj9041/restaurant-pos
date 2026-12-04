@@ -1690,6 +1690,7 @@ async function validateOnlineItems(items, opts = {}) {
   // Website offer free units (opts.webOffers): the customer may set up add-ons for them (they pay only the add-ons, the item itself is free). How many are allowed comes from the paid lines.
   const offerRules = opts.webOffers ? await engagement.webOfferRules(true) : [];
   const paidQty = {}, paidVariant = {}, freeUsed = {};
+  const usedMap = offerRules.some(r => r.once_per_day) ? await engagement.webOfferUsedToday(opts.phone, offerRules) : {}; // once-a-day offers: what this phone already got today
   for (const l of items) {
     if (!l || l.offer_free) continue;
     const id = Number(l.id); paidQty[id] = (paidQty[id] || 0) + (Number(l.qty) || 0);
@@ -1704,7 +1705,10 @@ async function validateOnlineItems(items, opts = {}) {
       const rule = offerRules.find(r => r.item_id === Number(line.id));
       if (!rule) return { error: 'Ye free item offer me nahi hai' };
       freeUsed[rule.item_id] = (freeUsed[rule.item_id] || 0) + qty;
-      if (freeUsed[rule.item_id] > engagement.webOfferCount(rule, paidQty[rule.item_id] || 0)) return { error: 'Free items offer ki limit se zyada hain' };
+      if (freeUsed[rule.item_id] > engagement.webOfferCount(rule, paidQty[rule.item_id] || 0, usedMap[rule.item_id])) {
+        if (rule.once_per_day) continue; // the offer was already used today (the page had a stale state): drop this free line, the order goes on without it
+        return { error: 'Free items offer ki limit se zyada hain' };
+      }
       lineVariant = paidVariant[rule.item_id] ? paidVariant[rule.item_id].v : ''; // the free one is the same size as the paid one
     }
     const rows = await dbAllAsync('SELECT * FROM menu WHERE id = ?', [Number(line.id)]);
@@ -1926,7 +1930,7 @@ const createOrderHandler = async (req, res) => {
     const open = storeStatus(await getSettingsConfig());
     if (!open.open) return res.status(400).json({ error: open.message });
     try {
-      const v = await validateOnlineItems(items, { webOffers: true });
+      const v = await validateOnlineItems(items, { webOffers: true, phone: customer_phone });
       if (v.error) return res.status(400).json({ error: v.error });
       items = v.items;
       subtotal = v.subtotal;
@@ -1975,7 +1979,7 @@ const createOrderHandler = async (req, res) => {
     const open = storeStatus(await getSettingsConfig());
     if (!open.open) return res.status(400).json({ error: open.message });
     try {
-      const v = await validateOnlineItems(items, { webOffers: /^WEB-\d{10}$/i.test(String((req.tableQr && req.tableQr.table) || '')) });
+      const v = await validateOnlineItems(items, { webOffers: /^WEB-\d{10}$/i.test(String((req.tableQr && req.tableQr.table) || '')), phone: customer_phone });
       if (v.error) return res.status(400).json({ error: v.error });
       items = v.items;
       subtotal = v.subtotal;
@@ -2050,7 +2054,7 @@ const createOrderHandler = async (req, res) => {
   // Website offers ("Buy 1 Get 1 FREE" on chosen items): website orders and website Dine-In only. The free line is added here; a client can never send one.
   if (Array.isArray(items) && !(isOnlineOrder || req.tableQr)) items = items.filter(i => !(i && i.offer_free)); // website / table QR lines were rebuilt by validateOnlineItems, anything else cannot carry a free line
   if (Array.isArray(items) && (isOnlineOrder || (req.tableQr && /^WEB-\d{10}$/i.test(String(req.tableQr.table || ''))))) {
-    try { items = await engagement.applyWebOffers(items); } catch (e) { console.error('Web offers error:', e.message); }
+    try { items = await engagement.applyWebOffers(items, customer_phone); } catch (e) { console.error('Web offers error:', e.message); }
   }
   if (isComp || (finalDiscount > 0 && !promoApplied)) {
     if (!discountPasswordOk(req.body.auth_password)) return res.status(403).json({ error: 'Discount / Complimentary ke liye sahi password chahiye' });
