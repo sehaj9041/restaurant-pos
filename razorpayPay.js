@@ -26,14 +26,14 @@ function register(app, { dbAllAsync, createOrderHandler, extraMarkPaid }) {
     created_ms BIGINT
   )`, []).catch(e => console.error('razorpay_payments table error:', e.message));
 
-  function runCreateOrder(payload) {
+  function runCreateOrder(payload, ua) {
     return new Promise((resolve, reject) => {
       const res = {
         statusCode: 200,
         status(c) { this.statusCode = c; return this; },
         json(b) { return this.statusCode >= 400 ? reject(Object.assign(new Error((b && b.error) || 'order failed'), { userFacing: true })) : resolve(b); }
       };
-      Promise.resolve(createOrderHandler({ body: payload }, res)).catch(reject);
+      Promise.resolve(createOrderHandler({ body: payload, headers: { 'user-agent': ua || '' } }, res)).catch(reject); // the user agent decides app-only offers
     });
   }
 
@@ -118,7 +118,7 @@ function register(app, { dbAllAsync, createOrderHandler, extraMarkPaid }) {
     if (!configured()) return res.status(503).json({ error: 'Online payment abhi available nahi hai' });
     let orderId;
     try {
-      const o = await runCreateOrder({ ...req.body, pay_online: true });
+      const o = await runCreateOrder({ ...req.body, pay_online: true }, req.get('user-agent'));
       orderId = o.orderId;
       res.json(await startRazorpay(orderId, o.token_no, o.profile_token));
     } catch (e) {

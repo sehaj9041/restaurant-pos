@@ -260,14 +260,14 @@ function register(app, { dbAllAsync, createOrderHandler, computeDiscount, discou
   // ---- Website checkout: pay by Paytm UPI (from this phone via UPI app link, or from another phone via QR) ----
   app.get('/api/upi/web-config', (req, res) => res.json({ enabled: !!configured() }));
 
-  function runCreateWebOrder(payload) {
+  function runCreateWebOrder(payload, ua) {
     return new Promise((resolve, reject) => {
       const res = {
         statusCode: 200,
         status(c) { this.statusCode = c; return this; },
         json(b) { return this.statusCode >= 400 ? reject(Object.assign(new Error((b && b.error) || 'order failed'), { userFacing: true })) : resolve(b); }
       };
-      Promise.resolve(createOrderHandler({ body: payload }, res)).catch(reject);
+      Promise.resolve(createOrderHandler({ body: payload, headers: { 'user-agent': ua || '' } }, res)).catch(reject); // the user agent decides app-only offers
     });
   }
 
@@ -276,7 +276,7 @@ function register(app, { dbAllAsync, createOrderHandler, computeDiscount, discou
     try {
       if (!configured()) return res.status(503).json({ error: 'UPI abhi available nahi hai' });
       // saved hidden (HOLD) with the server-side total; it only reaches staff once Paytm confirms the payment
-      const o = await runCreateWebOrder({ ...(req.body || {}), pay_online: true });
+      const o = await runCreateWebOrder({ ...(req.body || {}), pay_online: true }, req.get('user-agent'));
       orderId = o.orderId;
       const total = Number((await dbAllAsync('SELECT total FROM orders WHERE id = ?', [orderId]))[0].total);
       if (!(total > 0)) throw new Error('invalid total');

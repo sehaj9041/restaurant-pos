@@ -185,7 +185,8 @@ app.get('/punch-manifest.json', async (req, res) => {
 // Table QR (a real table, not the website Dine-In "WEB-" table) scanned in a browser: send the customer to the app download page (/app: Play Store on Android, App Store on iPhone).
 // Inside our own apps the page still opens normally. Add &web=1 to a QR link to open the ordering page anyway (staff testing). Env TABLE_QR_REDIRECT=off turns this off.
 const OUR_APP_UA = /VishalFoodiezApp|^Mozilla\/5\.0 \(Linux; Android 14; Mobile\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/128\.0\.0\.0 Mobile Safari\/537\.36$|^Mozilla\/5\.0 \(iPhone; CPU iPhone OS 17_5 like Mac OS X\) AppleWebKit\/605\.1\.15 \(KHTML, like Gecko\) Version\/17\.5 Mobile\/15E148 Safari\/604\.1$/;
-const isAppRequest = (req) => OUR_APP_UA.test(req.get('user-agent') || ''); // true when the request comes from our own Android / iOS app (its user agent)
+// true when the request comes from our own Android / iOS app (its user agent). Also called with the small request-like object the Razorpay / Paytm flows pass (headers only, no get()).
+const isAppRequest = (req) => { try { const ua = (req && typeof req.get === 'function') ? req.get('user-agent') : (req && req.headers && req.headers['user-agent']); return OUR_APP_UA.test(String(ua || '')); } catch (e) { return false; } };
 app.get('/table-order.html', (req, res, next) => {
   if (String(process.env.TABLE_QR_REDIRECT || '').toLowerCase() === 'off') return next();
   const t = String(req.query.t || '');
