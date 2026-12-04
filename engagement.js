@@ -573,6 +573,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     const list = (Array.isArray(raw) ? raw : []).map(normOffer).filter(Boolean).slice(0, 20);
     return onlyActive ? list.filter(r => r.active) : list;
   }
+  // how many free units a rule gives for `paidQty` paid ones (shared by the order validation and the auto-fill below)
+  const webOfferCount = (r, paidQty) => { let n = Math.floor(num(paidQty) / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free); return Math.max(0, n); };
   async function applyWebOffers(items) {
     const rules = await webOfferRules(true);
     if (!rules.length || !Array.isArray(items)) return items;
@@ -580,7 +582,9 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     for (const r of rules) {
       const lines = items.filter(i => i && i.name !== 'Delivery Charge' && !i.stamp_free && !i.offer_free && Number(i.id || i.menu_id) === r.item_id && num(i.price) > 0);
       const qty = lines.reduce((t, i) => t + Math.max(0, Math.floor(num(i.qty))), 0);
-      let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
+      // free units the customer already set up with add-ons (validated in validateOnlineItems) count too: only the rest are added here as plain free units
+      const have = items.filter(i => i && i.offer_free && Number(i.id) === r.item_id).reduce((t, i) => t + Math.max(0, Math.floor(num(i.qty))), 0);
+      const n = webOfferCount(r, qty) - have;
       if (n < 1) continue;
       // The free ones are the same item / size, but never with the customer's add-ons: take a plain line when there is one, otherwise the biggest line without its add-on part
       const plain = lines.filter(i => !(Array.isArray(i.addons) && i.addons.length));
@@ -913,7 +917,7 @@ else location.replace(isA?(a||o):o);
     } catch (e) { console.error('Promo (edit) error:', e.message); res.status(500).json({ error: 'Coupon / points check nahi ho paaya' }); }
   }
 
-  return { computeDiscount, applyPromoToOrderEdit, feedbackInfo, stampStatusAll, applyWebOffers };
+  return { computeDiscount, applyPromoToOrderEdit, feedbackInfo, stampStatusAll, applyWebOffers, webOfferRules, webOfferCount };
 }
 
 module.exports = { register, simulateLoyalty };

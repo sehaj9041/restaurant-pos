@@ -184,6 +184,7 @@
       suggestNames = (Array.isArray(res[4]) ? res[4] : []).map(function (x) { return x.item_name; });
       (res[1] || []).forEach(function (c) { var n = String(c.name).trim(); if (c.image) catImages[n] = c.image; if (Number(c.out_of_stock)) outCats[n] = true; if (Number(c.is_visible) === 0) hiddenCats[n] = true; });
       try { cart = JSON.parse(sessionStorage.getItem(CART_KEY) || '[]'); } catch (e) { cart = []; }
+      try { freeCfg = JSON.parse(sessionStorage.getItem(freeKey()) || '{}') || {}; } catch (e) { freeCfg = {}; }
       cart = cart.filter(function (c) { return menu.some(function (m) { return m.id === c.id; }); });
       $('app').classList.remove('hidden');
       closedBanner = storeOpen ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-sm font-bold">' + esc(storeMsg || 'Abhi restaurant band hai') + '</div>';
@@ -262,10 +263,51 @@
   }
   function addOfferItem(id) { var t = menu.filter(function (m) { return Number(m.id) === Number(id); })[0]; if (t) startItem(t, false); }
   function offerFor(id) { return webOffers.filter(function (r) { return Number(r.item_id) === Number(id); })[0]; }
+  // The free units of an offer: the item itself is FREE, the guest may pick add-ons for each free unit and pays only for those add-ons.
+  var freeCfg = {};
+  function freeKey() { return CART_KEY + '_free'; }
+  function saveFree() { try { sessionStorage.setItem(freeKey(), JSON.stringify(freeCfg)); } catch (e) {} }
+  function offerUnitCount(r) {
+    var q = cart.filter(function (c) { return Number(c.id) === Number(r.item_id); }).reduce(function (t, c) { return t + c.qty; }, 0), n = Math.floor(q / r.buy) * r.free;
+    if (r.max_free > 0) n = Math.min(n, r.max_free);
+    return Math.max(0, n);
+  }
+  function freeUnits() {
+    var out = [];
+    webOffers.forEach(function (r) {
+      var n = offerUnitCount(r), arr = freeCfg[r.item_id] || [];
+      for (var k = 0; k < n; k++) out.push({ rule: r, k: k, cfg: arr[k] && arr[k].addons && arr[k].addons.length ? arr[k] : null });
+    });
+    return out;
+  }
+  function freeUnitAddonsTotal(u) { return u.cfg ? u.cfg.addons.reduce(function (t, a) { return t + (Number(a.price) || 0); }, 0) : 0; }
+  function freeAddonsTotal() { return freeUnits().reduce(function (t, u) { return t + freeUnitAddonsTotal(u); }, 0); }
+  // the lines sent with the order for free units that have add-ons (the server adds the plain free units itself)
+  function freeLinesForOrder() {
+    var g = {};
+    freeUnits().forEach(function (u) {
+      if (!u.cfg) return;
+      var key = u.rule.item_id + '|' + u.cfg.addons.map(function (a) { return a.name; }).sort().join(',');
+      (g[key] = g[key] || { id: Number(u.rule.item_id), qty: 0, offer_free: true, addons: u.cfg.addons.map(function (a) { return { name: a.name }; }) }).qty++;
+    });
+    return Object.keys(g).map(function (k) { return g[k]; });
+  }
+  function itemHasAddons(id) { var m = menu.filter(function (x) { return Number(x.id) === Number(id); })[0]; return !!m && parse(m.assigned_addon_groups, []).length > 0; }
+  function customiseFreeUnit(id, k) {
+    var item = menu.filter(function (m) { return Number(m.id) === Number(id); })[0]; if (!item) return;
+    var paid = cart.filter(function (c) { return Number(c.id) === Number(id); }), plain = paid.filter(function (c) { return !(c.addons || []).length; })[0] || paid[0];
+    var vname = (plain && plain.variant) || '', variant = vname ? (variationsOf(item).filter(function (v) { return v.name === vname; })[0] || null) : null; // the free one is the same size as the paid one
+    pick = { item: item, hide: false, variant: variant, groups: [], sel: {}, step: 0, qty: 1, fromReview: false, free: { itemId: item.id, k: k } };
+    beginGroups();
+  }
+  function clearFreeUnit(id, k) { if (freeCfg[id]) { freeCfg[id][k] = null; saveFree(); cartSheet(); } }
   function offerFreeHtml() {
-    return webOffers.map(function (r) {
-      var q = cart.filter(function (c) { return Number(c.id) === Number(r.item_id); }).reduce(function (t, c) { return t + c.qty; }, 0), n = Math.floor(q / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
-      return n > 0 ? '<div class="flex items-center justify-between gap-2 border-b pb-2 bg-emerald-50 rounded-lg px-2 py-1.5"><div class="text-sm font-bold text-emerald-800">🎁 ' + esc(r.name) + ' × ' + n + '<div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div></div><div class="font-black text-emerald-700 text-sm">FREE</div></div>' : '';
+    return freeUnits().map(function (u) {
+      var tot = freeUnitAddonsTotal(u), can = itemHasAddons(u.rule.item_id);
+      return '<div class="flex items-center justify-between gap-2 border-b pb-2 bg-emerald-50 rounded-lg px-2 py-1.5"><div class="min-w-0 flex-1"><div class="text-sm font-bold text-emerald-800">🎁 ' + esc(u.rule.name) + ' (FREE)</div>' +
+        (u.cfg ? '<div class="text-[10px] font-bold text-emerald-700">+ ' + esc(u.cfg.addons.map(function (a) { return a.name; }).join(', ')) + ' (add-ons ke ' + rs(tot) + ' aap dein)</div>' : '<div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div>') +
+        (can ? '<div class="mt-0.5"><button onclick="customiseFreeUnit(' + Number(u.rule.item_id) + ', ' + u.k + ')" class="text-[11px] font-black text-indigo-600 underline">' + '✏️ Customise' + '</button>' + (u.cfg ? ' <button onclick="clearFreeUnit(' + Number(u.rule.item_id) + ', ' + u.k + ')" class="text-[11px] font-black text-gray-500 underline ml-2">Hatayein</button>' : '') + '</div>' : '') +
+        '</div><div class="font-black text-emerald-700 text-sm">' + (u.cfg ? rs(tot) : 'FREE') + '</div></div>';
     }).join('');
   }
   function card(i) {
@@ -345,7 +387,7 @@
   }
 
   function pickPrice() {
-    var p = pick.variant ? Number(pick.variant.price) || 0 : Number(pick.item.price) || 0;
+    var p = pick.free ? 0 : (pick.variant ? Number(pick.variant.price) || 0 : Number(pick.item.price) || 0); // a free offer unit: only its add-ons cost
     pick.groups.forEach(function (g) { (pick.sel[g.id] || []).forEach(function (n) { var a = groupOptions(g).filter(function (x) { return x.name === n; })[0]; if (a) p += Number(a.price) || 0; }); });
     return p;
   }
@@ -450,7 +492,7 @@
   // Plain review (same look as the website): item row (with Change size), a row per group, quantity stepper, total + Back / Add to Cart
   function reviewSheet() {
     if (pick.hide) return mealReviewSheet();
-    var base = pick.variant ? Number(pick.variant.price) || 0 : Number(pick.item.price) || 0;
+    var base = pick.free ? 0 : (pick.variant ? Number(pick.variant.price) || 0 : Number(pick.item.price) || 0);
     var rows = pick.groups.map(function (g, i) {
       var chosen = pick.sel[g.id] || [], opts = chosen.map(function (n) { return groupOptions(g).filter(function (x) { return x.name === n; })[0]; }).filter(Boolean);
       var imgs = opts.filter(function (a) { return a.image; }).slice(0, 3).map(function (a) { return '<img src="' + esc(imgSrc(a.image)) + '" class="w-10 h-10 rounded-lg object-cover border-2 border-white">'; }).join('');
@@ -462,7 +504,7 @@
     openSheet(sheetHead(esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : ''), 'Review your selection') +
       '<p class="font-black text-gray-800 text-sm mb-2">Your selection</p><div class="space-y-2">' +
       '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-gray-50"><div class="min-w-0"><div class="text-[10px] font-bold uppercase text-gray-500">Item</div>' +
-      '<div class="font-bold text-gray-800 text-sm">' + esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : '') + ' · ' + rs(base) + '</div></div>' +
+      '<div class="font-bold text-gray-800 text-sm">' + esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : '') + ' · ' + (pick.free ? 'FREE' : rs(base)) + '</div></div>' +
       (pick.variant ? '<button onclick="variantSheet()" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px]">Change size</button>' : '') + '</div>' + rows + '</div>' +
       '<div class="flex items-stretch border border-gray-300 rounded-xl overflow-hidden bg-white mt-3 h-11"><button onclick="pickQty(-1)" aria-label="Decrease" class="w-14 text-xl font-black text-gray-500 active:bg-gray-100">−</button>' +
       '<div class="flex-1 flex items-center justify-center font-black border-x border-gray-300">' + pick.qty + '</div><button onclick="pickQty(1)" aria-label="Increase" class="w-14 text-xl font-black active:bg-gray-100">+</button></div>' +
@@ -474,11 +516,16 @@
   function pickQty(d) { pick.qty = Math.max(1, Math.min(20, pick.qty + d)); reviewSheet(); }
 
   function commitPick() {
-    var back = fromSuggest, item = pick.item, variant = pick.variant, qty = pick.qty, addons = [];
+    var back = fromSuggest, item = pick.item, variant = pick.variant, qty = pick.qty, addons = [], addonsP = [];
     for (var k = 0; k < pick.groups.length; k++) {
       var g = pick.groups[k], chosen = pick.sel[g.id] || [];
       if (chosen.length < groupMin(g)) { pick.step = k; pick.fromReview = true; stepSheet(); return toast('"' + g.name + '" choose karein', true); }
-      chosen.forEach(function (n) { addons.push({ name: n }); });
+      chosen.forEach(function (n) { var o = groupOptions(g).filter(function (x) { return x.name === n; })[0]; addons.push({ name: n }); addonsP.push({ name: n, price: o ? Number(o.price) || 0 : 0 }); });
+    }
+    if (pick.free) { // add-ons picked for a free offer unit: remember them for that unit (no cart line); the order sends them as a free line and the server charges only the add-ons
+      var ctx = pick.free, rl = webOffers.filter(function (x) { return Number(x.item_id) === Number(ctx.itemId); })[0], nU = rl ? offerUnitCount(rl) : 0, arr = (freeCfg[ctx.itemId] = freeCfg[ctx.itemId] || []);
+      for (var u = 0; u < qty; u++) if (ctx.k + u < nU) arr[ctx.k + u] = addonsP.length ? { addons: addonsP } : null;
+      pick = null; saveFree(); closeSheet(); cartSheet(); return toast('Free item ke add-ons set ho gaye');
     }
     var price = pickPrice();
     var name = item.name + (variant ? ' (' + variant.name + ')' : '') + (addons.length ? ' (' + addons.map(function (a) { return a.name; }).join(', ') + ')' : '');
@@ -496,7 +543,7 @@
   }
 
   // ---------- cart + checkout (name and phone are compulsory) ----------
-  function cartSub() { return cart.reduce(function (s, c) { return s + c.price * c.qty; }, 0); }
+  function cartSub() { return cart.reduce(function (s, c) { return s + c.price * c.qty; }, 0) + freeAddonsTotal(); }
   function updateCartBar() {
     var n = cart.reduce(function (s, c) { return s + c.qty; }, 0);
     $('cartBar').classList.toggle('hidden', !n);
@@ -702,7 +749,7 @@
     try {
       var r = await fetch('/api/table-qr/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         t: T, k: K, customer_name: pg.name, customer_phone: pg.phone, note: pg.note, points_redeem: pts || undefined, stamp_redeem: stampOn || undefined, pay_now: mode === 'now' || undefined, profile_token: pg.tok,
-        items: lines.map(function (c) { return { id: c.id, qty: c.qty, variant: c.variant || undefined, addons: c.addons }; }) }) });
+        items: lines.map(function (c) { return { id: c.id, qty: c.qty, variant: c.variant || undefined, addons: c.addons }; }).concat(freeLinesForOrder()) }) });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok || !d.success) throw new Error(d.error || 'Order nahi ho paaya. Dobara try karein.');
       if (mode === 'now') {
@@ -728,7 +775,7 @@
       orders.unshift(rec);
       try { localStorage.setItem(ORD_KEY, JSON.stringify(orders.slice(0, 5))); } catch (e) {}
       usePts = false; ptsInfo = null; stampPick = 0; stampInfo = null; pg = null;
-      cart = []; saveCart(); updateCartBar(); renderMenu(); closeSheet(); placing = false;
+      cart = []; saveCart(); freeCfg = {}; saveFree(); updateCartBar(); renderMenu(); closeSheet(); placing = false;
       showOrderPage(rec); pollOrders();
       showStampCelebration(d.orderId, celebPhone, d.profile_token || celebTok);
     } catch (e) {

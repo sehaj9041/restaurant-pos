@@ -124,6 +124,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
       const items = Array.isArray(b.items) ? b.items.slice(0, 60).map((l, i) => ({
         id: Number(l && l.id), qty: Number(l && l.qty), variant: l && l.variant ? String(l.variant).slice(0, 80) : undefined,
         addons: Array.isArray(l && l.addons) ? l.addons.slice(0, 30).map(a => ({ name: String((a && a.name) || '').slice(0, 80) })) : [],
+        offer_free: !!(l && l.offer_free), // a website Dine-In free unit with the guest's add-ons (checked in validateOnlineItems)
         notes: i === 0 && note ? 'Note: ' + note : ''
       })) : [];
       // only these fields are ever read from a public request: no discount / payment / status can be injected

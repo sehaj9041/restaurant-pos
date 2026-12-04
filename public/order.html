@@ -909,14 +909,52 @@
       </div>`;
       el.classList.remove('hidden');
     }
-    function offerFreeLines() {
+    // The free units of an offer: the item itself is FREE, the customer may pick add-ons for each free unit and pays only for those add-ons.
+    let freeCfg = {}; try { freeCfg = JSON.parse(localStorage.getItem('vf_free_cfg') || '{}') || {}; } catch (e) { freeCfg = {}; }
+    let freeCtx = null;
+    const saveFreeCfg = () => { try { localStorage.setItem('vf_free_cfg', JSON.stringify(freeCfg)); } catch (e) {} };
+    function offerUnitCount(r) {
+      const qty = cart.filter(c => Number(c.id) === Number(r.item_id)).reduce((t, c) => t + c.qty, 0);
+      let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
+      return Math.max(0, n);
+    }
+    function freeUnits() {
       const out = [];
       webOffers.forEach(r => {
-        const qty = cart.filter(c => Number(c.id) === Number(r.item_id)).reduce((t, c) => t + c.qty, 0);
-        let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
-        if (n > 0) out.push({ name: r.name, qty: n });
+        const n = offerUnitCount(r), arr = freeCfg[r.item_id] || [];
+        for (let k = 0; k < n; k++) out.push({ rule: r, k, cfg: arr[k] && arr[k].addons && arr[k].addons.length ? arr[k] : null });
       });
       return out;
+    }
+    const freeUnitAddonsTotal = (u) => u.cfg ? u.cfg.addons.reduce((t, a) => t + (Number(a.price) || 0), 0) : 0;
+    const freeAddonsTotal = () => freeUnits().reduce((t, u) => t + freeUnitAddonsTotal(u), 0);
+    // the lines sent with the order for free units that have add-ons (the server adds the plain free units itself)
+    function freeLinesForOrder() {
+      const g = {};
+      freeUnits().forEach(u => { if (!u.cfg) return; const key = u.rule.item_id + '|' + u.cfg.addons.map(a => a.name).sort().join(','); (g[key] = g[key] || { id: Number(u.rule.item_id), name: u.rule.name, qty: 0, price: 0, offer_free: true, addons: u.cfg.addons.map(a => ({ name: a.name, price: a.price })) }).qty++; });
+      return Object.values(g);
+    }
+    function itemHasAddons(id) {
+      const m = menu.find(x => Number(x.id) === Number(id)); if (!m) return false;
+      try { return JSON.parse(m.assigned_addon_groups || '[]').length > 0; } catch (e) { return false; }
+    }
+    async function customiseFreeUnit(id, k) {
+      const item = menu.find(m => Number(m.id) === Number(id)); if (!item) return;
+      const paid = cart.filter(c => Number(c.id) === Number(id)), plain = paid.find(c => !(c.addons || []).length) || paid[0], variant = (plain && plain.variant) || ''; // the free one is the same size as the paid one
+      let groupIds = []; try { groupIds = JSON.parse(item.assigned_addon_groups || '[]'); } catch (e) {}
+      if (variant) { try { const v = JSON.parse(item.variations || '[]').find(x => x.name === variant); if (v && Array.isArray(v.addon_groups) && v.addon_groups.length) groupIds = v.addon_groups; } catch (e) {} }
+      freeCtx = { itemId: item.id, k };
+      await checkAndOpenAddonsCustomForOnline(item, item.name + (variant ? ` (${variant})` : ''), 0, groupIds, variant);
+    }
+    function clearFreeUnit(id, k) { if (freeCfg[id]) { freeCfg[id][k] = null; saveFreeCfg(); updateCartUI(); renderCartList(); } }
+    function freeUnitsHtml() {
+      return freeUnits().map(u => {
+        const tot = freeUnitAddonsTotal(u), can = itemHasAddons(u.rule.item_id);
+        return `<div class="flex justify-between items-center py-2 text-xs gap-2 bg-emerald-50 rounded-lg px-2 mt-1"><div class="min-w-0 flex-1"><div class="font-bold text-emerald-800">🎁 ${esc(u.rule.name)} (FREE)</div>` +
+          (u.cfg ? `<div class="text-[10px] font-bold text-emerald-700">+ ${esc(u.cfg.addons.map(a => a.name).join(', '))} (add-ons ke ₹${tot} aap dein)</div>` : '<div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div>') +
+          (can ? `<div class="mt-0.5"><button onclick="customiseFreeUnit(${Number(u.rule.item_id)}, ${u.k})" class="text-[10px] font-black text-indigo-600 underline">✏️ Customise</button>${u.cfg ? ` <button onclick="clearFreeUnit(${Number(u.rule.item_id)}, ${u.k})" class="text-[10px] font-black text-gray-500 underline ml-2">Hatayein</button>` : ''}</div>` : '') +
+          `</div><div class="font-black text-emerald-700">${u.cfg ? '₹' + tot : 'FREE'}</div></div>`;
+      }).join('');
     }
     function itemCard(item) {
       const inCart = cart.filter(i => i.id === item.id).reduce((s, c) => s + c.qty, 0);
@@ -999,6 +1037,7 @@
     }
 
     async function addItemCheckAddons(itemOrId, skipMeal, hidePrice) {
+      freeCtx = null;
       const item = typeof itemOrId === 'object' ? itemOrId : menu.find(i => i.id === itemOrId);
       if (!item) return;
       if (isSoldOut(item)) return toast(item.name + ' abhi available nahi hai', true);
@@ -1093,6 +1132,13 @@
     }
 
     function addToCart(line) {
+      if (freeCtx) { // add-ons picked for a free offer unit: remember them for that unit (no cart line); the order sends them as a free line and the server charges only the add-ons
+        const ctx = freeCtx; freeCtx = null;
+        const r = webOffers.find(x => Number(x.item_id) === Number(ctx.itemId)), n = r ? offerUnitCount(r) : 0, arr = (freeCfg[ctx.itemId] = freeCfg[ctx.itemId] || []);
+        const addons = (line.addons || []).map(a => ({ name: a.name, price: Number(a.price) || 0 }));
+        for (let u = 0; u < (line.qty || 1); u++) if (ctx.k + u < n) arr[ctx.k + u] = addons.length ? { addons } : null;
+        saveFreeCfg(); toast('Free item ke add-ons set ho gaye'); updateCartUI(); renderCartList(); return;
+      }
       const base = menu.find(m => m.id === line.id);
       const have = cart.filter(c => c.id === line.id).reduce((s, c) => s + c.qty, 0);
       const same = cart.find(c => c.id === line.id && c.name === line.name && c.price === line.price);
@@ -1342,11 +1388,11 @@
       addToCart(line);
     }
 
-    function cartSubtotal() { return cart.reduce((s, i) => s + (i.price * i.qty), 0); }
+    function cartSubtotal() { return cart.reduce((s, i) => s + (i.price * i.qty), 0) + freeAddonsTotal(); }
     function gstOf(sub) { return Math.round((sub * 5) / 100); }
     // "No GST" items par tax nahi lagta; delivery charge par bhi nahi
     function taxableOf() {
-      return cart.reduce((s, i) => { const m = menu.find(x => x.id === i.id); return m && Number(m.is_exempt) ? s : s + (i.price * i.qty); }, 0);
+      return cart.reduce((s, i) => { const m = menu.find(x => x.id === i.id); return m && Number(m.is_exempt) ? s : s + (i.price * i.qty); }, 0) + freeUnits().reduce((s, u) => { const m = menu.find(x => Number(x.id) === Number(u.rule.item_id)); return m && Number(m.is_exempt) ? s : s + freeUnitAddonsTotal(u); }, 0);
     }
 
     // ---- loyalty points on the website checkout (the server re-checks everything; this only mirrors its maths) ----
@@ -1505,7 +1551,7 @@
           <span class="font-black text-gray-900 w-14 text-right shrink-0">₹${i.price * i.qty}</span>
           <button onclick="removeLine(${idx})" aria-label="Remove" class="text-rose-500 font-black px-1 shrink-0">🗑</button>
         </div>
-      `).join('') + offerFreeLines().map(f => `<div class="flex justify-between items-center py-2 text-xs gap-2 bg-emerald-50 rounded-lg px-2"><div class="min-w-0 flex-1"><div class="font-bold text-emerald-800">🎁 ${esc(f.name)} × ${f.qty}</div><div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div></div><div class="font-black text-emerald-700">FREE</div></div>`).join('');
+      `).join('') + freeUnitsHtml();
     }
 
     function changeQty(idx, d) {
@@ -1885,7 +1931,7 @@
       const T = ckTotals(), sub = T.sub, gst = T.gst;
       // delivery address/location are stored on the order itself (shown on POS + bill, not on the kitchen screen)
       const note = isDelivery ? '' : (loc ? `Note: ${loc}` : '');
-      const items = cart.map((c, i) => { const { tiles, mealRows, addonRows, baseName, ...line } = c; return { ...line, notes: i === 0 ? note : '' }; });
+      const items = cart.map((c, i) => { const { tiles, mealRows, addonRows, baseName, ...line } = c; return { ...line, notes: i === 0 ? note : '' }; }).concat(freeLinesForOrder());
       const itemCount = cart.reduce((n, c) => n + c.qty, 0);
 
       const orderBody = {
@@ -1918,6 +1964,7 @@
         if (addrObj) saveAddress(addrObj);
         const total = T.total;
         usePts = false; loyCk = null;
+        freeCfg = {}; saveFreeCfg();
         cart = []; stampOfferAt = -1; stampShortAt = -1; // order placed: the next order may show the stamp popup again
         saveCart();
         closeCheckout();

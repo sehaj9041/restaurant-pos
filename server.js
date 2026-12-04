@@ -1679,7 +1679,7 @@ app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(
 const dbAllAsync = (sql, params) => new Promise((resolve, reject) => db.all(sql, params, (e, r) => (e ? reject(e) : resolve(r || []))));
 const parseJsonSafe = (v, d) => { try { const x = JSON.parse(v || ''); return x == null ? d : x; } catch (e) { return d; } };
 
-async function validateOnlineItems(items) {
+async function validateOnlineItems(items, opts = {}) {
   if (!Array.isArray(items) || !items.length) return { error: 'Cart khali hai' };
   if (items.length > 60) return { error: 'Too many items' };
   const cross = await crossSellData().catch(() => ({ groups: [], byItem: {} }));
@@ -1687,9 +1687,26 @@ async function validateOnlineItems(items) {
   const out = [];
   const qtyById = {};
   let subtotal = 0;
+  // Website offer free units (opts.webOffers): the customer may set up add-ons for them (they pay only the add-ons, the item itself is free). How many are allowed comes from the paid lines.
+  const offerRules = opts.webOffers ? await engagement.webOfferRules(true) : [];
+  const paidQty = {}, paidVariant = {}, freeUsed = {};
+  for (const l of items) {
+    if (!l || l.offer_free) continue;
+    const id = Number(l.id); paidQty[id] = (paidQty[id] || 0) + (Number(l.qty) || 0);
+    if (paidVariant[id] === undefined || (!(Array.isArray(l.addons) && l.addons.length) && paidVariant[id].plain !== true)) paidVariant[id] = { v: l.variant ? String(l.variant) : '', plain: !(Array.isArray(l.addons) && l.addons.length) };
+  }
   for (const line of items) {
     const qty = Number(line && line.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) return { error: 'Invalid quantity' };
+    const isFree = !!(line && line.offer_free);
+    let lineVariant = line && line.variant;
+    if (isFree) {
+      const rule = offerRules.find(r => r.item_id === Number(line.id));
+      if (!rule) return { error: 'Ye free item offer me nahi hai' };
+      freeUsed[rule.item_id] = (freeUsed[rule.item_id] || 0) + qty;
+      if (freeUsed[rule.item_id] > engagement.webOfferCount(rule, paidQty[rule.item_id] || 0)) return { error: 'Free items offer ki limit se zyada hain' };
+      lineVariant = paidVariant[rule.item_id] ? paidVariant[rule.item_id].v : ''; // the free one is the same size as the paid one
+    }
     const rows = await dbAllAsync('SELECT * FROM menu WHERE id = ?', [Number(line.id)]);
     const m = rows[0];
     if (!m) return { error: 'Item available nahi hai: ' + (line.name || '') };
@@ -1708,12 +1725,13 @@ async function validateOnlineItems(items) {
     let groupIds = parseJsonSafe(m.assigned_addon_groups, []);
     const variations = parseJsonSafe(m.variations, []).filter(v => v && v.active !== false);
     if (variations.length) {
-      const v = variations.find(x => x.name === line.variant);
+      const v = variations.find(x => x.name === lineVariant);
       if (!v) return { error: m.name + ': size select karein' };
       name += ` (${v.name})`;
       price = Number(v.price) || 0;
       if (Array.isArray(v.addon_groups) && v.addon_groups.length) groupIds = v.addon_groups;
     }
+    if (isFree) price = 0; // the free item itself costs nothing; only the add-ons the customer picks are charged
     groupIds = (Array.isArray(groupIds) ? groupIds : []).concat(cross.byItem[m.name] || []);
 
     const allowed = {};
@@ -1728,9 +1746,10 @@ async function validateOnlineItems(items) {
       price += allowed[a.name];
     }
     if (addons.length) name += ` (${addons.map(a => a.name).join(', ')})`;
+    if (isFree) name += ' (FREE)';
 
     subtotal += price * qty;
-    out.push({ id: m.id, name, price, qty, addons, is_exempt: Number(m.is_exempt) ? 1 : 0, notes: String(line.notes || '').slice(0, 300) });
+    out.push({ id: m.id, name, price, qty, addons, is_exempt: Number(m.is_exempt) ? 1 : 0, notes: String(line.notes || '').slice(0, 300), offer_free: isFree });
   }
   return { items: out, subtotal };
 }
@@ -1907,7 +1926,7 @@ const createOrderHandler = async (req, res) => {
     const open = storeStatus(await getSettingsConfig());
     if (!open.open) return res.status(400).json({ error: open.message });
     try {
-      const v = await validateOnlineItems(items);
+      const v = await validateOnlineItems(items, { webOffers: true });
       if (v.error) return res.status(400).json({ error: v.error });
       items = v.items;
       subtotal = v.subtotal;
@@ -1956,7 +1975,7 @@ const createOrderHandler = async (req, res) => {
     const open = storeStatus(await getSettingsConfig());
     if (!open.open) return res.status(400).json({ error: open.message });
     try {
-      const v = await validateOnlineItems(items);
+      const v = await validateOnlineItems(items, { webOffers: /^WEB-\d{10}$/i.test(String((req.tableQr && req.tableQr.table) || '')) });
       if (v.error) return res.status(400).json({ error: v.error });
       items = v.items;
       subtotal = v.subtotal;
@@ -2029,7 +2048,7 @@ const createOrderHandler = async (req, res) => {
     } catch (e) { console.error('Online points error:', e.message); return res.status(500).json({ error: 'Points check nahi ho paaya' }); }
   }
   // Website offers ("Buy 1 Get 1 FREE" on chosen items): website orders and website Dine-In only. The free line is added here; a client can never send one.
-  if (Array.isArray(items)) items = items.filter(i => !(i && i.offer_free));
+  if (Array.isArray(items) && !(isOnlineOrder || req.tableQr)) items = items.filter(i => !(i && i.offer_free)); // website / table QR lines were rebuilt by validateOnlineItems, anything else cannot carry a free line
   if (Array.isArray(items) && (isOnlineOrder || (req.tableQr && /^WEB-\d{10}$/i.test(String(req.tableQr.table || ''))))) {
     try { items = await engagement.applyWebOffers(items); } catch (e) { console.error('Web offers error:', e.message); }
   }
@@ -2226,13 +2245,13 @@ app.get('/token-display', (req, res) => res.sendFile(path.join(__dirname, 'publi
 
 // ================= KDS API ROUTE (STRICT FILTER) =================
 // The kitchen only needs to know how many to make: "Aloo Tikki Burger x2" + the website-offer / stamp free line "Aloo Tikki Burger (FREE) x2" show as ONE row, "Aloo Tikki Burger x4"
-// (the order itself keeps both lines for the bill). A free line with no paid twin is shown as a normal row without the "(FREE)" tag.
+// (the order itself keeps both lines for the bill). A free line with no paid twin (e.g. other add-ons) is shown as its own row without the "(FREE)" tag.
 function mergeFreeLines(items) {
   const isFree = (i) => / \(FREE\)$/i.test(String(i.name || ''));
   const out = (items || []).filter(i => !isFree(i)).map(i => ({ ...i }));
   (items || []).filter(isFree).forEach(f => {
     const base = String(f.name).replace(/ \(FREE\)$/i, '');
-    const twin = out.find(i => i.name === base);
+    const twin = out.find(i => i.name === base); // same item AND same add-ons (the add-ons are part of the name) join one row; a different add-on set stays its own row, without the "(FREE)" tag
     if (twin) { twin.qty = (Number(twin.qty) || 0) + (Number(f.qty) || 0); twin.done_qty = (Number(twin.done_qty) || 0) + (Number(f.done_qty) || 0); }
     else out.push({ ...f, name: base });
   });
@@ -2261,7 +2280,7 @@ app.get('/api/kot', (req, res) => {
       const fullOrders = await Promise.all(
         orders.map(order => {
           return new Promise((resolve) => {
-            db.all("SELECT id, name, qty, notes, user_note, pack_flip, COALESCE(done_qty, 0) AS done_qty FROM order_items WHERE order_id = ? AND name <> 'Delivery Charge' ORDER BY id ASC", [order.id], (err2, items) => {
+            db.all("SELECT id, name, qty, price, notes, user_note, pack_flip, COALESCE(done_qty, 0) AS done_qty FROM order_items WHERE order_id = ? AND name <> 'Delivery Charge' ORDER BY id ASC", [order.id], (err2, items) => {
               resolve({ ...order, items: items || [] });
             });
           });
