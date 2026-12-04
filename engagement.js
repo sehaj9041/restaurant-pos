@@ -567,7 +567,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     const id = Math.floor(num(o && o.item_id)); if (!(id > 0)) return null;
     return { item_id: id, buy: Math.min(10, Math.max(1, Math.floor(num(o.buy, 1)))), free: Math.min(10, Math.max(1, Math.floor(num(o.free, 1)))),
       max_free: Math.min(50, Math.max(0, Math.floor(num(o.max_free, 2)))), active: !(o.active === false || o.active === 0 || o.active === '0'),
-      once_per_day: o.once_per_day === true || o.once_per_day === 1 || o.once_per_day === '1' }; // once_per_day: a customer (phone) gets the free item(s) only once a day, over all orders
+      once_per_day: o.once_per_day === true || o.once_per_day === 1 || o.once_per_day === '1',
+      once_ever: o.once_ever === true || o.once_ever === 1 || o.once_ever === '1' }; // once_ever: a customer (phone) gets the free item(s) only once in their life // once_per_day: a customer (phone) gets the free item(s) only once a day, over all orders
   };
   async function webOfferRules(onlyActive) {
     const raw = (await getSettingsConfig()).web_offers;
@@ -577,19 +578,19 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
   // how many free units a rule gives for `paidQty` paid ones (shared by the order validation and the auto-fill below)
   const webOfferCount = (r, paidQty, usedToday) => {
     let n = Math.floor(num(paidQty) / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
-    if (r.once_per_day) n = Math.min(n, Math.max(0, r.free - num(usedToday))); // once a day: what this phone already got today (any order) is used up
+    if (r.once_per_day || r.once_ever) n = Math.min(n, Math.max(0, r.free - num(usedToday))); // once a day / once ever: what this phone already got (today / ever, any order) is used up
     return Math.max(0, n);
   };
   // free units of each once-a-day offer this phone already got today: { item_id: n } (orders that are not cancelled / unpaid-online)
   async function webOfferUsedToday(phone, rules) {
     const out = {}, ph = cleanPhone(phone);
-    const once = (rules || []).filter(r => r.once_per_day);
+    const once = (rules || []).filter(r => r.once_per_day || r.once_ever);
     if (!once.length || ph.length !== 10) return out;
     const names = await dbAllAsync(`SELECT id, name FROM menu WHERE id IN (${once.map(() => '?').join(',')})`, once.map(r => r.item_id));
     for (const r of once) {
       const m = names.find(x => Number(x.id) === r.item_id); if (!m) continue;
       const row = (await dbAllAsync(`SELECT COALESCE(SUM(oi.qty), 0)::int AS n FROM order_items oi JOIN orders o ON o.id = oi.order_id
-        WHERE RIGHT(o.customer_phone, 10) = ? AND o.created_at::date = CURRENT_DATE AND UPPER(COALESCE(o.status, '')) NOT IN ('VOID', 'CANCELLED', 'HOLD')
+        WHERE RIGHT(o.customer_phone, 10) = ? ${r.once_ever ? '' : 'AND o.created_at::date = CURRENT_DATE'} AND UPPER(COALESCE(o.status, '')) NOT IN ('VOID', 'CANCELLED', 'HOLD')
           AND oi.name LIKE '% (FREE)' AND LEFT(oi.name, ?) = ?`, [ph, m.name.length, m.name]))[0];
       out[r.item_id] = (row && row.n) || 0;
     }

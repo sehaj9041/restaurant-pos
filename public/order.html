@@ -905,7 +905,7 @@
       if (!webOffers.length) { el.classList.add('hidden'); return; }
       el.innerHTML = `<div class="rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-amber-50 px-3 py-2.5 space-y-2">
         <div class="text-xs font-black text-rose-700 uppercase tracking-wide">🎁 Website Offers</div>
-        ${webOffers.map(o => `<div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-black text-gray-900 truncate">${esc(o.name)}</div><div class="text-[11px] font-black ${offerUsedUp(o) ? 'text-gray-500' : 'text-rose-600'}">${offerUsedUp(o) ? 'Aaj ka free item aap le chuke hain' : `Buy ${o.buy} Get ${o.free} FREE${o.once_per_day ? ' • din me 1 baar' : ''}`}</div></div><button onclick="addItemCheckAddons(${Number(o.item_id)})" class="shrink-0 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs px-4 py-2 rounded-xl">+ ADD</button></div>`).join('')}
+        ${webOffers.map(o => `<div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-black text-gray-900 truncate">${esc(o.name)}</div><div class="text-[11px] font-black ${offerUsedUp(o) ? 'text-gray-500' : 'text-rose-600'}">${offerUsedUp(o) ? offerUsedText(o) : `Buy ${o.buy} Get ${o.free} FREE${offerNote(o)}`}</div></div><button onclick="addItemCheckAddons(${Number(o.item_id)})" class="shrink-0 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs px-4 py-2 rounded-xl">+ ADD</button></div>`).join('')}
       </div>`;
       el.classList.remove('hidden');
     }
@@ -916,15 +916,18 @@
     // once-a-day offers: how much of each the logged-in customer already used today (the server enforces it too)
     let offersUsed = {};
     function loadOffersMine() {
-      const pf = getProfile(); if (!pf || !pf.token || !webOffers.some(r => r.once_per_day)) return;
+      const pf = getProfile(); if (!pf || !pf.token || !webOffers.some(r => r.once_per_day || r.once_ever)) return;
       fetch('/api/web-offers/mine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: pf.phone, token: pf.token }) })
         .then(r => r.ok ? r.json() : {}).then(d => { offersUsed = d || {}; try { renderOfferBanner(); updateCartUI(); renderCartList(); renderMenu(); } catch (e) {} }).catch(() => {});
     }
-    const offerUsedUp = (r) => !!r.once_per_day && (offersUsed[r.item_id] || 0) >= r.free;
+    const offerLimited = (r) => !!(r.once_per_day || r.once_ever);
+    const offerUsedUp = (r) => offerLimited(r) && (offersUsed[r.item_id] || 0) >= r.free;
+    const offerNote = (r) => r.once_ever ? ' • sirf 1 baar' : (r.once_per_day ? ' • din me 1 baar' : '');
+    const offerUsedText = (r) => r.once_ever ? 'Ye offer aap pehle le chuke hain' : 'Aaj ka free item aap le chuke hain';
     function offerUnitCount(r) {
       const qty = cart.filter(c => Number(c.id) === Number(r.item_id)).reduce((t, c) => t + c.qty, 0);
       let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
-      if (r.once_per_day) n = Math.min(n, Math.max(0, r.free - (offersUsed[r.item_id] || 0)));
+      if (offerLimited(r)) n = Math.min(n, Math.max(0, r.free - (offersUsed[r.item_id] || 0)));
       return Math.max(0, n);
     }
     function freeUnits() {
@@ -986,7 +989,7 @@
             ${src ? `<img src="${esc(src)}" loading="lazy" alt="" onerror="this.remove()" class="w-16 h-16 rounded-xl object-cover shrink-0 ${soldOut ? 'grayscale opacity-60' : ''}">` : ''}
             <div class="space-y-0.5 min-w-0">
               <h3 class="font-bold text-gray-900 text-sm flex items-center gap-1.5">${vegIcon(item.food_type)}<span>${esc(item.name)}</span></h3>
-              ${(() => { const o = offerFor(item.id); return o ? `<p class="inline-block ${offerUsedUp(o) ? 'bg-gray-100 text-gray-500 border-gray-200' : 'bg-rose-50 text-rose-600 border-rose-200'} border rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 ${offerUsedUp(o) ? 'Aaj ka free item use ho chuka' : `Buy ${o.buy} Get ${o.free} FREE${o.once_per_day ? ' • din me 1 baar' : ''}`}</p>` : ''; })()}
+              ${(() => { const o = offerFor(item.id); return o ? `<p class="inline-block ${offerUsedUp(o) ? 'bg-gray-100 text-gray-500 border-gray-200' : 'bg-rose-50 text-rose-600 border-rose-200'} border rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 ${offerUsedUp(o) ? offerUsedText(o) : `Buy ${o.buy} Get ${o.free} FREE${offerNote(o)}`}</p>` : ''; })()}
               <p class="text-emerald-600 font-black text-sm">${hasVars ? 'From ' : ''}₹${esc(startPrice)}</p>
             </div>
           </div>

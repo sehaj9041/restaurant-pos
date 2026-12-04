@@ -1690,7 +1690,7 @@ async function validateOnlineItems(items, opts = {}) {
   // Website offer free units (opts.webOffers): the customer may set up add-ons for them (they pay only the add-ons, the item itself is free). How many are allowed comes from the paid lines.
   const offerRules = opts.webOffers ? await engagement.webOfferRules(true) : [];
   const paidQty = {}, paidVariant = {}, freeUsed = {};
-  const usedMap = offerRules.some(r => r.once_per_day) ? await engagement.webOfferUsedToday(opts.phone, offerRules) : {}; // once-a-day offers: what this phone already got today
+  const usedMap = offerRules.some(r => r.once_per_day || r.once_ever) ? await engagement.webOfferUsedToday(opts.phone, offerRules) : {}; // once-a-day offers: what this phone already got today
   for (const l of items) {
     if (!l || l.offer_free) continue;
     const id = Number(l.id); paidQty[id] = (paidQty[id] || 0) + (Number(l.qty) || 0);
@@ -1706,7 +1706,7 @@ async function validateOnlineItems(items, opts = {}) {
       if (!rule) return { error: 'Ye free item offer me nahi hai' };
       freeUsed[rule.item_id] = (freeUsed[rule.item_id] || 0) + qty;
       if (freeUsed[rule.item_id] > engagement.webOfferCount(rule, paidQty[rule.item_id] || 0, usedMap[rule.item_id])) {
-        if (rule.once_per_day) continue; // the offer was already used today (the page had a stale state): drop this free line, the order goes on without it
+        if (rule.once_per_day || rule.once_ever) continue; // the offer was already used (today / ever) (the page had a stale state): drop this free line, the order goes on without it
         return { error: 'Free items offer ki limit se zyada hain' };
       }
       lineVariant = paidVariant[rule.item_id] ? paidVariant[rule.item_id].v : ''; // the free one is the same size as the paid one
