@@ -72,7 +72,7 @@ function simulateLoyalty(rows, L, nowMs, events) {
   return { earned, redeemed, balance, expiring };
 }
 
-function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk }) {
+function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk, isAppRequest }) {
   dbAllAsync(`CREATE TABLE IF NOT EXISTS coupons (
     id SERIAL PRIMARY KEY,
     code TEXT UNIQUE NOT NULL,
@@ -568,11 +568,14 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     return { item_id: id, buy: Math.min(10, Math.max(1, Math.floor(num(o.buy, 1)))), free: Math.min(10, Math.max(1, Math.floor(num(o.free, 1)))),
       max_free: Math.min(50, Math.max(0, Math.floor(num(o.max_free, 2)))), active: !(o.active === false || o.active === 0 || o.active === '0'),
       once_per_day: o.once_per_day === true || o.once_per_day === 1 || o.once_per_day === '1',
-      once_ever: o.once_ever === true || o.once_ever === 1 || o.once_ever === '1' }; // once_ever: a customer (phone) gets the free item(s) only once in their life // once_per_day: a customer (phone) gets the free item(s) only once a day, over all orders
+      once_ever: o.once_ever === true || o.once_ever === 1 || o.once_ever === '1',
+      app_only: o.app_only === true || o.app_only === 1 || o.app_only === '1' }; // app_only: only orders placed from our Android / iOS app (judged by the app's user agent) // once_ever: a customer (phone) gets the free item(s) only once in their life // once_per_day: a customer (phone) gets the free item(s) only once a day, over all orders
   };
-  async function webOfferRules(onlyActive) {
+  // isApp: true / false = the request comes from our app / from a browser (app_only offers are hidden from browsers); undefined (admin) = no filtering
+  async function webOfferRules(onlyActive, isApp) {
     const raw = (await getSettingsConfig()).web_offers;
-    const list = (Array.isArray(raw) ? raw : []).map(normOffer).filter(Boolean).slice(0, 20);
+    let list = (Array.isArray(raw) ? raw : []).map(normOffer).filter(Boolean).slice(0, 20);
+    if (isApp === false) list = list.filter(r => !r.app_only);
     return onlyActive ? list.filter(r => r.active) : list;
   }
   // how many free units a rule gives for `paidQty` paid ones (shared by the order validation and the auto-fill below)
@@ -596,8 +599,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     }
     return out;
   }
-  async function applyWebOffers(items, phone) {
-    const rules = await webOfferRules(true);
+  async function applyWebOffers(items, phone, isApp) {
+    const rules = await webOfferRules(true, isApp);
     if (!rules.length || !Array.isArray(items)) return items;
     const usedMap = await webOfferUsedToday(phone, rules);
     let out = items;
@@ -619,7 +622,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
   }
   app.get('/api/web-offers', async (req, res) => { // public: the website shows the badge and the free line from this
     try {
-      const rules = await webOfferRules(true);
+      const rules = await webOfferRules(true, isAppRequest ? isAppRequest(req) : undefined);
       if (!rules.length) return res.json([]);
       const rows = await dbAllAsync(`SELECT id, name FROM menu WHERE id IN (${rules.map(() => '?').join(',')})`, rules.map(r => r.item_id));
       res.json(rules.map(r => { const m = rows.find(x => Number(x.id) === r.item_id); return m ? Object.assign({ name: m.name }, r) : null; }).filter(Boolean));
@@ -630,7 +633,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     try {
       const { phone, token } = req.body || {};
       if (!(await profileOk(phone, token))) return res.json({});
-      res.json(await webOfferUsedToday(phone, await webOfferRules(true)));
+      res.json(await webOfferUsedToday(phone, await webOfferRules(true, isAppRequest ? isAppRequest(req) : undefined)));
     } catch (e) { res.json({}); }
   });
   app.get('/api/loyalty-admin/web-offers', async (req, res) => { try { res.json(await webOfferRules(false)); } catch (e) { res.status(500).json({ error: e.message }); } });

@@ -288,11 +288,12 @@
           '<span class="text-xs font-bold text-gray-600">Max free / order</span>' + num('max_free', r.max_free, 0, 'w-16') + '<span class="text-[10px] text-gray-400">(0 = bina limit)</span>' +
           '<label class="flex items-center gap-1 text-xs font-bold" title="Ek customer (phone number) ko din me sirf ek baar free item milega"><input type="checkbox"' + (r.once_per_day ? ' checked' : '') + ' onchange="offerRules[' + i + '].once_per_day = this.checked"> Din me sirf 1 baar / customer</label>' +
           '<label class="flex items-center gap-1 text-xs font-bold" title="Ek customer (phone number) ko poori zindagi me sirf ek baar free item milega"><input type="checkbox"' + (r.once_ever ? ' checked' : '') + ' onchange="offerRules[' + i + '].once_ever = this.checked"> Zindagi me sirf 1 baar / customer</label>' +
+          '<label class="flex items-center gap-1 text-xs font-bold" title="Ye offer sirf Android / iOS app se order karne par milega, browser se website par nahi"><input type="checkbox"' + (r.app_only ? ' checked' : '') + ' onchange="offerRules[' + i + '].app_only = this.checked"> Sirf app se (Android / iOS)</label>' +
           '<label class="flex items-center gap-1 text-xs font-bold"><input type="checkbox"' + (r.active !== false ? ' checked' : '') + ' onchange="offerRules[' + i + '].active = this.checked"> Chalu</label>' +
           '<button onclick="offerRules.splice(' + i + ', 1); renderOffers()" class="text-rose-600 font-black text-sm px-2">✕</button></div>';
       }).join('') : '<p class="text-sm text-gray-400">Abhi koi offer nahi. "+ Offer jodein" dabayein.</p>';
     }
-    function addOfferRow() { offerRules.push({ item_id: 0, buy: 1, free: 1, max_free: 2, active: true, once_per_day: false, once_ever: false }); renderOffers(); }
+    function addOfferRow() { offerRules.push({ item_id: 0, buy: 1, free: 1, max_free: 2, active: true, once_per_day: false, once_ever: false, app_only: false }); renderOffers(); }
     function saveOffers() {
       var rules = offerRules.filter(function(r) { return Number(r.item_id) > 0; });
       api('/api/loyalty-admin/web-offers', 'PUT', { offers: rules }).then(function(d) { offerRules = d.offers || []; renderOffers(); (window.uiAlert || window.alert)('Offers save ho gaye ✓'); }).catch(fail);

@@ -185,6 +185,7 @@ app.get('/punch-manifest.json', async (req, res) => {
 // Table QR (a real table, not the website Dine-In "WEB-" table) scanned in a browser: send the customer to the app download page (/app: Play Store on Android, App Store on iPhone).
 // Inside our own apps the page still opens normally. Add &web=1 to a QR link to open the ordering page anyway (staff testing). Env TABLE_QR_REDIRECT=off turns this off.
 const OUR_APP_UA = /VishalFoodiezApp|^Mozilla\/5\.0 \(Linux; Android 14; Mobile\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/128\.0\.0\.0 Mobile Safari\/537\.36$|^Mozilla\/5\.0 \(iPhone; CPU iPhone OS 17_5 like Mac OS X\) AppleWebKit\/605\.1\.15 \(KHTML, like Gecko\) Version\/17\.5 Mobile\/15E148 Safari\/604\.1$/;
+const isAppRequest = (req) => OUR_APP_UA.test(req.get('user-agent') || ''); // true when the request comes from our own Android / iOS app (its user agent)
 app.get('/table-order.html', (req, res, next) => {
   if (String(process.env.TABLE_QR_REDIRECT || '').toLowerCase() === 'off') return next();
   const t = String(req.query.t || '');
@@ -1688,7 +1689,7 @@ async function validateOnlineItems(items, opts = {}) {
   const qtyById = {};
   let subtotal = 0;
   // Website offer free units (opts.webOffers): the customer may set up add-ons for them (they pay only the add-ons, the item itself is free). How many are allowed comes from the paid lines.
-  const offerRules = opts.webOffers ? await engagement.webOfferRules(true) : [];
+  const offerRules = opts.webOffers ? await engagement.webOfferRules(true, opts.isApp) : [];
   const paidQty = {}, paidVariant = {}, freeUsed = {};
   const usedMap = offerRules.some(r => r.once_per_day || r.once_ever) ? await engagement.webOfferUsedToday(opts.phone, offerRules) : {}; // once-a-day offers: what this phone already got today
   for (const l of items) {
@@ -1930,7 +1931,7 @@ const createOrderHandler = async (req, res) => {
     const open = storeStatus(await getSettingsConfig());
     if (!open.open) return res.status(400).json({ error: open.message });
     try {
-      const v = await validateOnlineItems(items, { webOffers: true, phone: customer_phone });
+      const v = await validateOnlineItems(items, { webOffers: true, phone: customer_phone, isApp: isAppRequest(req) });
       if (v.error) return res.status(400).json({ error: v.error });
       items = v.items;
       subtotal = v.subtotal;
@@ -1979,7 +1980,7 @@ const createOrderHandler = async (req, res) => {
     const open = storeStatus(await getSettingsConfig());
     if (!open.open) return res.status(400).json({ error: open.message });
     try {
-      const v = await validateOnlineItems(items, { webOffers: /^WEB-\d{10}$/i.test(String((req.tableQr && req.tableQr.table) || '')), phone: customer_phone });
+      const v = await validateOnlineItems(items, { webOffers: /^WEB-\d{10}$/i.test(String((req.tableQr && req.tableQr.table) || '')), phone: customer_phone, isApp: isAppRequest(req) });
       if (v.error) return res.status(400).json({ error: v.error });
       items = v.items;
       subtotal = v.subtotal;
@@ -2054,7 +2055,7 @@ const createOrderHandler = async (req, res) => {
   // Website offers ("Buy 1 Get 1 FREE" on chosen items): website orders and website Dine-In only. The free line is added here; a client can never send one.
   if (Array.isArray(items) && !(isOnlineOrder || req.tableQr)) items = items.filter(i => !(i && i.offer_free)); // website / table QR lines were rebuilt by validateOnlineItems, anything else cannot carry a free line
   if (Array.isArray(items) && (isOnlineOrder || (req.tableQr && /^WEB-\d{10}$/i.test(String(req.tableQr.table || ''))))) {
-    try { items = await engagement.applyWebOffers(items, customer_phone); } catch (e) { console.error('Web offers error:', e.message); }
+    try { items = await engagement.applyWebOffers(items, customer_phone, isAppRequest(req)); } catch (e) { console.error('Web offers error:', e.message); }
   }
   if (isComp || (finalDiscount > 0 && !promoApplied)) {
     if (!discountPasswordOk(req.body.auth_password)) return res.status(403).json({ error: 'Discount / Complimentary ke liye sahi password chahiye' });
@@ -2688,7 +2689,7 @@ async function saveSettingsConfig(patch) {
   const cfg = Object.assign(await getSettingsConfig(), patch);
   await dbAllAsync(`INSERT INTO settings (id, config) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET config = excluded.config RETURNING id`, [JSON.stringify(cfg)]);
 }
-engagement = require('./engagement').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk });
+engagement = require('./engagement').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk, isAppRequest });
 require('./pushNotify').register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatus: (phone) => engagement.stampStatusAll(phone) });
 require('./paytmUpi').register(app, { dbAllAsync, createOrderHandler, computeDiscount: (a) => engagement.computeDiscount(a), discountPasswordOk }); require('./razorpayPay').register(app, { dbAllAsync, createOrderHandler, extraMarkPaid: tableQrApi.markBillPaid });
 // Purane link (jaise TadkaTech ki installed home-screen app ka /vishal_foodiez/... ya /menu) par "Cannot GET" ki jagah customer menu kholo.
