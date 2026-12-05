@@ -1515,31 +1515,52 @@ app.get('/api/due/customers', (req, res) => {
   });
 });
 
-app.post('/api/due/settle-customer', (req, res) => {
+// A customer pays all of their khata (due) or only a part of it. The money goes to their due bills oldest first: a bill that is covered completely is settled,
+// the next one (if the money runs out) just gets the part paid, so it stays in the Due list with the remaining amount. amount == null: pay everything.
+async function settleCustomerDue(phone, amount, mode, opts = {}) {
+  mode = String(mode || 'CASH').toUpperCase();
+  const rows = await dbAllAsync(`SELECT id, total, COALESCE(paid_amount, 0) AS paid FROM orders
+    WHERE COALESCE(NULLIF(customer_phone, ''), 'WALK-IN') = ? AND status NOT IN ('COMPLETED', 'DISPATCHED', 'VOID')
+      AND (UPPER(payment_mode) = 'DUE' OR status = 'DUE_PENDING' OR (UPPER(payment_mode) LIKE '%PARTIAL%' AND (total - COALESCE(paid_amount, 0)) > 0))
+    ORDER BY created_at, id`, [phone]);
+  // what is still owed on a bill (same rule as the Due list: a due bill that shows paid >= total counts as fully due)
+  const dueOf = (r) => { const t = Number(r.total) || 0, p = Number(r.paid) || 0; return t - p > 0 ? t - p : t; };
+  const totalDue = Math.round(rows.reduce((s, r) => s + dueOf(r), 0) * 100) / 100;
+  if (!rows.length || !(totalDue > 0)) return { applied: 0, remaining: 0, orders: 0, totalDue: 0 };
+  if (amount != null && opts.strict && Number(amount) > totalDue + 0.5) throw Object.assign(new Error(`Amount due (₹${totalDue}) se zyada nahi ho sakta`), { userFacing: true });
+  let left = amount == null ? totalDue : Math.min(Math.round((Number(amount) || 0) * 100) / 100, totalDue);
+  const applied = left;
+  let touched = 0;
+  for (const r of rows) {
+    if (left <= 0.004) break;
+    const due = dueOf(r), pay = Math.min(due, left), t = Number(r.total) || 0, p = Number(r.paid) || 0;
+    if (pay >= due - 0.004) await dbAllAsync("UPDATE orders SET status = 'COMPLETED', payment_mode = ?, paid_amount = total WHERE id = ? RETURNING id", [mode, r.id]);
+    else await dbAllAsync('UPDATE orders SET paid_amount = ? WHERE id = ? RETURNING id', [Math.round(((t - p > 0 ? p : 0) + pay) * 100) / 100, r.id]); // part payment: the bill stays due for the rest
+    left -= pay; touched++;
+  }
+  // a small record of every khata payment (when, how much, how), for the owner's own checking
+  try {
+    await dbAllAsync('CREATE TABLE IF NOT EXISTS due_payments (id SERIAL PRIMARY KEY, phone TEXT, amount NUMERIC, mode TEXT, orders_touched INTEGER, remaining_after NUMERIC, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)', []);
+    await dbAllAsync('INSERT INTO due_payments (phone, amount, mode, orders_touched, remaining_after) VALUES (?, ?, ?, ?, ?) RETURNING id', [phone, applied, mode, touched, Math.round((totalDue - applied) * 100) / 100]);
+  } catch (e) { console.error('due_payments log:', e.message); }
+  return { applied: Math.round(applied * 100) / 100, remaining: Math.round((totalDue - applied) * 100) / 100, orders: touched, totalDue };
+}
+
+app.post('/api/due/settle-customer', async (req, res) => {
   const { phone, payment_mode } = req.body;
   if (!phone) return res.status(400).json({ error: 'Customer phone required' });
 
   const mode = (payment_mode || 'CASH').toUpperCase();
   if (!['CASH', 'UPI', 'CARD'].includes(mode)) return res.status(400).json({ error: 'Invalid payment mode' });
-
-  db.run(
-    `UPDATE orders 
-     SET status = 'COMPLETED', payment_mode = ?, paid_amount = total 
-     WHERE COALESCE(NULLIF(customer_phone, ''), 'WALK-IN') = ? 
-       AND status NOT IN ('COMPLETED', 'DISPATCHED', 'VOID')
-       AND (
-         UPPER(payment_mode) = 'DUE'
-         OR status = 'DUE_PENDING'
-         OR (UPPER(payment_mode) LIKE '%PARTIAL%' AND (total - COALESCE(paid_amount, 0)) > 0)
-       )`,
-    [mode, phone],
-    function (err) {
-      if (err) return res.status(500).json({ error: err.message });
-      if (!this.changes) return res.status(404).json({ error: 'Is customer ke koi due orders nahi mile' });
-      console.log(`[FULL SETTLEMENT SUCCESS] Customer ${phone} bills cleared via ${mode}`);
-      res.json({ success: true, message: `All bills cleared successfully via ${mode}` });
-    }
-  );
+  const hasAmount = req.body.amount !== undefined && req.body.amount !== null && req.body.amount !== '';
+  const amount = hasAmount ? Math.round((Number(req.body.amount) || 0) * 100) / 100 : null;
+  if (hasAmount && !(amount >= 1)) return res.status(400).json({ error: 'Amount sahi nahi hai' });
+  try {
+    const r = await settleCustomerDue(phone, amount, mode, { strict: true });
+    if (!r.orders) return res.status(404).json({ error: 'Is customer ke koi due orders nahi mile' });
+    console.log(`[DUE SETTLE] Customer ${phone}: Rs.${r.applied} received via ${mode}, Rs.${r.remaining} still due`);
+    res.json({ success: true, applied: r.applied, remaining: r.remaining, message: r.remaining > 0 ? `₹${r.applied} jama hua, ₹${r.remaining} abhi baaki hai` : `All bills cleared successfully via ${mode}` });
+  } catch (e) { res.status(e.userFacing ? 400 : 500).json({ error: e.message }); }
 });
 
 app.get('/api/orders/history', (req, res) => {
@@ -2694,7 +2715,7 @@ async function saveSettingsConfig(patch) {
 }
 engagement = require('./engagement').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk, isAppRequest });
 require('./pushNotify').register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatus: (phone) => engagement.stampStatusAll(phone) });
-require('./paytmUpi').register(app, { dbAllAsync, createOrderHandler, computeDiscount: (a) => engagement.computeDiscount(a), discountPasswordOk }); require('./razorpayPay').register(app, { dbAllAsync, createOrderHandler, extraMarkPaid: tableQrApi.markBillPaid });
+require('./paytmUpi').register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, computeDiscount: (a) => engagement.computeDiscount(a), discountPasswordOk }); require('./razorpayPay').register(app, { dbAllAsync, createOrderHandler, extraMarkPaid: tableQrApi.markBillPaid });
 // Purane link (jaise TadkaTech ki installed home-screen app ka /vishal_foodiez/... ya /menu) par "Cannot GET" ki jagah customer menu kholo.
 // Sirf browser page-navigation: /api, /uploads aur extension wali files (js/css/img) ko nahi chhedta.
 app.use((req, res, next) => {

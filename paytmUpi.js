@@ -65,7 +65,7 @@ function payableAmount(p) {
   return Math.round(subtotal + gst - disc);
 }
 
-function register(app, { dbAllAsync, createOrderHandler, computeDiscount, discountPasswordOk }) {
+function register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, computeDiscount, discountPasswordOk }) {
   dbAllAsync(`CREATE TABLE IF NOT EXISTS upi_payments (
     id SERIAL PRIMARY KEY,
     paytm_order_id TEXT UNIQUE,
@@ -115,9 +115,7 @@ function register(app, { dbAllAsync, createOrderHandler, computeDiscount, discou
                         ELSE status END
         WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ('VOID', 'CANCELLED', 'COMPLETED') RETURNING id`, [amount, amount, amount, parked.order_id]);
     } else if (parked.settle_customer) {
-      await dbAllAsync(`UPDATE orders SET status = 'COMPLETED', payment_mode = 'UPI', paid_amount = total
-        WHERE COALESCE(NULLIF(customer_phone, ''), 'WALK-IN') = ? AND status NOT IN ('COMPLETED', 'DISPATCHED', 'VOID')
-          AND (UPPER(payment_mode) = 'DUE' OR status = 'DUE_PENDING' OR (UPPER(payment_mode) LIKE '%PARTIAL%' AND (total - COALESCE(paid_amount, 0)) > 0)) RETURNING id`, [parked.settle_customer]);
+      await settleCustomerDue(parked.settle_customer, amount, 'UPI'); // the QR amount: all of the khata, or only the part the customer paid (oldest bills first)
     }
   }
 

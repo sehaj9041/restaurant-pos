@@ -1021,7 +1021,7 @@
   <div id="modalSettleCustomerDue" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-sm shadow-2xl p-4 space-y-3.5 border border-gray-200 animate-in fade-in zoom-in duration-150">
       <div class="flex justify-between items-center border-b border-gray-100 pb-2">
-        <span class="font-black text-gray-800 text-xs flex items-center gap-1.5">📒 Settle All Customer Dues</span>
+        <span class="font-black text-gray-800 text-xs flex items-center gap-1.5">📒 Customer Due jama karein</span>
         <button onclick="closeCustomerSettleModal()" class="text-gray-400 hover:text-gray-600 font-black text-sm">✕</button>
       </div>
 
@@ -1032,6 +1032,15 @@
           <span>Total Balance to Clear:</span>
           <span id="lblSettleCustomerAmount" class="font-black text-rose-600 text-base">₹0.00</span>
         </div>
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-black uppercase text-gray-400 mb-1.5">KITNI AMOUNT JAMA KARNI HAI (₹)</label>
+        <div class="flex gap-2">
+          <input id="inpSettleCustomerAmt" type="number" min="1" step="1" inputmode="decimal" oninput="refreshCustomerSettleBtn()" class="flex-1 border-2 border-gray-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-base font-black outline-none">
+          <button type="button" onclick="setCustomerSettleAmtFull()" class="border border-gray-200 hover:bg-gray-50 text-gray-700 font-black px-3 rounded-xl text-[11px]">Poora due</button>
+        </div>
+        <p class="text-[10px] text-gray-400 font-medium mt-1">Poori amount = sab bills clear. Kam amount = sabse purane bill se kat-ti jayegi, baaki due rahega.</p>
       </div>
 
       <div>
@@ -1048,7 +1057,7 @@
 
       <div class="grid grid-cols-2 gap-2 pt-2">
         <button onclick="closeCustomerSettleModal()" class="border border-gray-300 hover:bg-gray-100 text-gray-700 py-2.5 rounded-xl text-xs font-black transition">Cancel</button>
-        <button onclick="confirmCustomerSettleAllExecute()" class="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white py-2.5 rounded-xl text-xs font-black transition shadow-sm">Confirm & Clear</button>
+        <button onclick="confirmCustomerSettleAllExecute()" class="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white py-2.5 rounded-xl text-xs font-black transition shadow-sm"><span id="lblCustSettleBtn">Confirm & Clear</span></button>
       </div>
     </div>
   </div>
@@ -2349,7 +2358,7 @@
                 <span>💬</span> Remind
               </button>
               <button onclick="openCustomerSettleModal(${ci})" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-4 py-1.5 rounded-lg text-xs transition shadow-2xs flex items-center gap-1">
-                <span>✓</span> Settle All Due
+                <span>✓</span> Due jama karein
               </button>
             </div>
           </div>
@@ -2672,10 +2681,19 @@
       document.getElementById('lblSettleCustomerName').innerText = name;
       document.getElementById('lblSettleCustomerPhone').innerText = phone;
       document.getElementById('lblSettleCustomerAmount').innerText = '₹' + Number(amount).toLocaleString('en-IN');
+      document.getElementById('inpSettleCustomerAmt').value = targetCustomerSettleAmount;
+      refreshCustomerSettleBtn();
       setCustomerSettleMode('CASH');
       document.getElementById('modalSettleCustomerDue').classList.remove('hidden');
     }
 
+    // amount typed in the settle popup (₹), rounded to paise; 0 when empty / not a number
+    function customerSettleAmt() { return Math.round((Number(document.getElementById('inpSettleCustomerAmt').value) || 0) * 100) / 100; }
+    function setCustomerSettleAmtFull() { document.getElementById('inpSettleCustomerAmt').value = targetCustomerSettleAmount; refreshCustomerSettleBtn(); }
+    function refreshCustomerSettleBtn() {
+      var amt = customerSettleAmt(), full = amt >= targetCustomerSettleAmount - 0.01, el = document.getElementById('lblCustSettleBtn');
+      if (el) el.innerText = amt >= 1 ? (full ? 'Confirm & Clear ₹' + amt : 'Jama karein ₹' + amt) : 'Confirm & Clear';
+    }
     function closeCustomerSettleModal() {
       document.getElementById('modalSettleCustomerDue').classList.add('hidden');
     }
@@ -2695,9 +2713,12 @@
 
     async function confirmCustomerSettleAllExecute() {
       if (!targetCustomerSettlePhone) return;
+      var amt = customerSettleAmt(), isFull = amt >= targetCustomerSettleAmount - 0.01;
+      if (!(amt >= 1)) return alert('Kitni amount jama karni hai wo likhein (kam se kam ₹1)');
+      if (amt > targetCustomerSettleAmount + 0.5) return alert('Amount due (₹' + targetCustomerSettleAmount + ') se zyada nahi ho sakti');
       if (targetCustomerSettleMode === 'UPI') {
-        // tied to this customer: the server settles their due bills by itself once Paytm confirms (even if this popup is closed first)
-        if (!(await collectUpi(targetCustomerSettleAmount, 'Khata settle • ' + targetCustomerSettlePhone, { settle_customer: targetCustomerSettlePhone }))) return;
+        // tied to this customer: the server settles their due bills by itself once Paytm confirms (even if this popup is closed first). Less than the full due: only that amount, oldest bills first
+        if (!(await collectUpi(amt, (isFull ? 'Khata settle • ' : 'Khata jama • ') + targetCustomerSettlePhone, { settle_customer: targetCustomerSettlePhone }))) return;
         closeCustomerSettleModal(); loadDueOrdersData(); fetchActiveOrders();
         return;
       }
@@ -2705,12 +2726,13 @@
       fetch('/api/due/settle-customer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: targetCustomerSettlePhone, payment_mode: targetCustomerSettleMode })
+        body: JSON.stringify({ phone: targetCustomerSettlePhone, payment_mode: targetCustomerSettleMode, amount: isFull ? undefined : amt })
       })
       .then(function(r){ return r.json(); })
       .then(function(res){
         if (!res || !res.success) throw new Error((res && res.error) || 'Settle fail hua');
         closeCustomerSettleModal();
+        if (!isFull && res.remaining > 0) setTimeout(function() { alert('₹' + res.applied + ' jama ho gaya. ₹' + res.remaining + ' abhi baaki hai.'); }, 100);
         if (targetCustomerSettleMode === 'CASH') openCashDrawer();
         loadDueOrdersData();
         fetchActiveOrders();
