@@ -437,6 +437,7 @@ function register(app, { dbAllAsync, createOrderHandler, computeDiscount, discou
       dbAllAsync('INSERT INTO paytm_callback_log (content_type, body, created_ms) VALUES (?, ?, ?) RETURNING id', [String(req.headers['content-type'] || ''), raw, Date.now()]).catch(() => {});
       const orderId = b.ORDERID || b.orderId || b.order_id || (b.body && b.body.orderId);
       const row = orderId && await getRow(String(orderId));
+      if (row) console.log(`[PAYTM CALLBACK] ${orderId} arrived ${Math.round((Date.now() - Number(row.created_ms)) / 1000)}s after the QR was shown (status ${row.status}, callback STATUS ${b.STATUS || (b.body && b.body.resultInfo && b.body.resultInfo.resultStatus) || '?'})`); // how late Paytm called us
       if (row && selfQr()) await confirmFromCallback(row, b, secretOk(req.query && req.query.s));
       else if (row) await checkWithPaytm(row);
       else console.log('[PAYTM CALLBACK] unknown order', orderId);
