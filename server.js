@@ -939,11 +939,14 @@ app.get('/api/orders/needs-approval', (req, res) => {
     if (!orders || orders.length === 0) return res.json([]);
 
     try {
+      const rl = (await getSettingsConfig()).location;   // restaurant pin: distance shown on the approval card
+      const kmOf = o => (rl && rl.lat != null && rl.lng != null && o.delivery_lat != null && o.delivery_lat !== '' && o.delivery_lng != null)
+        ? Math.round(distKm(rl, { lat: Number(o.delivery_lat), lng: Number(o.delivery_lng) }) * 10) / 10 : null;
       const fullOrders = await Promise.all(
         orders.map(order => {
           return new Promise((resolve) => {
             db.all('SELECT id, name, qty, price, notes, user_note, pack_flip, is_exempt FROM order_items WHERE order_id = ?', [order.id], (err2, items) => {
-              resolve({ ...order, items: items || [] });
+              resolve({ ...order, delivery_km: kmOf(order), rest_lat: rl && rl.lat != null ? Number(rl.lat) : null, rest_lng: rl && rl.lng != null ? Number(rl.lng) : null, items: items || [] });
             });
           });
         })

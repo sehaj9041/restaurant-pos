@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Vishal Foodiez - Fast POS</title>
@@ -1616,6 +1618,23 @@
       if (!approvalBellSilenced) startApprovalBell();
     }
 
+    // Customer pin (red) + restaurant (blue) with a line between them, one small Leaflet map per delivery card
+    function initApprovalMaps(root) {
+      if (!window.L) return;
+      root.querySelectorAll('.ap-map').forEach(function(el) {
+        var la = Number(el.dataset.lat), lo = Number(el.dataset.lng);
+        var map = L.map(el, { scrollWheelZoom: false }).setView([la, lo], 16);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+        L.marker([la, lo]).addTo(map);
+        if (el.dataset.rlat !== '' && el.dataset.rlng !== '') {
+          var rl = [Number(el.dataset.rlat), Number(el.dataset.rlng)];
+          L.circleMarker(rl, { radius: 7, color: '#1d4ed8', fillColor: '#3b82f6', fillOpacity: 1 }).addTo(map);
+          L.polyline([rl, [la, lo]], { color: '#ea580c', weight: 3, dashArray: '6 6' }).addTo(map);
+          map.fitBounds([rl, [la, lo]], { padding: [24, 24], maxZoom: 17 });
+        }
+      });
+    }
+
     function fetchNeedsApprovalOrders() {
       fetch('/api/orders/needs-approval')
         .then(function(res) { return res.json(); })
@@ -1654,11 +1673,11 @@
               if (hasLoc) {
                 var la = Number(order.delivery_lat), lo = Number(order.delivery_lng), d = 0.004;
                 mapHtml = '<div class="shrink-0 w-full sm:w-56">' +
-                  '<iframe loading="lazy" title="Customer location" class="w-full h-28 rounded-lg border border-orange-200" src="https://www.openstreetmap.org/export/embed.html?bbox=' + (lo - d) + ',' + (la - d) + ',' + (lo + d) + ',' + (la + d) + '&layer=mapnik&marker=' + la + ',' + lo + '"></iframe>' +
+                  '<div class="ap-map w-full h-40 rounded-lg border border-orange-200 z-0" data-lat="' + la + '" data-lng="' + lo + '" data-rlat="' + (order.rest_lat != null ? order.rest_lat : '') + '" data-rlng="' + (order.rest_lng != null ? order.rest_lng : '') + '"></div>' +
                   '<a href="https://www.google.com/maps?q=' + la + ',' + lo + '" target="_blank" rel="noopener" class="block text-[10px] font-black text-orange-700 underline mt-1">Open in Google Maps</a></div>';
               }
               addrHtml = '<div class="flex flex-col sm:flex-row gap-3 bg-orange-50 border border-orange-100 rounded-lg p-2.5">' +
-                '<div class="flex-1 min-w-0"><div class="text-[10px] font-black uppercase text-orange-700">📍 Delivery Address</div>' +
+                '<div class="flex-1 min-w-0"><div class="text-[10px] font-black uppercase text-orange-700">📍 Delivery Address' + (order.delivery_km != null ? ' <span class="bg-orange-600 text-white rounded px-1.5 py-0.5 ml-1 text-[11px] normal-case">' + order.delivery_km + ' km door</span>' : '') + '</div>' +
                 '<div class="text-xs font-bold text-slate-800 mt-0.5 break-words">' + (safeAddr || 'Address nahi diya (sirf location)') + '</div></div>' + mapHtml + '</div>';
             }
 
@@ -1705,7 +1724,7 @@
             `;
           }).join('');
           // skip identical re-renders so the map iframes do not reload on every poll
-          if (container._lastHtml !== newHtml) { container.innerHTML = newHtml; container._lastHtml = newHtml; }
+          if (container._lastHtml !== newHtml) { container.innerHTML = newHtml; container._lastHtml = newHtml; initApprovalMaps(container); }
         })
         .catch(function(err) { console.error('Approval fetch error:', err); });
     }
