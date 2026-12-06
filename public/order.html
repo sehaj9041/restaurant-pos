@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Order Online - Vishal Foodiez</title>
@@ -296,7 +298,8 @@
             </div>
             <button id="locBtn" onclick="requestLocation()" class="shrink-0 bg-indigo-600 text-white font-black text-[11px] px-3 py-2 rounded-xl">Use my location</button>
           </div>
-          <iframe id="locMap" title="Aapki location" class="hidden w-full h-40 rounded-xl border border-gray-200"></iframe>
+          <div id="locMap" class="hidden w-full h-52 rounded-xl border border-gray-200 z-0"></div>
+          <div id="locHint" class="hidden text-[11px] text-gray-500 font-medium">Pin ko drag karein ya map par tap karke sahi jagah chunein.</div>
           <a id="locLink" href="#" target="_blank" rel="noopener" class="hidden text-[11px] font-black text-indigo-600 underline">Google Maps me kholein</a>
         </div>
         <div id="addrQuote" class="hidden rounded-2xl px-3.5 py-2.5 text-xs font-black"></div>
@@ -1739,15 +1742,32 @@
 
     // Shows a location on the checkout map (fresh GPS fix or one stored with a saved address)
     function syncPin() { document.getElementById('pinWrap').classList.toggle('hidden', !deliveryPins.length || !!deliveryLoc); }
+    let pinMap = null, pinMarker = null;
+    function movePin(ll) {
+      deliveryLoc = { lat: ll.lat, lng: ll.lng }; syncPin();
+      document.getElementById('locStatus').innerText = 'Pin set ✓ (aapne map par chuna)';
+      document.getElementById('locLink').href = `https://www.google.com/maps?q=${ll.lat},${ll.lng}`;
+      quoteIfNeeded();
+    }
     function showLocation(loc) {
       deliveryLoc = loc; syncPin();
       document.getElementById('locStatus').innerText = loc.acc != null ? `Location mil gayi ✓ (±${loc.acc} m)` : 'Saved address ki location ✓';
       const link = document.getElementById('locLink');
       link.href = `https://www.google.com/maps?q=${loc.lat},${loc.lng}`;
       link.classList.remove('hidden');
-      const d = 0.004, la = loc.lat, lo = loc.lng, map = document.getElementById('locMap');
-      map.src = `https://www.openstreetmap.org/export/embed.html?bbox=${lo - d},${la - d},${lo + d},${la + d}&layer=mapnik&marker=${la},${lo}`;
+      const map = document.getElementById('locMap');
       map.classList.remove('hidden');
+      if (window.L) {
+        document.getElementById('locHint').classList.remove('hidden');
+        if (!pinMap) {
+          pinMap = L.map('locMap').setView([loc.lat, loc.lng], 17);
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(pinMap);
+          pinMarker = L.marker([loc.lat, loc.lng], { draggable: true }).addTo(pinMap);
+          pinMarker.on('dragend', () => movePin(pinMarker.getLatLng()));
+          pinMap.on('click', e => { pinMarker.setLatLng(e.latlng); movePin(e.latlng); });
+        } else { pinMap.setView([loc.lat, loc.lng], 17); pinMarker.setLatLng([loc.lat, loc.lng]); }
+        pinMap.invalidateSize();
+      }
       quoteIfNeeded();
     }
 
@@ -1807,7 +1827,7 @@
         clearAddrSel();
       }, err => {
         deliveryLoc = null; syncPin();
-        document.getElementById('locMap').classList.add('hidden');
+        document.getElementById('locMap').classList.add('hidden'); document.getElementById('locHint').classList.add('hidden');
         document.getElementById('locLink').classList.add('hidden');
         quoteIfNeeded();
         st.innerText = err.code === 1
