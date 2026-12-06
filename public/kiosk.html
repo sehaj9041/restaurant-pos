@@ -77,8 +77,8 @@
             <div class="brand-badge brand-side w-9 h-9 rounded-full bg-[var(--yellow)] flex items-center justify-center font-black text-lg">V</div>
           </div>
         </div>
-        <button onclick="startOver()" class="tile flex items-center gap-2 px-2 py-3 mb-3 text-left">
-          <span class="text-xl">🏠</span><span class="text-[15px]">Home</span>
+        <button onclick="toggleOrderMode()" class="tile flex items-center gap-2 px-2 py-3 mb-3 text-left">
+          <span id="modeBtnIcon" class="text-xl">🍽️</span><span id="modeBtnText" class="text-[15px]">Eat In</span>
         </button>
         <div id="categorySidebar" class="bg-white border border-[var(--line)] shadow-sm flex flex-col"></div>
       </aside>
@@ -2320,7 +2320,8 @@
     }
 
     function startKioskOrderWithMode(mode) {
-      kioskOrderType = mode;
+      kioskOrderType = mode; syncModeBtn();
+      kioskPhone = ''; welcomeStamp = null; renderWelcomeStamp(); // the welcome-screen number is only for checking stamps, never carried into the order
       $('idleScreensaver').classList.add('hidden');
       $('modeSelectionScreen').classList.add('hidden');
       $('itemsGrid').scrollTop = 0;
@@ -2328,6 +2329,13 @@
       welcomePause();
       armIdleTimer();
     }
+
+    function syncModeBtn() {
+      const dine = kioskOrderType === 'Dine-In';
+      $('modeBtnIcon').innerText = dine ? '🍽️' : '🛍️';
+      $('modeBtnText').innerText = dine ? 'Eat In' : 'Pack';
+    }
+    function toggleOrderMode() { kioskOrderType = kioskOrderType === 'Dine-In' ? 'Takeaway' : 'Dine-In'; syncModeBtn(); }
 
     async function startOver() {
       const msg = kioskTray.length ? 'Start over? Your bag will be cleared.' : 'Start over and go back to the welcome screen?';

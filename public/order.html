@@ -303,6 +303,10 @@
         <div class="bg-white border rounded-2xl p-3.5 space-y-2">
           <label class="block text-[11px] font-black text-gray-600">Full Address *</label>
           <textarea id="addrText" oninput="clearAddrSel()" rows="3" maxlength="300" placeholder="House / Flat no, Street, Area" class="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium"></textarea>
+          <div id="pinWrap" class="hidden">
+            <label class="block text-[11px] font-black text-gray-600">Pincode *</label>
+            <input type="text" id="addrPin" inputmode="numeric" maxlength="6" placeholder="6-digit pincode" class="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium">
+          </div>
           <label class="block text-[11px] font-black text-gray-600">Landmark (optional)</label>
           <input type="text" id="addrLandmark" maxlength="100" placeholder="Near ..." class="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none focus:border-indigo-500 font-medium">
         </div>
@@ -605,12 +609,13 @@
     let lastPlaced = { id: null, phone: '' };
     let storeCfg = {};
     let storeOpen = true, storeMsg = '', viewOnly = false;
-    let deliveryQuote = { charge: 0, message: '' }, lastQuoteKey = '';
+    let deliveryQuote = { charge: 0, message: '' }, lastQuoteKey = '', deliveryPins = [];
 
     // Settings > Operating Hours: closed => no ordering (server enforces too)
     function refreshStoreStatus() {
       fetch('/api/store-status').then(r => r.json()).then(st => {
         storeOpen = st.open !== false; storeMsg = st.message || '';
+        deliveryPins = st.delivery_pincodes || []; syncPin();
         const box = document.getElementById('landingClosed');
         box.innerText = storeMsg; box.classList.toggle('hidden', storeOpen);
         document.getElementById('viewMenuBtn').classList.toggle('hidden', storeOpen);
@@ -1733,8 +1738,9 @@
     }
 
     // Shows a location on the checkout map (fresh GPS fix or one stored with a saved address)
+    function syncPin() { document.getElementById('pinWrap').classList.toggle('hidden', !deliveryPins.length || !!deliveryLoc); }
     function showLocation(loc) {
-      deliveryLoc = loc;
+      deliveryLoc = loc; syncPin();
       document.getElementById('locStatus').innerText = loc.acc != null ? `Location mil gayi ✓ (±${loc.acc} m)` : 'Saved address ki location ✓';
       const link = document.getElementById('locLink');
       link.href = `https://www.google.com/maps?q=${loc.lat},${loc.lng}`;
@@ -1800,7 +1806,7 @@
         btn.disabled = false; btn.innerText = 'Update';
         clearAddrSel();
       }, err => {
-        deliveryLoc = null;
+        deliveryLoc = null; syncPin();
         document.getElementById('locMap').classList.add('hidden');
         document.getElementById('locLink').classList.add('hidden');
         quoteIfNeeded();
@@ -1932,7 +1938,12 @@
       if (isDelivery) {
         const a = document.getElementById('addrText').value.trim();
         const lm = document.getElementById('addrLandmark').value.trim();
+        const pin = document.getElementById('addrPin').value.trim();
         if (a.length < 8) return toast('Poora delivery address likhein', true);
+        if (deliveryPins.length && !deliveryLoc) {
+          if (!/^\d{6}$/.test(pin)) return toast('6-digit pincode likhein', true);
+          if (!deliveryPins.includes(pin)) return toast('Is pincode par delivery nahi hoti', true);
+        }
         address = a + (lm ? ` (Landmark: ${lm})` : '');
         addrObj = { text: a, landmark: lm, lat: deliveryLoc ? deliveryLoc.lat : null, lng: deliveryLoc ? deliveryLoc.lng : null };
       }
@@ -1961,6 +1972,7 @@
           gst: gst,
           total: T.total,
           delivery_address: isDelivery ? address : undefined,
+          delivery_pincode: isDelivery && deliveryPins.length && !deliveryLoc ? document.getElementById('addrPin').value.trim() : undefined,
           delivery_lat: isDelivery && deliveryLoc ? deliveryLoc.lat : undefined,
           delivery_lng: isDelivery && deliveryLoc ? deliveryLoc.lng : undefined
       };

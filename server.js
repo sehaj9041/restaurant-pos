@@ -1884,7 +1884,8 @@ function storeStatus(cfg) {
   }
   return { open: false, configured: true, message: 'Abhi restaurant band hai.' };
 }
-app.get('/api/store-status', async (req, res) => res.json(storeStatus(await getSettingsConfig())));
+const deliveryPincodes = cfg => (Array.isArray(cfg.delivery_pincodes) ? cfg.delivery_pincodes : []).map(p => String(p).trim()).filter(p => /^\d{6}$/.test(p));
+app.get('/api/store-status', async (req, res) => { const cfg = await getSettingsConfig(); res.json(Object.assign(storeStatus(cfg), { delivery_pincodes: deliveryPincodes(cfg) })); });
 
 // ---------- Delivery charges (Settings > Delivery Charges) ----------
 function distKm(a, b) {
@@ -1980,6 +1981,13 @@ const createOrderHandler = async (req, res) => {
 
       // Settings > General > Max Delivery Distance, and Settings > Delivery Charges
       const cfg = await getSettingsConfig();
+      const okPins = deliveryPincodes(cfg);
+      if (okPins.length && deliveryLat == null) { // only for a manually typed address (no location)
+        const pin = String(req.body.delivery_pincode || '').trim();
+        if (!/^\d{6}$/.test(pin)) return res.status(400).json({ error: 'Delivery ke liye 6-digit pincode likhein' });
+        if (!okPins.includes(pin)) return res.status(400).json({ error: 'Is pincode par delivery nahi hoti' });
+        deliveryAddress += ' - ' + pin;
+      }
       const maxKm = Number(cfg.max_delivery_km) || 0;
       const rl = cfg.location;
       const hasRest = rl && rl.lat != null && rl.lng != null;

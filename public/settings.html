@@ -95,6 +95,16 @@
             </div>
             <p id="maxKmNow" class="text-[11px] italic text-gray-400 mt-2"></p>
           </div>
+
+          <!-- Allowed delivery pincodes -->
+          <div class="border-t mt-6 pt-5">
+            <h3 class="font-black text-sm">📮 Delivery Pincodes</h3>
+            <p class="text-[11px] text-gray-400 mb-2">Website par delivery order mein customer ko pincode likhna padega, aur sirf yahan likhe pincodes accept honge (location ho ya na ho). Comma se alag karein. Khali chhodein to pincode check band rahega.</p>
+            <div class="flex items-center gap-2">
+              <input id="pinList" type="text" placeholder="e.g. 141001, 141002, 141003" class="flex-1 border p-2.5 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-400">
+              <button onclick="savePins()" class="bg-orange-600 hover:bg-orange-700 text-white font-black text-xs px-4 py-2.5 rounded-lg">Save</button>
+            </div>
+          </div>
         </div>
 
         <!-- Contact -->
@@ -605,6 +615,12 @@
       if (!(v > 0)) return toast('Valid distance (km) daalein', true);
       if (!cfg.location || cfg.location.lat == null) return toast('Pehle restaurant ki location save karein', true);
       putConfig({ max_delivery_km: v }).then(() => { renderMaxKm(); toast('Max delivery distance save ho gayi ✓'); }).catch(e => toast(e.message, true));
+    }
+    function renderPins() { $('pinList').value = (cfg.delivery_pincodes || []).join(', '); }
+    function savePins() {
+      const list = [...new Set($('pinList').value.split(/[\s,]+/).filter(Boolean))];
+      if (list.some(p => !/^\d{6}$/.test(p))) return toast('Har pincode 6 digit ka hona chahiye', true);
+      putConfig({ delivery_pincodes: list }).then(() => { renderPins(); toast(list.length ? 'Pincodes save ho gaye ✓' : 'Pincode check band kar diya'); }).catch(e => toast(e.message, true));
     }
     function clearMaxKm() {
       putConfig({ max_delivery_km: null }).then(() => { renderMaxKm(); toast('Delivery distance limit hata di'); }).catch(e => toast(e.message, true));
@@ -1365,7 +1381,7 @@
       $('fssai').value = cfg.fssai || '';
       $('seating').value = cfg.seating_capacity == null ? '' : cfg.seating_capacity;
       fillSections();
-      renderMaxKm();
+      renderMaxKm(); renderPins();
       initMap();
       showTab((location.hash || '#general').slice(1) && TABS.some(t => t[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'general');
     });
