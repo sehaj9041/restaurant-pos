@@ -4579,7 +4579,7 @@
       if (window.vfDesktop && window.vfDesktop.printBill && localStorage.getItem('vf_desktop_html_print') !== '1') {
         // The exe captures the bill at 1x and fits it to the paper width, so a ~260 px bill gets stretched and looks soft. Render it ~2.2x bigger here
         // (CSS zoom) so the capture is already about paper size and is only shrunk a little (works with the installed exe, no update needed).
-        var hiRes = String(htmlOne).replace(/zoom:\s*[\d.]+\s*;?/, 'zoom: 2.2;');
+        var hiRes = String(htmlOne).replace(/zoom:\s*[\d.]+\s*;?/, 'zoom: 2.0;'); // body is ~269 css px wide: 2.0x = ~538 px, so the exe's capture is ~1:1 with the 544-dot paper (2.2x = 592 px was shrunk 8%, which blurred thin strokes)
         window.vfDesktop.printBill(hiRes.replace(/(src=")\//g, '$1' + location.origin + '/'), copies)
           .then(function(d) { if (!d || !d.success) throw new Error('desktop bill print failed'); })
           .catch(function(e) { console.warn('Desktop bill print failed, using print dialog:', e); fallback(); });
