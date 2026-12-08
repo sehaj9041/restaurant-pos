@@ -4552,6 +4552,43 @@
     // which writes it RAW to the thermal printer (no print dialog). If anything fails, the normal browser print dialog opens.
     // Printable width in dots (multiple of 8). This printer starts ~10 mm in from the paper's left edge, so 544 keeps the right side from clipping
     var PRINT_DOTS = 544;
+    // POS exe bill, drawn like the kiosk bill: the bill HTML becomes an SVG (vector text) that is rasterised straight at paper width (1 canvas px = 1 printer dot), then sent as an ESC/POS bitmap
+    // with printImage. No capture + resize step, so the text stays sharp. Any failure throws and the caller falls back to the exe's own renderer. localStorage vf_bill_old=1 turns this off.
+    async function vfSvgBillPrint(html, copies) {
+      var frame = document.getElementById('silentPrintFrame');
+      frame.style.cssText = 'position:fixed;left:-2000px;top:0;width:330px;height:1200px;border:0;';
+      var doc = frame.contentWindow.document;
+      doc.open(); doc.write(String(html).replace(/zoom:\s*[\d.]+\s*;?/, '').replace(/(src=")\//g, '$1' + location.origin + '/')); doc.close();
+      await new Promise(function(r) { setTimeout(r, 200); });
+      // an image inside an SVG cannot load anything by itself: turn each one into a data URL first
+      var imgs = Array.prototype.slice.call(doc.images);
+      for (var k = 0; k < imgs.length; k++) {
+        var im = imgs[k], blob = await (await fetch(im.src)).blob();
+        var du = await new Promise(function(res, rej) { var fr = new FileReader(); fr.onload = function() { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(blob); });
+        await new Promise(function(res, rej) { im.onload = res; im.onerror = rej; im.src = du; });
+      }
+      var body = doc.body, w = body.offsetWidth || 270, last = body.lastElementChild;
+      var H = Math.ceil(last ? last.getBoundingClientRect().bottom + 8 : body.scrollHeight);
+      var css = Array.prototype.map.call(doc.querySelectorAll('style'), function(s) { return s.textContent; }).join('\n').replace(/@page\s*\{[^}]*\}/g, '').replace(/\bbody\s*\{/g, '.vfbill {');
+      var wrap = doc.createElement('div'); wrap.className = 'vfbill'; wrap.innerHTML = body.innerHTML;
+      var st = doc.createElement('style'); st.textContent = css + ' .vfbill { margin: 0 !important; }'; wrap.insertBefore(st, wrap.firstChild);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + H + '"><foreignObject width="100%" height="100%">' + new XMLSerializer().serializeToString(wrap) + '</foreignObject></svg>';
+      var img = new Image();
+      await new Promise(function(res, rej) { img.onload = res; img.onerror = function() { rej(new Error('bill svg render failed')); }; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+      var W = PRINT_DOTS, Hc = Math.max(1, Math.round(H * W / w)), cv = document.createElement('canvas'); cv.width = W; cv.height = Hc;
+      var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, Hc); ctx.drawImage(img, 0, 0, W, Hc);
+      var px = ctx.getImageData(0, 0, W, Hc).data, rowBytes = W / 8, bytes = new Uint8Array(rowBytes * Hc), lastRow = -1;
+      for (var y = 0; y < Hc; y++) for (var x = 0; x < W; x++) {
+        var i = (y * W + x) * 4;
+        if (px[i + 3] > 40 && (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) < 160) { bytes[y * rowBytes + (x >> 3)] |= (0x80 >> (x & 7)); lastRow = y; }
+      }
+      if (lastRow < 0) throw new Error('bill came out blank');
+      var outH = Math.min(Hc, lastRow + 8); bytes = bytes.subarray(0, rowBytes * outH);
+      var bin = '', CH = 0x8000;
+      for (var q = 0; q < bytes.length; q += CH) bin += String.fromCharCode.apply(null, bytes.subarray(q, q + CH));
+      var d = await window.vfDesktop.printImage({ width: W, height: outH, copies: copies, data: btoa(bin) });
+      if (!d || !d.success) throw new Error('desktop image print failed');
+    }
     function printDialogFallback(html) {
       var frame = document.getElementById('silentPrintFrame');
       frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
@@ -4576,7 +4613,7 @@
       // Desktop app (exe): print through the app itself, no local agent / browser permission involved
       // (the exe prints the bill as an ESC/POS bitmap below, like the old agent: the Windows driver route gave a short blank slip + cut on the thermal printer. localStorage vf_desktop_html_print=1 brings the driver route back)
       // newer exe: the app renders the bill itself (real Chromium text) and sends it as a bitmap; older exe falls through to html2canvas below
-      if (window.vfDesktop && window.vfDesktop.printBill && localStorage.getItem('vf_desktop_html_print') !== '1') {
+      var exePrint = function() {
         // The exe captures the bill at 1x and fits it to the paper width, so a ~260 px bill gets stretched and looks soft. Render it ~2.2x bigger here
         // (CSS zoom) so the capture is already about paper size and is only shrunk a little (works with the installed exe, no update needed).
         var hiRes = String(htmlOne).replace(/zoom:\s*[\d.]+\s*;?/, 'zoom: 2.0;');
@@ -4584,8 +4621,12 @@
         window.vfDesktop.printBill(hiRes.replace(/(src=")\//g, '$1' + location.origin + '/'), copies)
           .then(function(d) { if (!d || !d.success) throw new Error('desktop bill print failed'); })
           .catch(function(e) { console.warn('Desktop bill print failed, using print dialog:', e); fallback(); });
+      };
+      if (window.vfDesktop && window.vfDesktop.printImage && localStorage.getItem('vf_bill_old') !== '1' && localStorage.getItem('vf_desktop_html_print') !== '1') {
+        vfSvgBillPrint(htmlOne, copies).catch(function(e) { console.warn('SVG bill print failed, using the exe renderer:', e); if (window.vfDesktop.printBill) exePrint(); else fallback(); });
         return;
       }
+      if (window.vfDesktop && window.vfDesktop.printBill && localStorage.getItem('vf_desktop_html_print') !== '1') { exePrint(); return; }
       if (window.vfDesktop && (localStorage.getItem('vf_desktop_html_print') === '1' || !window.html2canvas)) {
         window.vfDesktop.printHtml(String(fallbackHtml).replace(/(src=")\//g, '$1' + location.origin + '/'))
           .then(function(d) { if (!d || !d.success) throw new Error('desktop print failed'); })
