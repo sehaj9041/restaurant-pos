@@ -46,7 +46,7 @@ function stampLine(d) {
   return left === 1 ? `🔥 Aapke ${d.progress}/${n} stamps hain. Bas 1 order aur → FREE item!` : `🎟 Aapke ${d.progress}/${n} stamps hain. ${left} order aur → FREE item.`;
 }
 
-function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatus }) {
+function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatus, getSettingsConfig, saveSettingsConfig }) {
   dbAllAsync(`CREATE TABLE IF NOT EXISTS push_tokens (token TEXT PRIMARY KEY, phone TEXT NOT NULL, platform TEXT DEFAULT 'ios', updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`, [])
     .then(() => dbAllAsync('CREATE INDEX IF NOT EXISTS push_tokens_phone ON push_tokens (phone)', []))
     .catch(e => console.error('push_tokens table error:', e.message));
@@ -74,22 +74,158 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
   });
 
   const admin = loadAdmin();
-  if (!admin) { console.log('[PUSH] FIREBASE_SERVICE_ACCOUNT set nahi hai: push notifications band (tokens save hote rahenge).'); return; }
+
+  // One FCM call per <=500 tokens; tokens Firebase says are dead are deleted
+  async function pushTokens(tokens, msg, data) {
+    let ok = 0, fail = 0;
+    for (let k = 0; k < tokens.length; k += 500) {
+      const part = tokens.slice(k, k + 500);
+      const r = await admin.messaging().sendEachForMulticast({
+        tokens: part, notification: { title: msg.title, body: msg.body }, data: data || {},
+        apns: { payload: { aps: { sound: 'default' } } },
+        android: { priority: 'high', notification: { channelId: 'orders', sound: 'default' } }
+      });
+      ok += r.successCount; fail += r.failureCount;
+      const dead = [];
+      r.responses.forEach((x, i) => { if (!x.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test((x.error && x.error.code) || '')) dead.push(part[i]); });
+      for (const t of dead) await dbAllAsync('DELETE FROM push_tokens WHERE token = ? RETURNING token', [t]).catch(() => {});
+    }
+    return { ok, fail };
+  }
 
   async function send(phone, msg, orderId) {
     const rows = await dbAllAsync('SELECT token FROM push_tokens WHERE phone = ?', [phone]);
     if (!rows.length) return;
-    const tokens = rows.map(r => r.token);
-    const r = await admin.messaging().sendEachForMulticast({
-      tokens, notification: { title: msg.title, body: msg.body }, data: { order_id: String(orderId) },
-      apns: { payload: { aps: { sound: 'default' } } },
-      android: { priority: 'high', notification: { channelId: 'orders', sound: 'default' } }
-    });
-    console.log(`[PUSH] order #${orderId} "${msg.title}": ${r.successCount} ok, ${r.failureCount} fail` + r.responses.filter(x => !x.success).map(x => ' ' + ((x.error && x.error.code) || '')).join(''));
-    const dead = [];
-    r.responses.forEach((x, i) => { if (!x.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test((x.error && x.error.code) || '')) dead.push(tokens[i]); });
-    for (const t of dead) await dbAllAsync('DELETE FROM push_tokens WHERE token = ? RETURNING token', [t]).catch(() => {});
+    const r = await pushTokens(rows.map(x => x.token), msg, { order_id: String(orderId) });
+    console.log(`[PUSH] order #${orderId} "${msg.title}": ${r.ok} ok, ${r.fail} fail`);
   }
+
+  // ---------- Promotional pushes (daily offer, personal nudges, owner's manual send) ----------
+  // Config lives in settings config as push_promo. At most one promo per phone per ~12 h (push_log); personal nudges also have a per-phone cooldown.
+  dbAllAsync(`CREATE TABLE IF NOT EXISTS push_log (phone TEXT NOT NULL, kind TEXT NOT NULL, sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`, [])
+    .then(() => dbAllAsync('CREATE INDEX IF NOT EXISTS push_log_phone ON push_log (phone, sent_at)', []))
+    .catch(e => console.error('push_log table error:', e.message));
+  dbAllAsync(`CREATE TABLE IF NOT EXISTS push_runs (kind TEXT PRIMARY KEY, run_date TEXT, result TEXT)`, []).catch(e => console.error('push_runs table error:', e.message));
+
+  const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;
+  const mins = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+  const cleanTime = (v, d) => (TIME_RE.test(String(v || '')) ? String(v) : d);
+  const cleanInt = (v, lo, hi, d) => { v = Math.floor(Number(v)); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+  async function promoConfig() {
+    const c = ((await getSettingsConfig()).push_promo) || {}, d = c.daily || {}, p = c.personal || {};
+    return {
+      daily: { enabled: !!d.enabled, time: cleanTime(d.time, '18:00'), days: (Array.isArray(d.days) ? d.days : []).map(Number).filter(x => x >= 0 && x <= 6),
+        title: String(d.title || 'Aaj kuch tasty ho jaye? 😋').slice(0, 60), body: String(d.body || 'Vishal Foodiez se apna favourite order karein.').slice(0, 200) },
+      personal: { enabled: !!p.enabled, time: cleanTime(p.time, '17:30'), inactive_days: cleanInt(p.inactive_days, 1, 90, 7), cooldown_days: cleanInt(p.cooldown_days, 1, 30, 3) }
+    };
+  }
+  const clock = async () => (await dbAllAsync("SELECT TO_CHAR(NOW(), 'HH24:MI') AS hm, EXTRACT(DOW FROM NOW())::int AS dow, TO_CHAR(NOW(), 'YYYY-MM-DD') AS d", []))[0];
+  async function tokenMap() {
+    const map = {};
+    (await dbAllAsync('SELECT phone, token FROM push_tokens', [])).forEach(r => { (map[r.phone] = map[r.phone] || []).push(r.token); });
+    return map;
+  }
+  const logSent = (phone, kind) => dbAllAsync('INSERT INTO push_log (phone, kind) VALUES (?, ?) RETURNING phone', [phone, kind]).catch(() => {});
+  async function recentPhones(kinds, intervalSql, param) {
+    const rows = await dbAllAsync(`SELECT DISTINCT phone FROM push_log WHERE ${kinds ? 'kind IN (' + kinds.map(() => '?').join(',') + ') AND ' : ''}sent_at > NOW() - ${intervalSql}`, (kinds || []).concat(param == null ? [] : [param]));
+    return new Set(rows.map(r => r.phone));
+  }
+
+  // The same message to every registered phone (skips phones that already got a promo in the last 12 h)
+  async function sendBroadcast(msg, kind, onlyPhone) {
+    const map = await tokenMap(), skip = onlyPhone ? new Set() : await recentPhones(null, "INTERVAL '12 hours'");
+    const phones = Object.keys(map).filter(ph => (!onlyPhone || ph === onlyPhone) && !skip.has(ph));
+    const tokens = phones.reduce((a, ph) => a.concat(map[ph]), []);
+    if (!tokens.length) return { phones: 0, ok: 0, fail: 0 };
+    const r = await pushTokens(tokens, msg, { type: 'promo' });
+    for (const ph of phones) await logSent(ph, kind);
+    return { phones: phones.length, ok: r.ok, fail: r.fail };
+  }
+
+  // Personal nudges: FREE item waiting > only 1 stamp left > not ordered for N days. Only people who ordered in the last 120 days; one nudge per cooldown. dry = just count.
+  async function runPersonal(P, dry) {
+    const map = await tokenMap(), phones = Object.keys(map), out = { free_item: 0, one_left: 0, inactive: 0, sent: 0, fail: 0 };
+    if (!phones.length) return out;
+    const last = {};
+    (await dbAllAsync(`SELECT pt.phone, EXTRACT(EPOCH FROM (NOW() - MAX(o.created_at))) / 86400 AS days FROM (SELECT DISTINCT phone FROM push_tokens) pt
+      JOIN orders o ON RIGHT(o.customer_phone, 10) = pt.phone AND UPPER(COALESCE(o.status, '')) NOT IN ('VOID', 'CANCELLED', 'HOLD') GROUP BY pt.phone`, [])).forEach(r => { last[r.phone] = Number(r.days); });
+    const cool = await recentPhones(['personal'], "INTERVAL '1 day' * ?", P.cooldown_days), today = await recentPhones(null, "INTERVAL '12 hours'");
+    for (const ph of phones) {
+      if (cool.has(ph) || today.has(ph) || !(ph in last) || last[ph] > 120) continue;
+      let st = null; try { st = stampStatus ? await stampStatus(ph) : null; } catch (e) { st = null; }
+      const n = st ? Number(st.orders_needed) || 0 : 0;
+      let msg = null, key = '';
+      if (st && st.enabled && st.available > 0) { key = 'free_item'; msg = { title: 'Aapka FREE item wait kar raha hai 🎁', body: 'Aaj order karein aur apna FREE item chunein.' }; }
+      else if (st && st.enabled && n >= 2 && st.progress !== undefined && n - st.progress === 1) { key = 'one_left'; msg = { title: 'Bas 1 order aur! 🔥', body: `Aapke ${st.progress}/${n} stamps hain. Agla order = FREE item.` }; }
+      else if (last[ph] >= P.inactive_days) { key = 'inactive'; msg = { title: 'Aapko miss kar rahe hain 😊', body: 'Kaafi din ho gaye! Aaj apna favourite order karein. ' + stampLine(st) }; }
+      if (!msg) continue;
+      out[key]++;
+      if (dry) continue;
+      try { const r = await pushTokens(map[ph], msg, { type: 'promo' }); out.sent += r.ok; out.fail += r.fail; await logSent(ph, 'personal'); }
+      catch (e) { console.error('[PUSH] personal:', e.message); }
+    }
+    return out;
+  }
+
+  async function claimRun(kind, d) {
+    const r = await dbAllAsync(`INSERT INTO push_runs (kind, run_date) VALUES (?, ?) ON CONFLICT (kind) DO UPDATE SET run_date = excluded.run_date, result = NULL WHERE push_runs.run_date <> excluded.run_date RETURNING kind`, [kind, d]);
+    return r.length > 0;
+  }
+  async function promoTick() {
+    if (!admin) return;
+    try {
+      const c = await promoConfig(), { hm, dow, d } = await clock(), now = mins(hm);
+      for (const kind of ['personal', 'daily']) { // personal first: those phones are then skipped by the daily broadcast
+        const k = c[kind]; if (!k.enabled) continue;
+        if (kind === 'daily' && k.days.length && !k.days.includes(dow)) continue;
+        const at = mins(k.time); if (now < at || now > at + 120) continue; // a late restart must not send in the middle of the night
+        if (!(await claimRun(kind, d))) continue;
+        const r = kind === 'daily' ? await sendBroadcast({ title: k.title, body: k.body }, 'daily') : await runPersonal(k, false);
+        console.log(`[PUSH] promo ${kind}:`, JSON.stringify(r));
+        await dbAllAsync('UPDATE push_runs SET result = ? WHERE kind = ? RETURNING kind', [JSON.stringify(r), kind]).catch(() => {});
+      }
+    } catch (e) { console.error('[PUSH] promo tick:', e.message); }
+  }
+  setInterval(promoTick, 60000).unref();
+
+  // Owner panel (guarded by the /loyalty-admin owner rule)
+  app.get('/api/loyalty-admin/push', async (req, res) => {
+    try {
+      const t = (await dbAllAsync("SELECT COUNT(DISTINCT phone)::int AS phones, COUNT(*)::int AS tokens, COUNT(*) FILTER (WHERE platform = 'android')::int AS android, COUNT(*) FILTER (WHERE platform <> 'android')::int AS ios FROM push_tokens", []))[0];
+      res.json({ firebase: !!admin, devices: t, config: await promoConfig(), runs: await dbAllAsync('SELECT kind, run_date, result FROM push_runs', []) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.put('/api/loyalty-admin/push', async (req, res) => {
+    try {
+      const b = req.body || {}, d = b.daily || {}, p = b.personal || {}, cur = await promoConfig();
+      const title = String(d.title || '').trim().slice(0, 60), body = String(d.body || '').trim().slice(0, 200);
+      if (d.enabled && (!title || !body)) return res.status(400).json({ error: 'Daily message ka title aur text dono daalein' });
+      const cfg = {
+        daily: { enabled: !!d.enabled, time: cleanTime(d.time, cur.daily.time), days: (Array.isArray(d.days) ? d.days : []).map(Number).filter(x => x >= 0 && x <= 6), title: title || cur.daily.title, body: body || cur.daily.body },
+        personal: { enabled: !!p.enabled, time: cleanTime(p.time, cur.personal.time), inactive_days: cleanInt(p.inactive_days, 1, 90, 7), cooldown_days: cleanInt(p.cooldown_days, 1, 30, 3) }
+      };
+      await saveSettingsConfig({ push_promo: cfg });
+      res.json({ success: true, config: cfg });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.get('/api/loyalty-admin/push/preview', async (req, res) => {
+    try { res.json(await runPersonal((await promoConfig()).personal, true)); } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  // Send now: to every device, or only to one phone (test)
+  app.post('/api/loyalty-admin/push/send', async (req, res) => {
+    try {
+      if (!admin) return res.status(400).json({ error: 'Firebase set nahi hai (FIREBASE_SERVICE_ACCOUNT)' });
+      const title = String(req.body.title || '').trim().slice(0, 60), body = String(req.body.body || '').trim().slice(0, 200);
+      const phone = String(req.body.phone || '').replace(/\D/g, '').slice(-10);
+      if (!title || !body) return res.status(400).json({ error: 'Title aur message daalein' });
+      if (req.body.phone && phone.length !== 10) return res.status(400).json({ error: '10 digit phone daalein' });
+      const r = await sendBroadcast({ title, body }, 'manual', phone || '');
+      if (!r.phones) return res.status(400).json({ error: phone ? 'Is number par app registered nahi hai' : 'Koi device registered nahi hai' });
+      res.json(Object.assign({ success: true }, r));
+    } catch (e) { console.error('[PUSH] manual send:', e.message); res.status(500).json({ error: e.message }); }
+  });
+
+  if (!admin) { console.log('[PUSH] FIREBASE_SERVICE_ACCOUNT set nahi hai: push notifications band (tokens save hote rahenge).'); return; }
 
   let busy = false;
   async function tick() {

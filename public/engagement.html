@@ -24,6 +24,7 @@
       <button data-tab="loyalty" class="tab px-4 py-2 font-black text-sm">⭐ Loyalty</button>
       <button data-tab="feedback" class="tab px-4 py-2 font-black text-sm">💬 Feedback</button>
       <button data-tab="offers" class="tab px-4 py-2 font-black text-sm">🎁 Website Offers</button>
+      <button data-tab="push" class="tab px-4 py-2 font-black text-sm">🔔 App Push</button>
     </div>
 
     <!-- COUPONS -->
@@ -187,6 +188,50 @@
       </div>
     </section>
 
+    <!-- APP PUSH -->
+    <section id="tab-push" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
+        <h2 class="font-black text-gray-800">🔔 App Push Notifications (Android + iOS)</h2>
+        <p id="pushStatus" class="text-xs text-gray-500 mt-1">Loading...</p>
+        <p class="text-[11px] text-amber-700 font-bold mt-1">Ek customer ko 12 ghante me sirf ek promo push jaata hai. Order status ke push alag hain, wo hamesha jaate hain.</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-3">
+        <label class="flex items-center gap-2 font-black text-gray-800"><input type="checkbox" id="pdOn" class="w-5 h-5"> 📣 Daily offer (sabhi app customers ko)</label>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div><label class="text-xs font-black text-gray-500">Kitne baje (IST)</label><input id="pdTime" type="time" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></div>
+          <div class="md:col-span-2"><label class="text-xs font-black text-gray-500">Kaun se din (kuch na chunein = roz)</label>
+            <div id="pdDays" class="flex flex-wrap gap-2 mt-1"></div></div>
+        </div>
+        <div><label class="text-xs font-black text-gray-500">Title (60 akshar tak)</label><input id="pdTitle" maxlength="60" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="text-xs font-black text-gray-500">Message (200 akshar tak)</label><textarea id="pdBody" maxlength="200" rows="2" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></textarea></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-3">
+        <label class="flex items-center gap-2 font-black text-gray-800"><input type="checkbox" id="ppOn" class="w-5 h-5"> 🎯 Personal reminders (har customer ke hisaab se)</label>
+        <p class="text-xs text-gray-500">Priority: <b>FREE item ready</b> &gt; <b>sirf 1 stamp baaki</b> &gt; <b>kaafi din se order nahi kiya</b>. Sirf unko jinhone pichle 120 din me order kiya ho.</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div><label class="text-xs font-black text-gray-500">Kitne baje (IST)</label><input id="ppTime" type="time" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></div>
+          <div><label class="text-xs font-black text-gray-500">Kitne din order nahi to "miss kar rahe hain"</label><input id="ppInactive" type="number" min="1" max="90" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></div>
+          <div><label class="text-xs font-black text-gray-500">Ek customer ko dobara kitne din baad</label><input id="ppCool" type="number" min="1" max="30" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></div>
+        </div>
+        <div class="flex items-center gap-3 flex-wrap">
+          <button onclick="previewPush()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-4 py-2 rounded-xl font-black text-sm">Abhi kitno ko jaayega? (preview)</button>
+          <span id="ppPreview" class="text-xs font-bold text-gray-600"></span>
+        </div>
+      </div>
+
+      <div><button onclick="savePush()" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl font-black text-sm">Save</button></div>
+
+      <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-3">
+        <h3 class="font-black text-gray-800">🚀 Abhi bhejein</h3>
+        <div><label class="text-xs font-black text-gray-500">Title</label><input id="pmTitle" maxlength="60" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></div>
+        <div><label class="text-xs font-black text-gray-500">Message</label><textarea id="pmBody" maxlength="200" rows="2" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></textarea></div>
+        <div><label class="text-xs font-black text-gray-500">Sirf test ke liye ek number (khaali = sabhi ko)</label><input id="pmPhone" inputmode="numeric" maxlength="10" placeholder="10 digit phone" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"></div>
+        <button onclick="sendPushNow()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl font-black text-sm">Send now</button>
+      </div>
+    </section>
+
     <section id="tab-feedback" class="hidden space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
@@ -258,7 +303,7 @@
     }
 
     function showTab(name) {
-      ['coupons', 'loyalty', 'feedback', 'offers'].forEach(function(t) { $('tab-' + t).classList.toggle('hidden', t !== name); });
+      ['coupons', 'loyalty', 'feedback', 'offers', 'push'].forEach(function(t) { $('tab-' + t).classList.toggle('hidden', t !== name); });
       document.querySelectorAll('.tab').forEach(function(b) {
         var on = b.dataset.tab === name;
         b.className = 'tab px-4 py-2 font-black text-sm ' + (on ? 'border-b-2 border-orange-500 text-orange-600' : 'text-gray-500');
@@ -267,9 +312,47 @@
       if (name === 'loyalty') loadLoyalty();
       if (name === 'feedback') loadFeedback();
       if (name === 'offers') loadOffers();
+      if (name === 'push') loadPush();
       location.hash = name;
     }
     document.querySelectorAll('.tab').forEach(function(b) { b.onclick = function() { showTab(b.dataset.tab); }; });
+
+    // ---- app push (daily offer, personal reminders, send now) ----
+    var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    function loadPush() {
+      api('/api/loyalty-admin/push').then(function(d) {
+        var t = d.devices || {}, runs = {};
+        (d.runs || []).forEach(function(r) { runs[r.kind] = r; });
+        $('pushStatus').innerHTML = (d.firebase ? '✅ Firebase chalu hai' : '❌ Firebase set nahi hai (Render me FIREBASE_SERVICE_ACCOUNT chahiye), push nahi jaayenge') +
+          ' • ' + (t.phones || 0) + ' customers (' + (t.android || 0) + ' Android, ' + (t.ios || 0) + ' iOS devices)' +
+          (runs.daily ? '<br>Daily last run: ' + esc(runs.daily.run_date) + (runs.daily.result ? ' ' + esc(runs.daily.result) : '') : '') +
+          (runs.personal ? '<br>Personal last run: ' + esc(runs.personal.run_date) + (runs.personal.result ? ' ' + esc(runs.personal.result) : '') : '');
+        var c = d.config, dd = c.daily, pp = c.personal;
+        $('pdOn').checked = dd.enabled; $('pdTime').value = dd.time.length === 4 ? '0' + dd.time : dd.time; $('pdTitle').value = dd.title; $('pdBody').value = dd.body;
+        $('pdDays').innerHTML = DAY_NAMES.map(function(n, i) { return '<label class="flex items-center gap-1 text-xs font-bold bg-gray-50 border border-gray-200 rounded-lg px-2 py-1"><input type="checkbox" class="pdDay" value="' + i + '"' + (dd.days.indexOf(i) >= 0 ? ' checked' : '') + '> ' + n + '</label>'; }).join('');
+        $('ppOn').checked = pp.enabled; $('ppTime').value = pp.time.length === 4 ? '0' + pp.time : pp.time; $('ppInactive').value = pp.inactive_days; $('ppCool').value = pp.cooldown_days;
+      }).catch(fail);
+    }
+    function savePush() {
+      var days = [].slice.call(document.querySelectorAll('.pdDay')).filter(function(x) { return x.checked; }).map(function(x) { return Number(x.value); });
+      api('/api/loyalty-admin/push', 'PUT', {
+        daily: { enabled: $('pdOn').checked, time: $('pdTime').value, days: days, title: $('pdTitle').value, body: $('pdBody').value },
+        personal: { enabled: $('ppOn').checked, time: $('ppTime').value, inactive_days: $('ppInactive').value, cooldown_days: $('ppCool').value }
+      }).then(function() { (window.uiAlert || window.alert)('Saved'); loadPush(); }).catch(fail);
+    }
+    function previewPush() {
+      $('ppPreview').textContent = '...';
+      api('/api/loyalty-admin/push/preview').then(function(r) {
+        $('ppPreview').textContent = 'FREE item ready: ' + r.free_item + ' • 1 stamp baaki: ' + r.one_left + ' • kaafi din se order nahi: ' + r.inactive;
+      }).catch(function(e) { $('ppPreview').textContent = ''; fail(e); });
+    }
+    function sendPushNow() {
+      var phone = $('pmPhone').value.replace(/\D/g, '');
+      if (!$('pmTitle').value.trim() || !$('pmBody').value.trim()) return fail(new Error('Title aur message daalein'));
+      if (!phone && !confirm('Ye message SABHI app customers ko jaayega. Bhejein?')) return;
+      api('/api/loyalty-admin/push/send', 'POST', { title: $('pmTitle').value, body: $('pmBody').value, phone: phone })
+        .then(function(r) { (window.uiAlert || window.alert)('Bheja: ' + r.phones + ' customers, ' + r.ok + ' devices par pahuncha, ' + r.fail + ' fail'); }).catch(fail);
+    }
 
     // ---- website offers (Buy N Get M FREE) ----
     var offerRules = [], offerMenu = [];
@@ -457,7 +540,7 @@
       api('/api/feedback-admin/google-url', 'PUT', { url: $('gUrl').value }).then(function() { (window.uiAlert || window.alert)('Saved'); }).catch(fail);
     }
 
-    showTab(['coupons', 'loyalty', 'feedback'].indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'coupons');
+    showTab(['coupons', 'loyalty', 'feedback', 'offers', 'push'].indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'coupons');
   </script>
 </body>
 </html>
