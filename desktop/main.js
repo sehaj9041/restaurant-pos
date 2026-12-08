@@ -277,6 +277,9 @@ function createWindow() {
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 // notification beeps (Web Audio) must start without the staff clicking anything first
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// bill capture: Windows ClearType (coloured edge pixels) and fractional glyph positions turn into soft, blurry strokes once the bill is thresholded to 1 bit
+app.commandLine.appendSwitch('disable-lcd-text');
+app.commandLine.appendSwitch('disable-font-subpixel-positioning');
 app.whenReady().then(() => {
   loadConfig();
   try { processed = new Set(fs.readFileSync(historyFile(), 'utf8').split(/\r?\n/).filter(Boolean)); } catch (e) {}
