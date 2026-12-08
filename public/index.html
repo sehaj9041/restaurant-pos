@@ -4329,7 +4329,7 @@
     // One card (normal or premium) as a block of the bill's stamp box: title, "3/5 ●●●○○" and what to do next
     function stampBillCard(c, title, bill, sizePx) {
       if (!c || !c.enabled) return '';
-      var n = Number(c.orders_needed) || 0, names = (c.free_items || []).map(function(i) { return i.name; }).slice(0, 4).join(', ');
+      var n = Number(c.orders_needed) || 0, fl = c.free_items || [], names = fl.map(function(i) { return i.name; }).slice(0, 2).join(', ') + (fl.length > 2 ? ' +' + (fl.length - 2) + ' more' : ''); // short list: long lists of small bold text clog on the thermal paper
       var free = names ? billEsc(names) : 'item', big, sub, head = '';
       if (c.available > 0) { big = 'FREE ITEM READY!'; sub = 'Agle order me chuniye'; }
       else if (c.progress !== undefined && n) {
@@ -4339,7 +4339,7 @@
         else if (minO > 0 && Number(bill) > 0 && Number(bill) < minO) sub = 'Stamp ' + String.fromCharCode(8377) + minO + '+ ke order par milta hai<br>' + left + ' stamp aur = FREE: ' + free; // this bill is below the stamp minimum: it earns no stamp
         else sub = left + ' order aur = FREE: ' + free;
       } else return '';
-      return '<div style="font-size:11px; font-weight:900; letter-spacing:1px;">' + title + '</div>' + (head ? '<div style="font-size:12px; font-weight:900;">' + head + '</div>' : '') + '<div style="font-size:' + sizePx + 'px; font-weight:900; line-height:1.15;">' + big + '</div>' + (sub ? '<div style="font-size:11px; font-weight:700;">' + sub + '</div>' : '');
+      return '<div style="font-size:11px; font-weight:900; letter-spacing:1px;">' + title + '</div>' + (head ? '<div style="font-size:12px; font-weight:900;">' + head + '</div>' : '') + '<div style="font-size:' + sizePx + 'px; font-weight:900; line-height:1.15;">' + big + '</div>' + (sub ? '<div style="font-size:12px; font-weight:600;">' + sub + '</div>' : '');
     }
     // billStamp[orderId] = what /api/orders/:id/stamp-bill returned; the order's own value (from the server) decides the "below the minimum" text
     function stampBillLine(orderId, bill) {
@@ -4579,7 +4579,8 @@
       if (window.vfDesktop && window.vfDesktop.printBill && localStorage.getItem('vf_desktop_html_print') !== '1') {
         // The exe captures the bill at 1x and fits it to the paper width, so a ~260 px bill gets stretched and looks soft. Render it ~2.2x bigger here
         // (CSS zoom) so the capture is already about paper size and is only shrunk a little (works with the installed exe, no update needed).
-        var hiRes = String(htmlOne).replace(/zoom:\s*[\d.]+\s*;?/, 'zoom: 2.0;'); // body is ~269 css px wide: 2.0x = ~538 px, so the exe's capture is ~1:1 with the 544-dot paper (2.2x = 592 px was shrunk 8%, which blurred thin strokes)
+        var hiRes = String(htmlOne).replace(/zoom:\s*[\d.]+\s*;?/, 'zoom: 2.0;');
+        hiRes = hiRes.replace(/(font-weight: 500; )color: #000;/, '$1color: #333;'); // the exe turns pixels darker than 170 black: pure black text fattens, dark grey keeps the strokes thin like the kiosk bill // body is ~269 css px wide: 2.0x = ~538 px, so the exe's capture is ~1:1 with the 544-dot paper (2.2x = 592 px was shrunk 8%, which blurred thin strokes)
         window.vfDesktop.printBill(hiRes.replace(/(src=")\//g, '$1' + location.origin + '/'), copies)
           .then(function(d) { if (!d || !d.success) throw new Error('desktop bill print failed'); })
           .catch(function(e) { console.warn('Desktop bill print failed, using print dialog:', e); fallback(); });
