@@ -255,7 +255,7 @@
   function renderOfferBanner() {
     var el = $('offerBanner'); if (!el) return;
     if (!webOffers.length) { el.classList.add('hidden'); return; }
-    el.innerHTML = '<div class="rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-amber-50 px-3 py-2.5 space-y-2"><div class="text-xs font-black text-rose-700 uppercase tracking-wide">' + esc((webOffers[0] && webOffers[0].banner_title) || '🎁 Website Offers') + '</div>' +
+    el.innerHTML = '<div class="rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-amber-50 px-3 py-2.5 space-y-2"><div class="text-xs font-black text-rose-700 tracking-wide">' + esc((webOffers[0] && webOffers[0].banner_title) || '🎁 Website Offers') + '</div>' +
       webOffers.map(function (o) {
         return '<div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-sm font-black text-gray-900 truncate">' + esc(o.name) + '</div><div class="text-[11px] font-black ' + (offerUsedUp(o) ? 'text-gray-500' : 'text-rose-600') + '">' + (offerUsedUp(o) ? offerUsedText(o) : 'Buy ' + o.buy + ' Get ' + o.free + ' FREE' + offerNote(o)) + '</div></div><button onclick="addOfferItem(' + Number(o.item_id) + ')" class="shrink-0 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs px-4 py-2 rounded-xl">+ ADD</button></div>';
       }).join('') + '</div>';
