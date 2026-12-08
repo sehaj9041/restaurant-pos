@@ -308,16 +308,16 @@
 
     <!-- ============ PAYMENT ============ -->
     <div id="paymentModal" class="hidden screen z-50 kiosk-bg flex flex-col items-center justify-center px-8 text-center">
-      <div class="w-24 h-24 rounded-full bg-[var(--accent)] text-white text-6xl font-black flex items-center justify-center pop">!</div>
-      <h3 class="text-3xl font-black mt-6 leading-tight">Please select a<br>payment method.</h3>
+      <div class="w-16 h-16 rounded-full bg-[var(--accent)] text-white text-4xl font-black flex items-center justify-center pop">!</div>
+      <h3 class="text-3xl font-black mt-4 leading-tight">Please select a<br>payment method.</h3>
       <p id="payTotalNote" class="text-lg font-black mt-3 hidden"></p>
       <div id="payFreeAdded" class="hidden w-full max-w-[340px] mt-3 rounded-2xl px-4 py-3 text-left flex items-center gap-3" style="background:#ecfdf5;border:2px solid #34d399"></div>
-      <div id="payProgress" class="hidden tile w-full max-w-[340px] mt-4 px-4 py-3 text-left"></div>
-      <div class="w-full mt-10 space-y-4">
-        <button onclick="submitKioskOrder('UPI_QR')" class="tile w-full py-5 text-xl flex items-center justify-center gap-3"><span class="text-3xl">📱</span> UPI</button>
-        <button onclick="submitKioskOrder('PAY_COUNTER')" class="tile w-full py-5 text-xl flex items-center justify-center gap-3"><span class="text-3xl">💵</span> Pay at Counter</button>
-        <button onclick="closePaymentModal()" class="btn-outline w-full py-3 text-base">Back</button>
+      <div class="w-full mt-6 grid grid-cols-2 gap-4">
+        <button onclick="submitKioskOrder('UPI_QR')" class="tile aspect-square flex flex-col items-center justify-center gap-2 p-3"><img src="/img/upi.svg" alt="UPI" class="h-14 w-auto max-w-full"><span class="text-sm font-bold opacity-70">Pay online here</span><span class="flex items-center justify-center gap-3 mt-1"><img src="/img/gpay.svg" alt="Google Pay" class="h-5 w-auto"><img src="/img/phonepe.svg" alt="PhonePe" class="h-5 w-auto"><img src="/img/paytm.svg" alt="Paytm" class="h-4 w-auto"></span></button>
+        <button onclick="submitKioskOrder('PAY_COUNTER')" class="tile aspect-square flex flex-col items-center justify-center gap-2 p-3"><span class="text-6xl">💵</span><span class="text-2xl font-black leading-tight">Pay at Counter</span><span class="text-sm font-bold opacity-70 leading-tight">Pay cash or card at the counter</span></button>
       </div>
+      <div id="payProgress" class="hidden tile w-full mt-4 px-4 py-3 text-left"></div>
+      <button onclick="closePaymentModal()" class="btn-outline w-full py-3 text-base mt-4">Back</button>
     </div>
 
     <!-- ============ UPI QR ============ -->
@@ -1303,11 +1303,11 @@
       if (ws) {
         const n = ws.orders_needed, left = n - ws.progress, names = welcomeNames(ws), tail = '<div class="text-xs font-bold opacity-70 mt-1">Number ending ' + String(kioskPhone).slice(-4) + ' &bull; <span onclick="changeWelcomePhone()" style="text-decoration:underline">Not you?</span></div>';
         if (welcomeStamp.available > 0) { el.innerHTML = box('<div class="text-2xl font-black">&#127873; You have a FREE item waiting!</div><div class="text-sm font-bold mt-0.5">Choose it at checkout' + (names ? ': ' + names : '') + '</div>' + tail); return; }
-        el.innerHTML = box('<div class="text-sm font-black tracking-wide">YOUR STAMP CARD</div><div class="text-3xl font-black leading-tight">' + ws.progress + ' / ' + n + ' <span class="tracking-widest" style="color:#059669">' + '&#9679;'.repeat(ws.progress) + '&#9675;'.repeat(Math.max(0, n - ws.progress)) + '</span></div><div class="text-sm font-bold mt-0.5">' + left + ' more order' + (left > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item') + '</div>' + tail);
+        el.innerHTML = box('<div class="text-sm font-black tracking-wide">YOUR STAMP CARD</div><div class="text-3xl font-black leading-tight">' + ws.progress + ' / ' + n + ' </div><div class="mt-1">' + Array.from({ length: n }, (_, i) => '<span style="display:inline-block;width:20px;height:20px;border-radius:50%;margin:0 3px;vertical-align:middle;' + (i < ws.progress ? 'background:#059669' : 'background:#fff;border:3px solid #6ee7b7') + '"></span>').join('') + '</div><div class="text-sm font-bold mt-0.5">' + left + ' more order' + (left > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item') + '</div>' + tail);
         return;
       }
       const names = welcomeNames(o);
-      el.innerHTML = box('<div class="text-2xl font-black leading-tight">&#127873; ' + o.orders_needed + ' ORDERS = 1 FREE ITEM</div>' + (names ? '<div class="text-sm font-bold mt-0.5">Choose from: ' + names + '</div>' : '') +
+      el.innerHTML = box('<div class="text-2xl font-black leading-tight">&#127873; ' + o.orders_needed + ' ORDERS = 1 FREE ITEM</div>' + (names ? '<div class="text-sm font-bold mt-0.5">Choose from: ' + names + '</div>' : '') + stampThumbs(o, 4) +
         '<button onclick="openWelcomePhone()" class="mt-2 rounded-xl px-5 py-2 text-base font-black" style="background:#059669;color:#fff">Check my stamps &rsaquo;</button>');
     }
     function phoneKey(k) {
@@ -1534,11 +1534,6 @@
             '<div class="flex justify-between text-sm opacity-80 mt-1"><span>' + bal + ' / ' + min + ' points</span>' + (spend ? '<span>about ' + money(spend) + ' more in orders</span>' : '') + '</div>';
         }
       }
-      if (st && !(kioskPromo && kioskPromo.stampLine)) {
-        const bill = traySubtotal();
-        html += (html ? '<div class="mt-3 pt-3 border-t border-black/10"></div>' : '') + stampProgressHtml(st.normal || st, bill, false) +
-          (st.premium && st.premium.enabled ? '<div class="mt-3 pt-3 border-t border-black/10"></div>' + stampProgressHtml(st.premium, bill, true) : '');
-      }
       if (!html) { el.classList.add('hidden'); return; }
       el.innerHTML = html; el.classList.remove('hidden');
     }
@@ -1626,14 +1621,14 @@
       const n = Number(c.orders_needed) || 0, p = Math.min(n, Number(c.progress) || 0), earned = res.earned_card > 0, done = c.available > 0;
       if (!n) return null;
       const who = prem ? 'PREMIUM ' : '', names = (c.free_items || []).map(i => String(i.name || '').replace(/</g, '&lt;')).filter(Boolean).slice(0, 4).join(', ') + ((c.free_items || []).length > 4 ? ' +' + ((c.free_items || []).length - 4) + ' more' : '');
-      let icon = '&#127881;', title = 'Congratulations!', sub = 'You earned a ' + who + 'STAMP on this order!';
-      if (!earned) { icon = '&#127903;'; title = 'Stamp card'; sub = Number(c.min_order) > 0 ? 'Orders of ' + money(c.min_order) + ' or more earn a stamp.' : 'Every paid order earns a stamp.'; }
-      else if (done) { icon = '&#127873;'; title = 'FREE item unlocked!'; sub = 'Use it on your next order: choose one of these.'; }
-      else if (n - p === 1) { icon = '&#128293;'; title = 'Just 1 more order!'; sub = 'You earned a ' + who + 'STAMP on this order.'; }
+      const left = n - p, title = 'Your FREE item is waiting for you!';
+      const sub = done ? 'Choose one of these on your next order.'
+        : (earned ? 'You earned a ' + who + 'STAMP on this order! ' : (Number(c.min_order) > 0 ? 'Orders of ' + money(c.min_order) + ' or more earn a stamp. ' : '')) + (left === 1 ? 'Just 1 more order to unlock it!' : 'Complete ' + left + ' more orders to unlock it!');
+      const icon = '&#127873;';
       let dots = '';
       for (let i = 0; i < n; i++) dots += '<span class="inline-block w-7 h-7 rounded-full ' + (i < p ? 'bg-emerald-500' : 'bg-white') + ' border-2 ' + (i < p ? 'border-emerald-600' : 'border-neutral-300') + (earned && i === p - 1 ? ' vf-pop' : '') + '"></span>';
-      const rest = done ? (names ? '<div class="text-sm font-bold mt-2">' + names + '</div>' : '') : '<div class="text-sm font-bold opacity-80 mt-2">' + (n - p) + ' more order' + (n - p > 1 ? 's' : '') + ' = a FREE item' + (names ? ': ' + names : '') + '</div>';
-      return { earned, html: '<div class="' + (earned ? 'vf-bounce' : '') + '" style="font-size:44px;line-height:1.1">' + icon + '</div><div class="text-2xl font-black leading-tight mt-1">' + title + '</div><div class="text-sm font-bold mt-1" style="color:#047857">' + sub + '</div>' +
+      const rest = stampThumbs(c, done ? 6 : 4);
+      return { earned, html: '<div class="' + (earned ? 'vf-bounce' : '') + '" style="font-size:44px;line-height:1.1">' + icon + '</div><div class="text-3xl font-black leading-tight mt-1">' + title + '</div><div class="text-sm font-bold mt-1" style="color:#047857">' + sub + '</div>' +
         '<div class="flex justify-center flex-wrap gap-1.5 mt-3">' + dots + '</div><div class="text-xl font-black mt-1">' + p + ' / ' + n + '</div>' + rest };
     }
     function showKioskCelebration(orderId, afterMs) {
@@ -1663,8 +1658,8 @@
           const n = c.orders_needed, counts = total >= (Number(c.min_order) || 0) && total > 0 && !(c.max_order && total >= c.max_order); // the order that takes a free item earns a stamp too
           const left = c.available - (used && (c.free_items || []).some(i => i.id === kioskPromo.stampLine.id) ? 1 : 0);
           const now = left > 0 ? n : c.progress + (counts ? 1 : 0), name = prem ? '&#128081; Premium stamp card' : '&#127869; Stamp card';
-          return (left > 0 || now >= n) ? name + ': FREE item unlocked for your next order!<div class="text-sm font-bold opacity-70 mt-1">Show your redeem code from the app' + (Number(c.redeem_min) > 0 ? ' on an order of ' + money(c.redeem_min) + '+' : '') + '</div>'
-            : name + ': ' + now + ' / ' + n + (counts ? '' : '<div class="text-sm font-bold opacity-70 mt-1">Orders of ' + money(c.min_order) + '+ earn a stamp</div>') + (counts ? '<div class="text-sm font-bold opacity-70 mt-1">Counts once your payment is done</div>' : '') + (st.premium && st.premium.enabled ? stampFreeLine(c) : stampThumbs(c, 4));
+          return (left > 0 || now >= n) ? '<div class="text-3xl font-black leading-tight">&#127873; Your FREE item is waiting for you!</div><div class="text-sm font-bold opacity-70 mt-1">' + name + ' &bull; show your redeem code from the app' + (Number(c.redeem_min) > 0 ? ' on an order of ' + money(c.redeem_min) + '+' : '') + '</div>' + stampThumbs(c, 6)
+            : '<div class="text-3xl font-black leading-tight">&#127873; Your FREE item is waiting for you!</div><div class="text-sm font-bold opacity-70 mt-1">' + name + ': ' + now + ' / ' + n + '</div>' + (counts ? '' : '<div class="text-sm font-bold opacity-70 mt-1">Orders of ' + money(c.min_order) + '+ earn a stamp</div>') + (counts ? '<div class="text-sm font-bold opacity-70 mt-1">Counts once your payment is done</div>' : '') + (st.premium && st.premium.enabled ? stampFreeLine(c) : stampThumbs(c, 4));
         };
         sd.innerHTML = (used ? '&#127873; Enjoy your FREE item!<div class="mt-3 pt-3 border-t border-black/10"></div>' : '') + one(st.normal || st, false) + (st.premium && st.premium.enabled ? '<div class="mt-3 pt-3 border-t border-black/10"></div>' + one(st.premium, true) : '');
         sd.classList.remove('hidden');

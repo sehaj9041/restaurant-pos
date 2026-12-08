@@ -675,7 +675,7 @@
       const p = getProfile(), dismissed = sessionStorage.getItem('vf_login_strip') === '1';
       const show = !(p && p.token) && !dismissed && !!stampGen;
       el.classList.toggle('hidden', !show);
-      if (show) el.innerHTML = `<div class="flex items-center gap-2 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2"><span class="flex-1 text-xs font-bold text-indigo-900">🔐 Login karein, apne stamps aur free items dekhein</span><button onclick="openLandingLogin()" class="bg-indigo-600 text-white font-black text-xs px-3 py-1.5 rounded-lg">Login</button><button onclick="sessionStorage.setItem('vf_login_strip','1');renderLoginStrip()" aria-label="Hide" class="text-gray-400 font-black px-1">✕</button></div>`;
+      if (show) el.innerHTML = `<div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2"><div class="flex items-start gap-2"><div class="flex-1"><div class="text-sm font-black text-emerald-900">🎁 ${stampGen.orders_needed} orders karo, 1 FREE pao!</div><div class="text-[11px] font-bold text-emerald-800">${stampNames(stampGen)}. Login karke apne stamps dekhein.</div></div><button onclick="openLandingLogin()" class="bg-emerald-600 text-white font-black text-xs px-3 py-1.5 rounded-lg">Login</button><button onclick="sessionStorage.setItem('vf_login_strip','1');renderLoginStrip()" aria-label="Hide" class="text-gray-400 font-black px-1">✕</button></div>${stampFreeChips(stampGen)}</div>`;
     }
     function refreshProfileUI() {
       const p = getProfile();
@@ -1463,7 +1463,7 @@
       const ready = st.available > 0 && (!minR || bill >= minR); // when the free item can be picked now, the picker below shows the list
       const box = (head, msg, tone) => `<div class="rounded-xl bg-${tone}-50 border border-${tone}-200 px-3 py-2 text-left"><div class="text-xs font-black text-${tone}-900">${head}</div><div class="text-[11px] font-bold text-${tone}-800 mt-1">${msg}</div>${ready ? '' : stampFreeChips(st)}</div>`;
       if (st.progress === undefined) return box(`🍽 Stamp card: ${n} orders = 1 FREE item`, `${n} order karo, ${stampNames(st)}! ` + (minO > 0 ? `₹${minO} ya zyada ke har paid order par 1 stamp. ` : 'Har paid order par 1 stamp. ') + 'Apna number verify karke progress dekhein.', 'emerald');
-      const dots = '●'.repeat(st.progress) + '○'.repeat(Math.max(0, n - st.progress)), head = `🍽 Stamp card: ${st.progress}/${n} <span class="tracking-widest text-emerald-600">${dots}</span>`;
+      const dots = Array.from({ length: n }, (_, i) => `<span class="inline-block w-4 h-4 rounded-full mr-1 align-middle ${i < st.progress ? 'bg-emerald-600' : 'bg-white border-2 border-emerald-300'}"></span>`).join(''), head = `🍽 Stamp card: ${st.progress}/${n}<div class="mt-1 leading-5">${dots}</div>`;
       if (st.available > 0) {
         if (!minR || bill >= minR) return box(head, (menu ? '🎁 Aapka FREE item ready hai! Checkout par apna item chunein.' : '🎁 Aapka FREE item ready hai! Neeche list se chunein.'), 'emerald');
         return box(head, bill > 0 ? `⚠ Free item pakka hai! Bas ₹${Math.ceil(minR - bill)} ka aur order karein (free item ke alawa kam se kam ₹${minR} ka bill chahiye).` : `🎁 Free item pakka hai! ₹${minR} ya zyada ka order karein to ek free item milega.`, 'amber');

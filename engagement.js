@@ -182,7 +182,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     let stamps = 0, used = 0;
     for (let r of rows) {
       if (assumePaidId && Number(r.id) === assumePaidId) r = Object.assign({}, r, { paid_amount: r.total });
-      if (Math.floor(numOr(r.stamp_redeemed)) === card) used += 1; // orders.stamp_redeemed holds the card number (1 regular, 2 premium) of the free item the order took
+      if (Math.floor(numOr(r.stamp_redeemed)) === card && new Date(r.created_at).getTime() >= S.since) used += 1; // redeems from before the card was (re)started belong to the old cycle // orders.stamp_redeemed holds the card number (1 regular, 2 premium) of the free item the order took
       if (P && P.enabled && stampOk(r, P)) continue;
       if (stampOk(r, S)) stamps++;
     }
@@ -670,7 +670,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const freeItems = (Array.isArray(b.free_items) ? b.free_items : []).map(x => Math.floor(Number(x))).filter(x => x > 0).slice(0, 80);
       if (b.enabled && !freeItems.length) return res.status(400).json({ error: 'Free item list me kam se kam ek item chunein' });
       const s = { enabled: !!b.enabled, orders_needed: n, all_day: allDay, start: allDay ? '00:00' : String(b.start), end: allDay ? '23:59' : String(b.end), days, min_order: Math.max(0, numOr(b.min_order, 0)), redeem_min: Math.max(0, numOr(b.redeem_min, 0)), free_items: freeItems,
-        since: b.enabled ? (prev.enabled && prev.since ? prev.since : Date.now()) : prev.since }; // stamps count only from the day the offer was first switched on
+        since: prev.since || (b.enabled ? Date.now() : 0) }; // stamps count only from the day the offer was first switched on; off/on keeps it so customers keep their stamps
       await saveSettingsConfig(card === 2 ? { stamps2: s } : { stamps: s });
       res.json({ success: true, config: s });
     } catch (e) { res.status(500).json({ error: e.message }); }

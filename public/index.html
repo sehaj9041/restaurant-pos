@@ -4330,16 +4330,16 @@
     function stampBillCard(c, title, bill, sizePx) {
       if (!c || !c.enabled) return '';
       var n = Number(c.orders_needed) || 0, names = (c.free_items || []).map(function(i) { return i.name; }).slice(0, 4).join(', ');
-      var free = names ? billEsc(names) : 'item', big, sub;
+      var free = names ? billEsc(names) : 'item', big, sub, head = '';
       if (c.available > 0) { big = 'FREE ITEM READY!'; sub = 'Agle order me chuniye'; }
       else if (c.progress !== undefined && n) {
-        big = c.progress + '/' + n + ' ' + '&#9679;'.repeat(c.progress) + '&#9675;'.repeat(Math.max(0, n - c.progress));
+        head = n + ' ORDERS = 1 FREE ITEM'; big = c.progress + '/' + n + ' ' + '&#9679;'.repeat(c.progress) + '&#9675;'.repeat(Math.max(0, n - c.progress));
         var minO = Number(c.min_order) || 0, left = n - c.progress;
         if (c.max_order && Number(bill) >= Number(c.max_order)) sub = 'Is bade bill ka stamp Premium card me judega<br>' + left + ' stamp aur = FREE: ' + free; // above the premium limit the stamp goes to the premium card
         else if (minO > 0 && Number(bill) > 0 && Number(bill) < minO) sub = 'Stamp ' + String.fromCharCode(8377) + minO + '+ ke order par milta hai<br>' + left + ' stamp aur = FREE: ' + free; // this bill is below the stamp minimum: it earns no stamp
         else sub = left + ' order aur = FREE: ' + free;
       } else return '';
-      return '<div style="font-size:11px; font-weight:900; letter-spacing:1px;">' + title + '</div><div style="font-size:' + sizePx + 'px; font-weight:900; line-height:1.15;">' + big + '</div>' + (sub ? '<div style="font-size:11px; font-weight:700;">' + sub + '</div>' : '');
+      return '<div style="font-size:11px; font-weight:900; letter-spacing:1px;">' + title + '</div>' + (head ? '<div style="font-size:12px; font-weight:900;">' + head + '</div>' : '') + '<div style="font-size:' + sizePx + 'px; font-weight:900; line-height:1.15;">' + big + '</div>' + (sub ? '<div style="font-size:11px; font-weight:700;">' + sub + '</div>' : '');
     }
     // billStamp[orderId] = what /api/orders/:id/stamp-bill returned; the order's own value (from the server) decides the "below the minimum" text
     function stampBillLine(orderId, bill) {
