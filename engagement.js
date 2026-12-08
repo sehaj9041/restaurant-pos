@@ -572,6 +572,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       app_only: o.app_only === true || o.app_only === 1 || o.app_only === '1' }; // app_only: only orders placed from our Android / iOS app (judged by the app's user agent) // once_ever: a customer (phone) gets the free item(s) only once in their life // once_per_day: a customer (phone) gets the free item(s) only once a day, over all orders
   };
   // isApp: true / false = the request comes from our app / from a browser (app_only offers are hidden from browsers); undefined (admin) = no filtering
+  async function webOffersTitle() { return String((await getSettingsConfig()).web_offers_title || '').trim().slice(0, 40) || '🎁 Website Offers'; }
   async function webOfferRules(onlyActive, isApp) {
     const raw = (await getSettingsConfig()).web_offers;
     let list = (Array.isArray(raw) ? raw : []).map(normOffer).filter(Boolean).slice(0, 20);
@@ -625,7 +626,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const rules = await webOfferRules(true, isAppRequest ? isAppRequest(req) : undefined);
       if (!rules.length) return res.json([]);
       const rows = await dbAllAsync(`SELECT id, name FROM menu WHERE id IN (${rules.map(() => '?').join(',')})`, rules.map(r => r.item_id));
-      res.json(rules.map(r => { const m = rows.find(x => Number(x.id) === r.item_id); return m ? Object.assign({ name: m.name }, r) : null; }).filter(Boolean));
+      const banner_title = await webOffersTitle(); // the heading of the website / table QR offers banner (owner can rename it)
+      res.json(rules.map(r => { const m = rows.find(x => Number(x.id) === r.item_id); return m ? Object.assign({ name: m.name, banner_title }, r) : null; }).filter(Boolean));
     } catch (e) { res.json([]); }
   });
   // For a logged-in customer: how much of each once-a-day offer they already used today (the website shows "aaj ka offer use ho chuka")
@@ -636,6 +638,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       res.json(await webOfferUsedToday(phone, await webOfferRules(true, isAppRequest ? isAppRequest(req) : undefined)));
     } catch (e) { res.json({}); }
   });
+  app.get('/api/loyalty-admin/web-offers-title', async (req, res) => { try { res.json({ title: await webOffersTitle() }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.get('/api/loyalty-admin/web-offers', async (req, res) => { try { res.json(await webOfferRules(false)); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.put('/api/loyalty-admin/web-offers', async (req, res) => {
     try {
@@ -643,8 +646,10 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const ids = [...new Set(list.map(r => r.item_id))];
       const have = ids.length ? (await dbAllAsync(`SELECT id FROM menu WHERE id IN (${ids.map(() => '?').join(',')})`, ids)).map(r => Number(r.id)) : [];
       const clean = list.filter(r => have.includes(r.item_id));
-      await saveSettingsConfig({ web_offers: clean });
-      res.json({ success: true, offers: clean });
+      const patch = { web_offers: clean };
+      if (typeof (req.body && req.body.title) === 'string') patch.web_offers_title = req.body.title.trim().slice(0, 40); // empty = back to the default heading
+      await saveSettingsConfig(patch);
+      res.json({ success: true, offers: clean, title: await webOffersTitle() });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
