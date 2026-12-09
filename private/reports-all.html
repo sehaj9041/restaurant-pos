@@ -111,7 +111,8 @@
           '<div class="text-xs text-gray-500 px-1">Cash in hand (Cash sales − cash expenses): <b>' + rs(net) + '</b></div>';
       } },
     ordertype: { label: '🍽 Order Type', render: function (d) {
-      return table('Order type wise', [['Type', B('type')], ['Orders', T('orders'), 'c'], ['Subtotal', R('subtotal'), 'r'], ['Discount', R('discount'), 'r'], ['GST', R('gst'), 'r'], ['Total', R('total'), 'r'], ['Avg bill', R('avg'), 'r'], ['Share', function (r) { return bar(r.share); }]], d.rows);
+      return table('Order type wise', [['Type', B('type')], ['Orders', T('orders'), 'c'], ['Subtotal', R('subtotal'), 'r'], ['Discount', R('discount'), 'r'], ['GST', R('gst'), 'r'], ['Total', R('total'), 'r'], ['Avg bill', R('avg'), 'r'], ['Share', function (r) { return bar(r.share); }]], d.rows) +
+        table('Order source wise (Counter / Kiosk / Website / App / Table QR)', [['Source', B('src')], ['Orders', T('orders'), 'c'], ['Total', R('total'), 'r'], ['Avg bill', R('avg'), 'r'], ['Share', function (r) { return bar(r.share); }]], d.sources || []);
     } },
     items: { label: '🍔 Items', note: 'Add-ons wali detail hata kar ek dish ki ek hi row banti hai. Amount = qty × price (discount aur GST se pehle).', render: function (d) {
       var q = d.rows.reduce(function (t, r) { return t + r.qty; }, 0), g = r2(d.rows.reduce(function (t, r) { return t + r.gross; }, 0));

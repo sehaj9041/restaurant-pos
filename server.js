@@ -923,7 +923,7 @@ app.get('/api/orders/today-stats', (req, res) => {
 // ================= NEEDS APPROVAL (PENDING ORDERS) APIS =================
 app.get('/api/orders/needs-approval', (req, res) => {
   const query = `
-    SELECT id, token_no, order_type, table_no, customer_name, customer_phone, total, subtotal, discount, discount_reason, is_complimentary, gst, payment_mode, status, source, COALESCE(paid_amount, 0) as paid_amount, created_at, delivery_address, delivery_lat, delivery_lng,
+    SELECT id, token_no, order_type, table_no, customer_name, customer_phone, total, subtotal, discount, discount_reason, is_complimentary, gst, payment_mode, status, source, via_app, COALESCE(paid_amount, 0) as paid_amount, created_at, delivery_address, delivery_lat, delivery_lng,
            -- which order of this customer (same phone) in the last 30 days this is, like on the live order cards
            (CASE WHEN COALESCE(customer_phone, '') <> '' THEN (SELECT COUNT(*) FROM orders o2 WHERE o2.customer_phone = orders.customer_phone AND o2.id <= orders.id AND o2.created_at >= orders.created_at - INTERVAL '30 days' AND UPPER(COALESCE(o2.status, '')) NOT IN ('VOID', 'CANCELLED')) ELSE 0 END) AS order_no_30d
     FROM orders 
@@ -1336,7 +1336,7 @@ app.post('/api/orders/:id/move-item', async (req, res) => {
 // 7. ACTIVE ORDERS
 app.get('/api/orders/active', (req, res) => {
   const query = `
-    SELECT id, token_no, order_type, table_no, customer_name, customer_phone, delivery_address, rider_name, delivered_at, total, subtotal, discount, discount_reason, is_complimentary, gst, payment_mode, split_details, status, COALESCE(paid_amount, 0) as paid_amount,
+    SELECT id, token_no, order_type, table_no, customer_name, customer_phone, delivery_address, rider_name, delivered_at, total, subtotal, discount, discount_reason, is_complimentary, gst, payment_mode, split_details, status, source, via_app, COALESCE(paid_amount, 0) as paid_amount,
            GREATEST(0, total - COALESCE(paid_amount, 0)) as remaining_balance,
            -- Order timers: kitchen time = accepted (or placed) -> KDS done; still running while the kitchen works on it
            GREATEST(0, EXTRACT(EPOCH FROM ((CASE WHEN ready_at IS NOT NULL AND UPPER(status) = 'KOT_DONE' THEN ready_at ELSE NOW() END) - COALESCE(accepted_at, created_at)))) AS kitchen_sec,
@@ -2138,8 +2138,8 @@ const createOrderHandler = async (req, res) => {
   }
 
   const insertOrderQuery = `
-    INSERT INTO orders (order_type, table_no, customer_name, customer_phone, status, payment_mode, subtotal, discount, gst, total, paid_amount, delivery_address, delivery_lat, delivery_lng, discount_reason, is_complimentary, coupon_code, points_redeemed, stamp_redeemed, source, token_no)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(token_no) FROM orders WHERE created_at::date = CURRENT_DATE), 0) + 1)
+    INSERT INTO orders (order_type, table_no, customer_name, customer_phone, status, payment_mode, subtotal, discount, gst, total, paid_amount, delivery_address, delivery_lat, delivery_lng, discount_reason, is_complimentary, coupon_code, points_redeemed, stamp_redeemed, source, via_app, token_no)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(token_no) FROM orders WHERE created_at::date = CURRENT_DATE), 0) + 1)
     RETURNING id, token_no
   `;
 
@@ -2163,7 +2163,9 @@ const createOrderHandler = async (req, res) => {
     couponCode,
     pointsRedeemed,
     stampRedeemed,
-    req.tableQr ? 'TABLE_QR' : (isOnlineOrder ? 'ONLINE' : ((is_kiosk || req.autoAccept) ? 'KIOSK' : null))
+    req.tableQr ? 'TABLE_QR' : (isOnlineOrder ? 'ONLINE' : ((is_kiosk || req.autoAccept) ? 'KIOSK' : null)),
+    // website order placed from our Android / iOS app (user agent, or the from_app flag order.html sends so it survives the Razorpay / UPI hand-off)
+    ((isOnlineOrder || (req.tableQr && /^WEB-\d{10}$/i.test(String(req.tableQr.table || '')))) && (isAppRequest(req) || req.body.from_app === true)) ? 1 : 0
   ];
 
   db.all(insertOrderQuery, orderValues, async (err, result) => {
@@ -2299,7 +2301,7 @@ function mergeFreeLines(items) {
 }
 app.get('/api/kot', (req, res) => {
   const query = `
-    SELECT o.id, o.token_no, o.order_type, o.table_no, o.source, o.status, o.created_at, TO_CHAR(o.created_at, 'HH12:MI AM') as time,
+    SELECT o.id, o.token_no, o.order_type, o.table_no, o.source, o.via_app, o.status, o.created_at, TO_CHAR(o.created_at, 'HH12:MI AM') as time,
            COALESCE(o.kds_at, o.kds_seq_at, o.accepted_at, o.created_at) AS kds_at   -- KDS timer start
     FROM orders o 
     WHERE UPPER(o.status) = 'RUNNING_TABLE'

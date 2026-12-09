@@ -1689,6 +1689,7 @@
                       ${order.source === 'TABLE_QR'
                         ? '<span class="bg-indigo-100 border border-indigo-200 text-indigo-800 font-black px-2 py-0.5 rounded text-xs">📱 Table QR • ' + escCartText(order.table_no) + '</span>'
                         : `<span class="bg-slate-100 border border-slate-200 text-slate-800 font-black px-2 py-0.5 rounded text-xs">${order.order_type || 'Kiosk'}</span>`}
+                      ${order.source === 'ONLINE' ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">' + (order.via_app ? '📲 App' : '🌐 Website') + '</span>' : ''}
                       <span class="font-bold text-slate-500 text-[11px]">#ORD-${order.id}</span>
                       <span class="bg-orange-100 text-orange-800 font-black px-2 py-0.5 rounded text-base">Token ${tokenLabel(order)}</span>
                       <span class="text-xs font-bold text-slate-600">${order.customer_name || 'Guest'} (${order.customer_phone || 'N/A'})</span>
@@ -3274,7 +3275,7 @@
               <div class="flex justify-between items-start">
                 <div>
                   <div class="flex items-center gap-1.5">
-                    ${/^WEB-\d{10}$/i.test(o.table_no || '') ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">🌐 Website Dine-In</span>' : (o.source === 'ONLINE' ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">🌐 Website Order</span>' : '<span class="bg-pink-100 text-pink-700 font-black px-1.5 py-0.5 rounded text-[10px]">Kiosk Order</span>')}
+                    ${/^WEB-\d{10}$/i.test(o.table_no || '') ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">' + (o.via_app ? '📲 App Dine-In' : '🌐 Website Dine-In') + '</span>' : (o.source === 'ONLINE' ? '<span class="bg-sky-100 text-sky-700 font-black px-1.5 py-0.5 rounded text-[10px]">' + (o.via_app ? '📲 App Order' : '🌐 Website Order') + '</span>' : '<span class="bg-pink-100 text-pink-700 font-black px-1.5 py-0.5 rounded text-[10px]">Kiosk Order</span>')}
                     <span class="text-gray-900 font-black text-base">Token ${tokenLabel(o)}</span>
                     <span class="text-gray-500 font-bold text-[10px]">ORD-${o.id}</span>
                   ${Number(o.order_no_30d) > 0 ? `<span class="bg-emerald-100 text-emerald-700 font-black px-1.5 py-0.5 rounded text-[10px]">${Number(o.order_no_30d) === 1 ? '🆕 1st order' : (o.order_no_30d + (o.order_no_30d == 2 ? 'nd' : o.order_no_30d == 3 ? 'rd' : 'th') + ' order')} • 30d</span>` : ''} ${stampChip(o)}
@@ -3455,7 +3456,7 @@
       var webDine = /^WEB-\d{10}$/i.test(ord.table_no || ''); // website Dine-In (virtual table WEB-<phone>): print "Website", not the phone-based table name
       selectedPOSTableId = webDine ? 'Dine-In Website' : (ord.table_no || ord.order_type);
       currentPOSOrderType = ord.order_type;
-      triggerManualKOTDirect(webDine ? 'ONLINE' : ord.source);
+      triggerManualKOTDirect(ord.via_app ? 'APP' : (webDine ? 'ONLINE' : ord.source));
     }
 
     function actionPrintReceipt(orderId) {
@@ -4507,7 +4508,7 @@
 
     function kotSourceLabel(src) {
       var s = String(src || '').toUpperCase();
-      return s === 'ONLINE' ? 'WEBSITE' : s === 'TABLE_QR' ? 'TABLE QR' : s === 'KIOSK' ? 'KIOSK' : 'COUNTER';
+      return s === 'APP' ? 'APP' : s === 'ONLINE' ? 'WEBSITE' : s === 'TABLE_QR' ? 'TABLE QR' : s === 'KIOSK' ? 'KIOSK' : 'COUNTER';
     }
     function triggerManualKOTDirect(src) {
       if (!posCart.length) return alert('Cart khali hai!');

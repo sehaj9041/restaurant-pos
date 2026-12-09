@@ -69,7 +69,10 @@ function register(app, { dbAllAsync }) {
   reports.ordertype = async (a, b) => {
     const rows = await q(`${SALES} SELECT otype AS type, COUNT(*) AS orders, SUM(subtotal) AS subtotal, SUM(discount) AS discount, SUM(gst) AS gst, SUM(total) AS total FROM s GROUP BY otype ORDER BY SUM(total) DESC`, [a, b]);
     const all = rows.reduce((t, r) => t + num(r.total), 0);
-    return { rows: rows.map(r => ({ type: r.type, orders: num(r.orders), subtotal: r2(r.subtotal), discount: r2(r.discount), gst: r2(r.gst), total: r2(r.total),
+    // where the order came from: website dine-in orders sit on a virtual WEB-<phone> table; via_app = placed from our Android / iOS app
+    const src = await q(`${SALES} SELECT (CASE WHEN COALESCE(via_app, 0) = 1 THEN 'App' WHEN source = 'ONLINE' OR table_no ~ '^WEB-[0-9]{10}$' THEN 'Website' WHEN source = 'TABLE_QR' THEN 'Table QR' WHEN source = 'KIOSK' THEN 'Kiosk' ELSE 'Counter' END) AS src, COUNT(*) AS orders, SUM(total) AS total FROM s GROUP BY 1 ORDER BY SUM(total) DESC`, [a, b]).catch(() => []);
+    return { sources: src.map(r => ({ src: r.src, orders: num(r.orders), total: r2(r.total), avg: r2(num(r.total) / Math.max(1, num(r.orders))), share: all ? r2(num(r.total) * 100 / all) : 0 })),
+      rows: rows.map(r => ({ type: r.type, orders: num(r.orders), subtotal: r2(r.subtotal), discount: r2(r.discount), gst: r2(r.gst), total: r2(r.total),
       avg: r2(num(r.total) / Math.max(1, num(r.orders))), share: all ? r2(num(r.total) * 100 / all) : 0 })) };
   };
 

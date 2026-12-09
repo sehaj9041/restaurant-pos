@@ -1994,7 +1994,8 @@
           delivery_address: isDelivery ? address : undefined,
           delivery_pincode: isDelivery && deliveryPins.length && !deliveryLoc ? document.getElementById('addrPin').value.trim() : undefined,
           delivery_lat: isDelivery && deliveryLoc ? deliveryLoc.lat : undefined,
-          delivery_lng: isDelivery && deliveryLoc ? deliveryLoc.lng : undefined
+          delivery_lng: isDelivery && deliveryLoc ? deliveryLoc.lng : undefined,
+          from_app: document.documentElement.classList.contains('vf-in-app') || undefined
       };
       const ctx = { name, phone, btn };
       const request = payMode === 'ONLINE'

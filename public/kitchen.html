@@ -270,7 +270,8 @@
     function isWebDine(order) { return /^WEB-\d{10}$/i.test(String(order.table_no || '').trim()); }
     function orderSourceBadge(order) {
       var s = isWebDine(order) ? 'ONLINE' : String(order.source || '').toUpperCase();
-      var m = s === 'ONLINE' ? ['🌐 Website', 'bg-sky-600 border-sky-400']
+      var m = (s === 'ONLINE' && Number(order.via_app)) ? ['📲 App', 'bg-emerald-600 border-emerald-400']
+            : s === 'ONLINE' ? ['🌐 Website', 'bg-sky-600 border-sky-400']
             : s === 'TABLE_QR' ? ['📱 Table QR', 'bg-fuchsia-600 border-fuchsia-400']
             : s === 'KIOSK' ? ['🖥 Kiosk', 'bg-amber-600 border-amber-400']
             : ['🧾 Counter', 'bg-slate-600 border-slate-400'];
