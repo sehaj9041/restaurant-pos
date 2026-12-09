@@ -303,7 +303,7 @@
       var printPayload = {
         printer_ip: printerCfg.ip,
         order_id: order.id,
-        table: isWebDine(order) ? 'Dine-In Website' : (order.table_no || order.order_type),
+        table: isWebDine(order) ? 'Dine-In' : (order.table_no || order.order_type),
         qty: item.qty,
         item_name: cleanName,
         addons: addonsArr,
@@ -762,7 +762,7 @@
           document.getElementById('btnRecallAll').classList.toggle('hidden', recallOrders.length === 0);
           if (!recallOrders.length) { list.innerHTML = '<p class="text-center py-8 text-slate-400 font-bold">Aaj koi dispatched order nahi hai</p>'; return; }
           list.innerHTML = recallOrders.map(function(o) {
-            var where = isWebDine(o) ? 'Dine-In Website' : (/dine/i.test(o.order_type || '') ? 'Table ' + (o.table_no || '-') : (o.order_type || ''));
+            var where = isWebDine(o) ? 'Dine-In' : (/dine/i.test(o.order_type || '') ? 'Table ' + (o.table_no || '-') : (o.order_type || ''));
             var items = (o.items || []).map(function(i) { return recallEsc(i.name) + ' ×' + i.qty; }).join(', ');
             return '<div class="flex items-center gap-3 border border-slate-200 rounded-xl p-3">' +
               '<div class="flex-1 min-w-0"><div class="font-black text-slate-900 text-sm">Token ' + String(o.token_no || o.id).padStart(3, '0') + ' <span class="font-bold text-slate-500 text-[11px]">• ' + recallEsc(where) + ' • ' + recallEsc(o.dispatched_at || '') + '</span></div>' +
@@ -1064,8 +1064,8 @@
           displayLabel = 'Dine-In';
         }
 
-        if (order.table_no && order.table_no.trim() !== '') {
-          var cleanTbl = isWebDine(order) ? 'Website' : order.table_no.trim();
+        if (order.table_no && order.table_no.trim() !== '' && !isWebDine(order)) {
+          var cleanTbl = order.table_no.trim();
           if (cleanTbl.toLowerCase() !== displayLabel.toLowerCase()) {
             tableInfo = `<span>• ${cleanTbl}</span>`;
           }
