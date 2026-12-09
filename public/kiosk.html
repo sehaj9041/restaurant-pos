@@ -1296,7 +1296,7 @@
     function renderWelcomeStamp() {
       const el = $('welcomeStamp'), o = stampOffer;
       if (!el) return;
-      if (!o) { el.classList.add('hidden'); return; }
+      if (!o || !kioskShowStampWelcome) { el.classList.add('hidden'); return; }
       el.classList.remove('hidden');
       const box = (inner) => '<div class="stamp-pulse rounded-2xl px-4 py-3 text-center" style="background:#ecfdf5;border:3px solid #34d399;color:#064e3b">' + inner + '</div>';
       const ws = welcomeStamp && welcomeStamp.enabled ? (welcomeStamp.normal || welcomeStamp) : null;
@@ -1801,7 +1801,7 @@
       else { const v = $('idleMedia').querySelector('video'); if (v) v.play().catch(() => {}); }
     }
     function loadKioskReceiptCfg() {
-      fetch('/api/settings/config').then(r => r.json()).then(c => { kioskReceiptCfg = (c && c.receipt) || {}; paintBrand(); paintWelcomeMedia(c && c.kiosk_welcome); }).catch(() => {});
+      fetch('/api/settings/config').then(r => r.json()).then(c => { kioskReceiptCfg = (c && c.receipt) || {}; kioskShowStampBanner = !(c && c.kiosk_ui && c.kiosk_ui.show_stamp_banner === false); kioskShowStampWelcome = !(c && c.kiosk_ui && c.kiosk_ui.show_stamp_welcome === false); loadStampBanner(); paintBrand(); paintWelcomeMedia(c && c.kiosk_welcome); }).catch(() => {});
     }
     loadKioskReceiptCfg();
 
@@ -2297,10 +2297,12 @@
         : '<div class="rounded-xl px-3 py-2 flex items-center gap-3" style="background:#ecfdf5;border:1px solid #a7f3d0"><div class="flex-1 min-w-0"><div class="text-[15px] font-black leading-tight">' + title + '</div><div class="text-[13px] font-bold opacity-75 leading-tight mt-0.5">' + sub + '</div></div>' +
           (thumbs ? '<div class="flex gap-1.5 shrink-0">' + thumbs + more + '</div>' : '') + '</div>';
     }
+    let kioskShowStampWelcome = true; // Settings > Kiosk Stamp Card Banner (welcome screen)
+    let kioskShowStampBanner = true; // Settings > Kiosk Stamp Card Banner
     function loadStampBanner() {
       fetch('/api/loyalty-info').then(r => r.ok ? r.json() : null).then(d => {
         stampOffer = d && d.stamp && d.stamp.enabled ? d.stamp : null;
-        [['stampBannerMenu', false], ['stampBannerMode', true]].forEach(([id, big]) => { const el = $(id); el.innerHTML = stampBannerHtml(big); el.classList.toggle('hidden', !stampOffer); });
+        [['stampBannerMenu', false], ['stampBannerMode', true]].forEach(([id, big]) => { const el = $(id); el.innerHTML = stampBannerHtml(big); el.classList.toggle('hidden', !stampOffer || (id === 'stampBannerMenu' && !kioskShowStampBanner)); });
         renderWelcomeStamp();
       }).catch(() => {});
     }

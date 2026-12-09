@@ -420,6 +420,19 @@
           </div>
         </div>
         <div class="bg-white border rounded-2xl p-5">
+          <div class="flex justify-between items-center mb-2"><h2 class="font-black text-base">Kiosk Stamp Card Banner</h2><button onclick="saveSection('kiosk_ui')" class="bg-orange-600 hover:bg-orange-700 text-white font-black text-xs px-4 py-2 rounded-lg">Save</button></div>
+          <div class="grid md:grid-cols-[200px_1fr] gap-2 items-start">
+            <div><div class="text-xs font-bold text-gray-500">Menu screen par stamp card banner</div>
+              <p class="text-[10px] text-gray-400 mt-1">ON: kiosk ke menu screen ke upar stamp card banner dikhta hai. OFF: banner chhup jata hai (welcome aur mode screen par offer waise hi rehta hai).</p></div>
+            <label class="tgl"><input type="checkbox" id="kiosk_show_stamp"><span></span></label>
+          </div>
+          <div class="grid md:grid-cols-[200px_1fr] gap-2 items-start mt-3">
+            <div><div class="text-xs font-bold text-gray-500">Welcome screen par stamp card</div>
+              <p class="text-[10px] text-gray-400 mt-1">ON: welcome screen par (Eat In / Pack ke upar) stamp card aur "Check my stamps" dikhta hai. OFF: welcome screen se hat jata hai.</p></div>
+            <label class="tgl"><input type="checkbox" id="kiosk_show_stamp_welcome"><span></span></label>
+          </div>
+        </div>
+        <div class="bg-white border rounded-2xl p-5">
           <h2 class="font-black text-base">Kiosk Welcome Background</h2>
           <p class="text-[11px] text-gray-500 mb-3">Kiosk ke welcome screen par ek ya kai photos / videos laga sakte hain, wo ek ke baad ek slide hote rehte hain. 9:16 (portrait) — MP4/WebM ya PNG/JPG/WebP, har file max 25 MB, max 10 files. Video bina awaaz ke chalegi aur khatam hone par agli slide aayegi. Kuch set nahi karne par default offer design dikhega.</p>
           <div id="kwList" class="flex flex-wrap gap-3 mb-3"></div>
@@ -582,6 +595,7 @@
         auto_complete: ['orders_auto_complete', 'bool', true], complete_after_min: ['orders_complete_after', 'num', 0],
         clear_kiosk: ['orders_clear_kiosk', 'bool', true], clear_takeaway: ['orders_clear_takeaway', 'bool', true], clear_delivery: ['orders_clear_delivery', 'bool', false]
       },
+      kiosk_ui: { show_stamp_banner: ['kiosk_show_stamp', 'bool', true], show_stamp_welcome: ['kiosk_show_stamp_welcome', 'bool', true] },
       require_phone: { dine_in: ['rp_dine_in', 'bool', true], takeaway: ['rp_takeaway', 'bool', true], waiter: ['rp_waiter', 'bool', true], kiosk: ['rp_kiosk', 'bool', true] }
     };
     function fillSections() {
