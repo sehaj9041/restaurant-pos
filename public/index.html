@@ -5243,6 +5243,11 @@
       document.getElementById('posAddonModal').classList.remove('hidden');
     }
 
+    // add-on type: its own setting (Admin > Add-ons), else the menu item with the same name
+    function wizVeg(addon) {
+      var m = allMenuItems.find(function(i) { return i.name === addon.name; });
+      return vegIcon(addon.food_type || (m && m.food_type) || 'veg');
+    }
     function renderAddonWiz() {
       var groups = currentModalItemGroups, w = addonWiz;
       var review = w.step >= groups.length;
@@ -5259,7 +5264,7 @@
             return '<label class="flex flex-col items-center text-center relative p-2 rounded-xl border-2 cursor-pointer ' + (on ? 'bg-orange-50 border-orange-500' : 'bg-white border-gray-200') + '">' +
               '<input type="' + (max === 1 ? 'radio' : 'checkbox') + '" ' + (on ? 'checked' : '') + ' onchange="wizToggle(' + w.step + ',' + o.aIdx + ',this)" class="' + (max === 1 ? 'hidden' : 'absolute top-1.5 right-1.5 w-4 h-4 accent-orange-500') + '">' +
               '<div class="h-16 w-full flex items-center justify-center">' + (src ? '<img src="' + wizEsc(src) + '" class="max-h-full max-w-full object-contain" onerror="this.style.display=\'none\'">' : '<span class="text-3xl">🍽️</span>') + '</div>' +
-              '<span class="block text-[11px] font-bold leading-tight mt-1 line-clamp-2 min-h-[2.1em] text-gray-700">' + wizEsc(o.addon.name) + '</span>' +
+              '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1 min-h-[2.1em] text-gray-700">' + wizVeg(o.addon) + '<span class="line-clamp-2">' + wizEsc(o.addon.name) + '</span></span>' +
               '<span class="block text-[11px] font-black text-gray-900 mt-0.5">' + (Number(o.addon.price) ? '+₹' + o.addon.price : 'Free') + '</span></label>';
           }).join('') + '</div></div>';
       } else {
@@ -5268,11 +5273,11 @@
         try { hasVars = !!(base && JSON.parse(base.variations || '[]').length); } catch (e) {}
         var mealBase = posMealBaseItem(currentModalSelectedItem);
         var isMeal = !!mealBase;
-        var tileHtml = function(label, img, name, note, editJs) {
+        var tileHtml = function(label, img, name, note, editJs, veg) {
           return '<div class="rounded-xl border bg-white p-2 flex flex-col items-center text-center min-w-0">' +
             '<span class="text-[9px] font-bold uppercase tracking-widest text-gray-500 truncate w-full">' + wizEsc(label) + '</span>' +
             '<div class="h-20 w-20 flex items-center justify-center">' + (img ? '<img src="' + wizEsc(img) + '" class="max-h-full max-w-full object-contain">' : '<span class="text-3xl">🍽️</span>') + '</div>' +
-            '<span class="text-[11px] font-bold leading-tight mt-1 line-clamp-2 min-h-[2.2em]">' + wizEsc(name) + '</span>' +
+            '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1 min-h-[2.2em]">' + (veg || '') + '<span class="line-clamp-2">' + wizEsc(name) + '</span></span>' +
             (note ? '<span class="text-[10px] text-gray-500 leading-tight line-clamp-2">+ ' + wizEsc(note) + '</span>' : '') +
             '<button onclick="' + editJs + '" class="border px-3 py-1 rounded-lg font-bold text-[11px] hover:bg-gray-50 mt-1.5 w-full">Edit</button></div>';
         };
@@ -5283,17 +5288,17 @@
             '<div class="font-bold text-gray-800">' + txt + '</div></div>' + btn + '</div>';
         };
         var sizeBtn = hasVars ? '<button onclick="wizChangeSize()" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px] hover:bg-white">Change size</button>' : '';
-        var chosenTxt = function(chosen, price) { return chosen.length ? chosen.map(function(a) { return wizEsc(a.name) + (price && Number(a.price) ? ' (+₹' + a.price + ')' : ''); }).join(', ') : 'None'; };
+        var chosenTxt = function(chosen, price) { return chosen.length ? chosen.map(function(a) { return '<span class="inline-flex items-center gap-1 mr-1.5">' + wizVeg(a) + wizEsc(a.name) + (price && Number(a.price) ? ' (+₹' + a.price + ')' : '') + '</span>'; }).join('') : 'None'; };
         var tiles = [], rows = [];
         if (isMeal) {
           // Meal: burger + chosen drink/fries as photo tiles (burger photo is always the plain burger's), each with Edit
           var burgerIdx = groups.findIndex(function(g) { return /burger/i.test(g.name); });
           var bNote = burgerIdx >= 0 ? w.sel[burgerIdx].map(function(a) { return a.name; }).join(', ') : '';
-          tiles.push(tileHtml('Burger', mealBase.image ? wizImg(mealBase.image) : (base && base.image ? wizImg(base.image) : ''), mealBase.name, bNote, burgerIdx >= 0 ? 'wizEdit(' + burgerIdx + ')' : 'wizChangeSize()'));
+          tiles.push(tileHtml('Burger', mealBase.image ? wizImg(mealBase.image) : (base && base.image ? wizImg(base.image) : ''), mealBase.name, bNote, burgerIdx >= 0 ? 'wizEdit(' + burgerIdx + ')' : 'wizChangeSize()', vegIcon(mealBase.food_type)));
           groups.forEach(function(g, i) {
             if (i === burgerIdx) return;
             var chosen = w.sel[i], withImg = chosen.filter(function(a) { return a.image; });
-            if (withImg.length && !/customi[sz]e/i.test(g.name) && !(Number(g.max_selection) > 1)) { tiles.push(tileHtml(g.name, wizImg(withImg[0].image), chosen.map(function(a) { return a.name; }).join(', '), '', 'wizEdit(' + i + ')')); return; }
+            if (withImg.length && !/customi[sz]e/i.test(g.name) && !(Number(g.max_selection) > 1)) { tiles.push(tileHtml(g.name, wizImg(withImg[0].image), chosen.map(function(a) { return a.name; }).join(', '), '', 'wizEdit(' + i + ')', wizVeg(withImg[0]))); return; }
             rows.push(rowHtml(g.name, '', chosenTxt(chosen, true), '<button onclick="wizEdit(' + i + ')" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px] hover:bg-white">Edit</button>'));
           });
         } else {
@@ -5325,7 +5330,7 @@
       var raw = wizGroupItems(g)[aIdx];
       var max = Number(g.max_selection) || 99;
       var sel = w.sel[gIdx];
-      var opt = { name: raw.name, price: Number(raw.price) || 0, image: raw.image || '' };
+      var opt = { name: raw.name, price: Number(raw.price) || 0, image: raw.image || '', food_type: raw.food_type || '' };
       if (input.checked) {
         if (max === 1) { sel.length = 0; }
         else if (sel.length >= max) { input.checked = false; return alert('"' + g.name + '" me maximum ' + max + ' options hi select ho sakte hain'); }

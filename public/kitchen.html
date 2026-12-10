@@ -575,11 +575,12 @@
     }
     loadMenuFoodTypes();
     setInterval(loadMenuFoodTypes, 300000);
-    function vegIcon(rawName) {
+    function vegIcon(rawName, forced) {
       var n = normFoodName(rawName), t = menuFoodType[n];
       while (!t && /\s*\([^()]*\)$/.test(n)) { n = n.replace(/\s*\([^()]*\)$/, '').trim(); t = menuFoodType[n]; }   // "Burger (Small)" -> "Burger"
       // Still no match (e.g. "Wings - 6 pcs", nested brackets): longest menu name the order name starts with, at a word boundary
       if (!t) { var full = normFoodName(rawName); for (var i = 0; i < menuFoodNames.length; i++) { var mn = menuFoodNames[i]; if (full.indexOf(mn) === 0 && /^\s*[(\-–:,]/.test(full.slice(mn.length))) { t = menuFoodType[mn]; break; } } }
+      if (forced) t = forced;
       var c = { veg: '#16a34a', nonveg: '#dc2626', egg: '#eab308' }[t];
       if (!c) return '';
       var label = { veg: 'Veg', nonveg: 'Non-Veg', egg: 'Egg' }[t];
@@ -587,10 +588,12 @@
     }
 
     // Known add-on names (for single-add-on items like "Burger (Spicy Mayo Dip)")
-    var knownAddonNames = {};
+    var knownAddonNames = {}, addonFoodType = {};
+    // add-on type: its own setting (Admin > Add-ons), else the menu item with the same name, else Veg
+    function addonVegIcon(name) { var k = normFoodName(name); return vegIcon('', addonFoodType[k] || menuFoodType[k] || 'veg'); }
     fetch('/api/addon-groups').then(function(r){ return r.json(); }).then(function(groups){
       (groups || []).forEach(function(g){
-        try { JSON.parse(g.items || '[]').forEach(function(a){ if (a && a.name) knownAddonNames[a.name.trim().toLowerCase()] = true; }); } catch (e) {}
+        try { JSON.parse(g.items || '[]').forEach(function(a){ if (a && a.name) { knownAddonNames[a.name.trim().toLowerCase()] = true; if (a.food_type) addonFoodType[normFoodName(a.name)] = a.food_type; } }); } catch (e) {}
       });
     }).catch(function(){});
 
@@ -997,7 +1000,7 @@
             <span class="kot-item-title font-bold text-slate-800 flex-1 line-through">${vegIcon(item.name)}${base}</span>
             ${order ? itemPackBadge(order, item) : ''}
           </div>
-          ${addonsList.length > 0 ? `<div class="mt-1 ml-8 space-y-0.5 pl-2 border-l-2 border-slate-200">${addonsList.map(function(a) { return `<div class="kot-addon-text font-semibold text-slate-600 line-through">+ ${a.name}</div>`; }).join('')}</div>` : ''}
+          ${addonsList.length > 0 ? `<div class="mt-1 ml-8 space-y-0.5 pl-2 border-l-2 border-slate-200">${addonsList.map(function(a) { return `<div class="kot-addon-text font-semibold text-slate-600 line-through">+ ${addonVegIcon(a.name)}${a.name}</div>`; }).join('')}</div>` : ''}
         </div>`;
     }
 
@@ -1162,7 +1165,7 @@
                               <div class="kot-sub-check-box rounded flex items-center justify-center border shrink-0 transition ${isAddonDone ? 'bg-emerald-600 border-emerald-600 text-white text-[10px]' : 'border-slate-300 bg-white'}">
                                 ${isAddonDone ? '✓' : ''}
                               </div>
-                              <span class="kot-addon-text font-semibold">+ ${addon.name}</span>
+                              <span class="kot-addon-text font-semibold">+ ${addonVegIcon(addon.name)}${addon.name}</span>
                             </div>
                           `;
                         }).join('')}

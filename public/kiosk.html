@@ -833,7 +833,7 @@
         tileSteps.add(burgerIdx);
         burgerNote = gStep(custSteps[burgerIdx], burgerIdx).chosen.map(a => a.name).join(', ');
       }
-      tiles.push({ img: burgerImg || itemImgOf(selectedMenuItem), name: base ? base.name : 'Burger', note: burgerNote, label: 'Burger', step: burgerIdx });
+      tiles.push({ img: burgerImg || itemImgOf(selectedMenuItem), veg: vegIcon((base || selectedMenuItem).food_type), name: base ? base.name : 'Burger', note: burgerNote, label: 'Burger', step: burgerIdx });
       custSteps.forEach((st, i) => {
         if (st.type !== 'group' || i === burgerIdx) return;
         const { g, chosen } = gStep(st, i);
@@ -841,7 +841,7 @@
         const withImg = chosen.filter(a => a.image);
         if (!withImg.length) return;
         tileSteps.add(i);
-        tiles.push({ img: resolveImgPath(withImg[0].image), name: chosen.map(a => a.name + (Number(a.price) ? ' (+' + money(a.price) + ')' : '')).join(', '), note: '', label: g ? g.name : 'Add-on', step: i });
+        tiles.push({ img: resolveImgPath(withImg[0].image), veg: kioskVeg(withImg[0]), name: chosen.map(a => a.name + (Number(a.price) ? ' (+' + money(a.price) + ')' : '')).join(', '), note: '', label: g ? g.name : 'Add-on', step: i });
       });
       return tiles;
     }
@@ -853,7 +853,7 @@
         <div class="tile p-2 flex flex-col items-center text-center flex-none w-[calc(33.333%-0.34rem)] min-w-0">
           <span class="text-[12px] font-bold uppercase tracking-widest text-neutral-500 truncate w-full">${esc(t.label)}</span>
           <div class="${sz} mx-auto flex items-center justify-center">${t.img ? `<img src="${esc(t.img)}" class="max-h-full max-w-full object-contain" onerror="this.style.display='none'">` : '<span class="text-4xl">🍽️</span>'}</div>
-          <span class="text-[14px] font-bold leading-tight mt-1 line-clamp-2 min-h-[2.2em]">${esc(t.name)}</span>
+          <span class="flex items-start justify-center text-[14px] font-bold leading-tight mt-1 min-h-[2.2em]">${t.veg || ''}<span class="line-clamp-2">${esc(t.name)}</span></span>
           ${t.note ? `<span class="text-[12px] text-neutral-500 leading-tight line-clamp-2">+ ${esc(t.note)}</span>` : ''}
           ${edit && t.step >= 0 ? `<button onclick="custEdit(${t.step})" class="btn-outline px-3 py-1.5 text-sm mt-2 w-full">Edit</button>` : ''}
         </div>`).join('')}</div>`;
@@ -869,7 +869,7 @@
         } else if (st.type === 'group') {
           const g = allMasterGroups.find(x => Number(x.id) === Number(st.id));
           const chosen = selectedGroupAddons[st.id] || [];
-          rows.push({ i, label: g ? g.name : 'Add-ons', value: chosen.length ? chosen.map(a => `${a.name} (+${money(a.price)})`).join(', ') : 'None', images: chosen.filter(a => a.image).map(a => a.image) });
+          rows.push({ i, label: g ? g.name : 'Add-ons', value: chosen.length ? chosen.map(a => `${a.name} (+${money(a.price)})`).join(', ') : 'None', html: chosen.length ? chosen.map(a => `<span class="inline-flex items-center mr-2">${kioskVeg(a)}${esc(a.name)} (+${esc(money(a.price))})</span>`).join('') : 'None', images: chosen.filter(a => a.image).map(a => a.image) });
         }
       });
       return rows;
@@ -885,7 +885,7 @@
               ${r.images.length ? `<span class="flex -space-x-2 shrink-0">${r.images.slice(0, 3).map(im => `<img src="${esc(resolveImgPath(im))}" class="w-14 h-14 rounded-lg object-cover border-2 border-white">`).join('')}</span>` : ''}
               <span class="min-w-0 flex-1">
                 <span class="block text-[13px] font-bold uppercase tracking-widest text-neutral-500">${esc(r.label)}</span>
-                <span class="block text-[14px] font-bold leading-tight">${esc(r.value)}</span>
+                <span class="block text-[14px] font-bold leading-tight">${r.html || esc(r.value)}</span>
               </span>
               <button onclick="custEdit(${r.i})" class="btn-outline px-4 py-2 text-sm shrink-0">Edit</button>
             </div>`).join('')}
@@ -963,7 +963,7 @@
                 <div class="h-28 w-28 mx-auto flex items-center justify-center">
                   ${addon.image ? `<img src="${esc(resolveImgPath(addon.image))}" class="max-h-full max-w-full object-contain" onerror="this.style.display='none'">` : '<span class="text-4xl">🍽️</span>'}
                 </div>
-                <span class="block text-[14px] font-bold leading-tight mt-1.5 line-clamp-2 min-h-[2.1em]">${esc(addon.name)}</span>
+                <span class="flex items-start justify-center text-[14px] font-bold leading-tight mt-1.5 min-h-[2.1em]">${kioskVeg(addon)}<span class="line-clamp-2">${esc(addon.name)}</span></span>
                 <span class="block text-[14px] text-neutral-600 mt-0.5">+${money(addon.price)}</span>
               </label>`;
             }).join('')}
@@ -1001,6 +1001,11 @@
       refreshCustNextLabel();
     }
 
+    // add-on type: its own setting (Admin > Add-ons), else the menu item with the same name
+    function kioskVeg(addon) {
+      const m = allKioskItems.find(i => i.name === addon.name);
+      return vegIcon(addon.food_type || (m && m.food_type) || 'veg');
+    }
     function vegIcon(t) {
       var c = { veg: '#16a34a', nonveg: '#dc2626', egg: '#eab308' }[t];
       if (!c) return '';
@@ -1200,7 +1205,7 @@
                 ${r.images.length ? `<span class="flex -space-x-2 shrink-0">${r.images.slice(0, 3).map(im => `<img src="${esc(resolveImgPath(im))}" class="w-10 h-10 rounded-lg object-cover border-2 border-white">`).join('')}</span>` : ''}
                 <span class="min-w-0 flex-1">
                   <span class="block text-[12px] font-bold uppercase tracking-widest text-neutral-500">${esc(r.label)}</span>
-                  <span class="block text-[14px] font-bold leading-tight">${esc(r.value)}</span>
+                  <span class="block text-[14px] font-bold leading-tight">${r.html || esc(r.value)}</span>
                 </span>
               </div>`).join('')}
             <div class="flex items-center justify-between mt-3">

@@ -507,7 +507,7 @@ async function menuSnapshot() {
   if (hit && hit.version === menuCache.version) return hit.data;
   const version = menuCache.version;
   const [menu, cats] = await Promise.all([
-    dbAllAsync('SELECT id, name, category, price, image, variations, status, is_visible, extra_categories FROM menu ORDER BY COALESCE(sort_order, 0), id', []),
+    dbAllAsync('SELECT id, name, category, price, image, variations, status, food_type, is_visible, extra_categories FROM menu ORDER BY COALESCE(sort_order, 0), id', []),
     dbAllAsync('SELECT name, is_visible, out_of_stock FROM categories', [])
   ]);
   const catRow = {}; cats.forEach(c => { catRow[String(c.name).trim()] = c; });
@@ -528,7 +528,7 @@ function pickMenuAddons(snap, itemName, category, excludeName) {
     const vars = parseJsonSafe(m.variations, []).filter(v => v && v.active !== false);
     const price = vars.length ? Math.min(...vars.map(v => Number(v.price) || 0)) : (Number(m.price) || 0);
     seen.add(m.name);
-    items.push({ name: m.name, price, image: m.image || '', available: true });
+    items.push({ name: m.name, price, image: m.image || '', food_type: m.food_type || '', available: true });
   });
   return items;
 }

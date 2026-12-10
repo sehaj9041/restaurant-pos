@@ -404,6 +404,9 @@
     pick.groups.forEach(function (g) { (pick.sel[g.id] || []).forEach(function (n) { var a = groupOptions(g).filter(function (x) { return x.name === n; })[0]; if (a) p += Number(a.price) || 0; }); });
     return p;
   }
+  // add-on type: its own setting (Admin > Add-ons), else the menu item with the same name
+  function addonVeg(a) { var m = menu.filter(function (x) { return x.name === a.name; })[0]; return vegIcon(a.food_type || (m && m.food_type) || 'veg'); }
+  function addonLine(a) { return '<span class="inline-flex items-center gap-1 mr-1.5">' + addonVeg(a) + esc(a.name) + (Number(a.price) ? ' (+' + rs(a.price) + ')' : '') + '</span>'; }
   function stepSheet() {
     var g = pick.groups[pick.step], min = groupMin(g), max = groupMax(g), chosen = pick.sel[g.id] || [], last = pick.step === pick.groups.length - 1;
     var rule = (min ? 'Required' : 'Optional') + ' • ' + (max === 1 ? 'choose 1' : 'choose up to ' + max);
@@ -412,7 +415,7 @@
       return '<button onclick="toggleOpt(' + ai + ')" class="relative flex flex-col items-center text-center p-2 rounded-xl border-2 ' + (on ? 'border-indigo-600 bg-indigo-50' : 'border-gray-200 bg-white') + '">' +
         (max === 1 ? '' : '<span class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full border-2 flex items-center justify-center text-[10px] text-white font-black ' + (on ? 'bg-indigo-600 border-indigo-600' : 'border-gray-300 bg-white') + '">' + (on ? '✓' : '') + '</span>') +
         '<div class="h-16 w-full flex items-center justify-center">' + (a.image ? '<img src="' + esc(imgSrc(a.image)) + '" loading="lazy" class="max-h-full max-w-full object-contain" onerror="this.style.display=\'none\'">' : '<span class="text-3xl">🍽️</span>') + '</div>' +
-        '<span class="block text-[11px] font-bold leading-tight mt-1 line-clamp-2 min-h-[2.1em]">' + esc(a.name) + '</span>' +
+        '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1 min-h-[2.1em]">' + addonVeg(a) + '<span class="line-clamp-2">' + esc(a.name) + '</span></span>' +
         '<span class="block text-[11px] font-black mt-0.5 ' + (Number(a.price) ? 'text-emerald-700' : 'text-gray-400') + '">' + (Number(a.price) ? '+' + rs(a.price) : 'Free') + '</span></button>';
     }).join('');
     var back = pick.step > 0 ? 'prevStep()' : (variationsOf(pick.item).length && !pick.fromReview ? 'variantSheet()' : (pick.fromReview ? 'reviewSheet()' : 'closeSheet()'));
@@ -460,19 +463,19 @@
     groups.forEach(function (g, i) { if (burgerIdx < 0 && /burger/i.test(g.name || '')) burgerIdx = i; });
     var base = mealBase(pick.item) || pick.item;
     if (burgerIdx >= 0) { shown[burgerIdx] = true; burgerNote = chosenOpts(groups[burgerIdx]).map(function (a) { return a.name; }).join(', '); }
-    tiles.push({ img: imgSrc(base.image || base.image_url), name: base.name, note: burgerNote, label: 'Burger', step: burgerIdx });
+    tiles.push({ img: imgSrc(base.image || base.image_url), veg: vegIcon(base.food_type), name: base.name, note: burgerNote, label: 'Burger', step: burgerIdx });
     groups.forEach(function (g, i) {
       if (i === burgerIdx || /customi[sz]e/i.test(g.name || '') || Number(g.max_selection) > 1) return;
       var opts = chosenOpts(g), withImg = opts.filter(function (a) { return a.image; });
       if (!withImg.length) return;
       shown[i] = true;
-      tiles.push({ img: imgSrc(withImg[0].image), name: opts.map(function (a) { return a.name + (Number(a.price) ? ' (+' + rs(a.price) + ')' : ''); }).join(', '), note: '', label: g.name, step: i });
+      tiles.push({ img: imgSrc(withImg[0].image), veg: addonVeg(withImg[0]), name: opts.map(function (a) { return a.name + (Number(a.price) ? ' (+' + rs(a.price) + ')' : ''); }).join(', '), note: '', label: g.name, step: i });
     });
     var rows = [];
     groups.forEach(function (g, i) {
       if (shown[i]) return;
       var opts = chosenOpts(g);
-      rows.push({ label: g.name, step: i, value: opts.length ? opts.map(function (a) { return a.name + (Number(a.price) ? ' (+' + rs(a.price) + ')' : ''); }).join(', ') : 'None' });
+      rows.push({ label: g.name, step: i, value: opts.length ? opts.map(function (a) { return a.name + (Number(a.price) ? ' (+' + rs(a.price) + ')' : ''); }).join(', ') : 'None', html: opts.length ? opts.map(function (a) { return addonLine(a); }).join('') : 'None' });
     });
     return { tiles: tiles, rows: rows };
   }
@@ -482,7 +485,7 @@
       return '<div class="flex-1 min-w-0 p-2 rounded-xl border bg-gray-50 flex flex-col items-center text-center">' +
         '<span class="text-[9px] font-bold uppercase tracking-widest text-gray-500 truncate w-full">' + esc(t.label) + '</span>' +
         '<div class="' + (edit ? 'h-20' : 'h-12') + ' flex items-center justify-center">' + (t.img ? '<img src="' + esc(t.img) + '" class="max-h-full max-w-full object-contain" onerror="this.style.display=\'none\'">' : '<span class="text-3xl">🍽️</span>') + '</div>' +
-        '<span class="text-[11px] font-bold leading-tight mt-1 line-clamp-2">' + esc(t.name) + '</span>' +
+        '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1">' + (t.veg || '') + '<span class="line-clamp-2">' + esc(t.name) + '</span></span>' +
         (t.note ? '<span class="text-[10px] text-gray-500 leading-tight line-clamp-2">+ ' + esc(t.note) + '</span>' : '') +
         (edit && t.step >= 0 ? '<button onclick="editStep(' + t.step + ')" class="border px-3 py-1 rounded-lg font-bold text-[11px] mt-2 w-full">Edit</button>' : '') + '</div>';
     }).join('') + '</div>';
@@ -492,7 +495,7 @@
     var html = '<p class="font-black text-gray-800 text-sm mb-2">Your meal</p>' + mealTilesHtml(d.tiles, true);
     var rows = d.rows.map(function (r) {
       return '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-gray-50"><div class="min-w-0 flex-1"><div class="text-[10px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div>' +
-        '<div class="font-bold text-gray-800 text-sm">' + esc(r.value) + '</div></div>' +
+        '<div class="font-bold text-gray-800 text-sm">' + (r.html || esc(r.value)) + '</div></div>' +
         '<button onclick="editStep(' + r.step + ')" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px]">Edit</button></div>';
     }).join('');
     openSheet(sheetHead(esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : ''), 'Review your selection') + html + (rows ? '<div class="space-y-2 mt-3">' + rows + '</div>' : '') +
@@ -511,7 +514,7 @@
       var imgs = opts.filter(function (a) { return a.image; }).slice(0, 3).map(function (a) { return '<img src="' + esc(imgSrc(a.image)) + '" class="w-10 h-10 rounded-lg object-cover border-2 border-white">'; }).join('');
       return '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-gray-50">' + (imgs ? '<span class="flex -space-x-2 shrink-0">' + imgs + '</span>' : '') +
         '<div class="min-w-0 flex-1"><div class="text-[10px] font-bold uppercase text-gray-500">' + esc(g.name) + '</div><div class="font-bold text-gray-800 text-sm">' +
-        (opts.length ? opts.map(function (a) { return esc(a.name) + (Number(a.price) ? ' (+' + rs(a.price) + ')' : ''); }).join(', ') : 'None') + '</div></div>' +
+        (opts.length ? opts.map(function (a) { return addonLine(a); }).join('') : 'None') + '</div></div>' +
         '<button onclick="editStep(' + i + ')" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px]">Edit</button></div>';
     }).join('');
     openSheet(sheetHead(esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : ''), 'Review your selection') +
@@ -600,7 +603,7 @@
         return '<div class="flex items-center gap-2 border-b pb-2"><div class="flex-1 min-w-0"><div class="text-sm font-bold leading-tight">' + esc(c.tiles && c.baseName ? c.baseName : c.name) + '</div>' +
           (c.tiles ? '<div class="my-1.5">' + mealTilesHtml(c.tiles, false) + '</div>' : '') +
           (c.addonRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">' + r.images.slice(0, 3).map(function (im) { return '<img src="' + esc(imgSrc(im)) + '" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display=\'none\'">'; }).join('') + '</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</span><span class="block text-[11px] font-bold leading-tight">' + esc(r.value) + '</span></span></div>'; }).join('') +
-          (c.mealRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div><div class="text-[11px] font-bold text-gray-800 leading-tight">' + esc(r.value) + '</div></div>'; }).join('') +
+          (c.mealRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div><div class="text-[11px] font-bold text-gray-800 leading-tight">' + (r.html || esc(r.value)) + '</div></div>'; }).join('') +
           '<div class="text-xs text-gray-500">' + rs(c.price) + ' each</div></div>' +
           '<div class="flex items-center gap-2"><button onclick="chg(' + i + ',-1)" class="w-8 h-8 rounded-lg border font-black">−</button><span class="w-5 text-center font-black text-sm">' + c.qty + '</span><button onclick="chg(' + i + ',1)" class="w-8 h-8 rounded-lg border font-black">+</button></div>' +
           '<div class="w-16 text-right font-black text-sm">' + rs(c.price * c.qty) + '</div></div>';

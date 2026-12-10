@@ -253,6 +253,7 @@
             <div class="flex gap-2 mb-2">
               <input id="grp_item_name" type="text" placeholder="Item Name (e.g. Cheese Slice)" class="flex-1 border p-1.5 rounded-lg text-xs outline-none bg-white">
               <input id="grp_item_price" type="number" min="0" step="any" placeholder="₹ Price" class="w-24 border p-1.5 rounded-lg text-xs font-bold outline-none bg-white">
+              <select id="grp_item_food" class="border p-1.5 rounded-lg text-xs font-bold outline-none bg-white" title="Veg / Non-veg icon"><option value="">Type: Veg (default)</option><option value="veg">🟢 Veg</option><option value="nonveg">🔴 Non-Veg</option><option value="egg">🟡 Egg</option></select>
               <input type="file" id="grp_item_img" accept="image/*" class="text-[11px] text-gray-500 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-indigo-100">
               <button type="button" onclick="pushGroupItemTemp()" class="bg-indigo-600 text-white font-bold px-4 py-1.5 rounded-lg text-xs hover:bg-indigo-700">+ Add</button>
             </div>
@@ -1166,11 +1167,12 @@
       if (!name || priceRaw === '' || isNaN(price) || price < 0) return toast('Addon name aur valid price daalein!', true);
       try {
         const image = await uploadFileHelper(document.getElementById('grp_item_img'));
-        tempGroupItems.push({ name, price, image });
+        tempGroupItems.push({ name, price, image, food_type: document.getElementById('grp_item_food').value });
       } catch (err) { return toast(err.message, true); }
       document.getElementById('grp_item_name').value = '';
       document.getElementById('grp_item_price').value = '';
       document.getElementById('grp_item_img').value = '';
+      document.getElementById('grp_item_food').value = '';
       renderTempGroupItems();
     }
 
@@ -1209,6 +1211,7 @@
           ${item.image ? `<img src="${esc(resolveImgPath(item.image))}" class="w-4 h-4 rounded object-cover">` : ''}
           <span class="font-bold text-gray-700 ${item.available === false ? 'line-through' : ''}">${esc(item.name)} (+₹${esc(item.price)})</span>
           <button type="button" onclick="tempGroupItems[${idx}].available = tempGroupItems[${idx}].available === false; renderTempGroupItems();" class="font-bold ml-1 px-1.5 py-0.5 rounded text-[10px] ${item.available === false ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}" title="Out of stock karne / wapas laane ke liye dabayein">${item.available === false ? 'Unavailable' : 'Available'}</button>
+          <select onchange="tempGroupItems[${idx}].food_type = this.value" class="border rounded text-[10px] font-bold bg-white" title="Veg / Non-veg icon"><option value="">Veg (default)</option><option value="veg" ${item.food_type === 'veg' ? 'selected' : ''}>🟢 Veg</option><option value="nonveg" ${item.food_type === 'nonveg' ? 'selected' : ''}>🔴 Non-Veg</option><option value="egg" ${item.food_type === 'egg' ? 'selected' : ''}>🟡 Egg</option></select>
           <label class="text-indigo-600 font-bold ml-1 cursor-pointer hover:underline" title="Image change karein">📷<input type="file" accept="image/*" class="hidden" onchange="changeGroupItemImage(${idx}, this)"></label>
           <button type="button" ${idx === 0 ? 'disabled style="opacity:.3"' : ''} onclick="moveGroupItem(${idx}, -1)" class="text-gray-500 font-bold ml-1" title="Pehle le jaayein">◀</button>
           <button type="button" ${idx === tempGroupItems.length - 1 ? 'disabled style="opacity:.3"' : ''} onclick="moveGroupItem(${idx}, 1)" class="text-gray-500 font-bold" title="Baad me le jaayein">▶</button>
@@ -1257,7 +1260,7 @@
       document.getElementById('grp_max').value = g.max_selection ?? 5;
       document.getElementById('grp_mandatory').checked = !!Number(g.is_mandatory);
       fillGroupSourceCats(g.source_category || '');
-      tempGroupItems = g.source_category ? [] : parseJson(g.items, []).map(i => ({ name: i.name, price: Number(i.price), image: i.image || '', available: i.available !== false }));
+      tempGroupItems = g.source_category ? [] : parseJson(g.items, []).map(i => ({ name: i.name, price: Number(i.price), image: i.image || '', food_type: i.food_type || '', available: i.available !== false }));
       document.getElementById('grpFormTitle').innerText = 'Edit Add-on Group: ' + g.name;
       document.getElementById('grpSaveBtn').innerText = 'Update Group';
       document.getElementById('grpCancelBtn').classList.remove('hidden');
@@ -1708,6 +1711,7 @@
                   ${o.image ? `<img src="${esc(resolveImgPath(o.image))}" class="w-8 h-8 rounded object-cover">` : ''}
                   <span class="flex-1 text-gray-800">${esc(o.name)}</span>
                   <span class="text-gray-500">${Number(o.price) ? '+₹' + esc(o.price) : 'Free'}</span>
+                  <select onchange="setGroupOptionFood(${gid}, ${oi}, this.value)" class="border rounded text-[10px] font-bold bg-white" title="Veg / Non-veg icon"><option value="">Veg (default)</option><option value="veg" ${o.food_type === 'veg' ? 'selected' : ''}>🟢 Veg</option><option value="nonveg" ${o.food_type === 'nonveg' ? 'selected' : ''}>🔴 Non-Veg</option><option value="egg" ${o.food_type === 'egg' ? 'selected' : ''}>🟡 Egg</option></select>
                   <label class="flex items-center gap-1 text-[10px] ${o.available === false ? 'text-red-500' : 'text-emerald-700'}">
                     <input type="checkbox" ${o.available !== false ? 'checked' : ''} onchange="toggleGroupOption(${gid}, ${oi}, this.checked)"> ${o.available === false ? 'Unavailable' : 'Available'}
                   </label>
@@ -1753,6 +1757,7 @@
       renderEditAddonGroups();
     }
     function moveGroupOption(gid, oi, dir) { moveInList(editGroupsDraft[gid], oi, dir); editGroupsDirty.add(gid); renderEditAddonGroups(); }
+    function setGroupOptionFood(gid, oi, v) { editGroupsDraft[gid][oi].food_type = v; editGroupsDirty.add(gid); }
     function toggleGroupOption(gid, oi, on) { editGroupsDraft[gid][oi].available = !!on; editGroupsDirty.add(gid); renderEditAddonGroups(); }
 
     // ----- tags -----
