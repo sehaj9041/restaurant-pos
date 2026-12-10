@@ -1017,6 +1017,13 @@
     }
 
     let menuCardCache = {};
+    // swap a card's markup but keep its existing <img> node, so the picture does not reload / blink
+    function patchMenuCard(el, html) {
+      const t = document.createElement('template'); t.innerHTML = html.trim();
+      const next = t.content.firstElementChild, oldImg = el.querySelector('img'), newImg = next.querySelector('img');
+      if (oldImg && newImg && oldImg.getAttribute('src') === newImg.getAttribute('src')) newImg.replaceWith(oldImg);
+      el.replaceWith(next);
+    }
     function renderMenu() {
       const list = (searchTerm ? menu.filter(i => String(i.name).toLowerCase().includes(searchTerm)) : menu).filter(isShown);
       const grid = document.getElementById('menuGrid');
@@ -1036,7 +1043,7 @@
       // Adding to cart only changes a few cards: patch just those so the other images do not reload / blink
       const sig = JSON.stringify(categoryImages) + categoryList.map((cat, idx) => idx + ':' + list.filter(i => (i.category || 'General') === cat).map(i => i.id).join(',')).join('|');
       if (grid.dataset.sig === sig && grid.children.length) {
-        list.forEach(i => { if (menuCardCache[i.id] !== cards[i.id]) { const el = grid.querySelector('[data-iid="' + i.id + '"]'); if (el) el.outerHTML = cards[i.id]; } });
+        list.forEach(i => { if (menuCardCache[i.id] !== cards[i.id]) { const el = grid.querySelector('[data-iid="' + i.id + '"]'); if (el) patchMenuCard(el, cards[i.id]); } });
       } else grid.innerHTML = buildSections().join('');
       grid.dataset.sig = sig; menuCardCache = cards;
     }
