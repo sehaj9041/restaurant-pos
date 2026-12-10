@@ -1044,7 +1044,7 @@
       // Adding to cart only changes a few cards: patch just those so the other images do not reload / blink
       const sig = JSON.stringify(categoryImages) + categoryList.map((cat, idx) => idx + ':' + list.filter(i => (i.category || 'General') === cat).map(i => i.id).join(',')).join('|');
       if (grid.dataset.sig === sig && grid.children.length) {
-        list.forEach(i => { if (menuCardCache[i.id] !== cards[i.id]) { const el = grid.querySelector('[data-iid="' + i.id + '"]'); if (el) patchMenuCard(el, cards[i.id]); } });
+        list.forEach(i => { if (menuCardCache[i.id] !== cards[i.id]) { grid.querySelectorAll('[data-iid="' + i.id + '"]').forEach(el => patchMenuCard(el, cards[i.id])); } });
       } else grid.innerHTML = buildSections().join('');
       grid.dataset.sig = sig; menuCardCache = cards;
     }
