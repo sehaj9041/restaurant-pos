@@ -1017,12 +1017,13 @@
     }
 
     let menuCardCache = {};
-    // swap a card's markup but keep its existing <img> node, so the picture does not reload / blink
+    // update only the parts of a card that changed (in place), so the untouched <img> is never re-created / reloaded
     function patchMenuCard(el, html) {
-      const t = document.createElement('template'); t.innerHTML = html.trim();
-      const next = t.content.firstElementChild, oldImg = el.querySelector('img'), newImg = next.querySelector('img');
-      if (oldImg && newImg && oldImg.getAttribute('src') === newImg.getAttribute('src')) newImg.replaceWith(oldImg);
-      el.replaceWith(next);
+      const tmp = document.createElement('div'); tmp.innerHTML = html.trim();
+      const next = tmp.firstElementChild;
+      if (el.className !== next.className) el.className = next.className;
+      if (el.children.length !== next.children.length) return el.replaceWith(next);
+      Array.from(next.children).forEach((c, k) => { if (el.children[k].outerHTML !== c.outerHTML) el.children[k].replaceWith(c); });
     }
     function renderMenu() {
       const list = (searchTerm ? menu.filter(i => String(i.name).toLowerCase().includes(searchTerm)) : menu).filter(isShown);
