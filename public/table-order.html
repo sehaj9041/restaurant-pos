@@ -187,7 +187,7 @@
       try { freeCfg = JSON.parse(sessionStorage.getItem(freeKey()) || '{}') || {}; } catch (e) { freeCfg = {}; }
       cart = cart.filter(function (c) { return menu.some(function (m) { return m.id === c.id; }); });
       $('app').classList.remove('hidden');
-      closedBanner = storeOpen ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-sm font-bold">' + esc(storeMsg || 'Abhi restaurant band hai') + '</div>';
+      closedBanner = storeOpen ? '' : '<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-sm font-bold">' + esc(storeMsg || 'The restaurant is closed right now') + '</div>';
       $('statusBox').innerHTML = closedBanner;
       renderChips(); renderMenu(); updateCartBar(); pollOrders(); loadOfferBanner(); loadStampBanner();
     } catch (e) { fatal('Menu load nahi hua. Internet check karke dobara try karein.'); }
@@ -358,7 +358,7 @@
 
   function addItem(id) {
     var item = menu.filter(function (m) { return m.id === id; })[0]; if (!item) return;
-    if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
+    if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
     if (isSoldOut(item)) return toast(item.name + ' abhi available nahi hai', true);
     // "Make it a meal": single item or any of its meal upgrades (same as the online ordering page)
     var meals = upsells.filter(function (u) { return u.upsell_type === 'upgrade' && u.item_name === item.name && u.suggested_item; })
@@ -743,7 +743,7 @@
   }
   async function placeOrder(mode) {
     if (placing || !cart.length) return;
-    if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
+    if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
     if (!mode) {
       var name = $('gName').value.trim(), phone = $('gPhone').value.replace(/\D/g, '');
       if (name.length < 2) { $('gName').focus(); return toast('Apna naam daalein', true); }

@@ -1881,11 +1881,11 @@ function storeStatus(cfg) {
   for (let i = 0; i < 8; i++) {
     const d = ent(now.day + i), df = toMin(d.from);
     if (d.open && df != null && (i > 0 || now.min < df)) {
-      const label = i === 0 ? 'aaj' : i === 1 ? 'kal' : ['Ravi', 'Som', 'Mangal', 'Budh', 'Guru', 'Shukra', 'Shani'][(now.day + i) % 7];
-      return { open: false, configured: true, message: `Abhi restaurant band hai. ${label} ${fmt12(d.from)} se order kar sakte hain.` };
+      const label = i === 0 ? 'today' : i === 1 ? 'tomorrow' : 'on ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][(now.day + i) % 7];
+      return { open: false, configured: true, message: `The restaurant is closed right now. You can order from ${fmt12(d.from)} ${label}.` };
     }
   }
-  return { open: false, configured: true, message: 'Abhi restaurant band hai.' };
+  return { open: false, configured: true, message: 'The restaurant is closed right now.' };
 }
 const deliveryPincodes = cfg => (Array.isArray(cfg.delivery_pincodes) ? cfg.delivery_pincodes : []).map(p => String(p).trim()).filter(p => /^\d{6}$/.test(p));
 app.get('/api/store-status', async (req, res) => { const cfg = await getSettingsConfig(); res.json(Object.assign(storeStatus(cfg), { delivery_pincodes: deliveryPincodes(cfg) })); });

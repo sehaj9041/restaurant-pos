@@ -709,7 +709,7 @@
     function viewMenuOnly() {
       if (storeOpen) return;
       viewOnly = true;
-      document.getElementById('modeChip').innerText = '📖 Menu only • ' + (storeMsg || 'Abhi restaurant band hai');
+      document.getElementById('modeChip').innerText = '📖 Menu only • ' + (storeMsg || 'The restaurant is closed right now');
       document.getElementById('landing').classList.add('hidden');
       document.getElementById('app').classList.remove('hidden');
       document.getElementById('cartBar').classList.add('hidden');
@@ -732,7 +732,7 @@
     }
     window.addEventListener('load', () => { try { refreshDineInCard(); } catch (e) {} });
     function startDineIn() {
-      if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
+      if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
       const pf = getProfile();
       if (!pf || !pf.token) { toast('Dine-In ke liye pehle login karein (WhatsApp OTP)', true); return openLandingLogin(); }
       fetch('/api/dinein/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: pf.phone, token: pf.token }) })
@@ -741,7 +741,7 @@
         .catch(e => toast(e.message || 'Dine-In shuru nahi hua. Dobara try karein.', true));
     }
     function startOrder(m) {
-      if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
+      if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
       if (viewOnly) { viewOnly = false; renderMenu(); }
       setMode(m);
       lastQuoteKey = '';
@@ -992,7 +992,7 @@
         if (vs.length) { hasVars = true; startPrice = Math.min(...vs.map(v => Number(v.price) || 0)); }
       } catch (e) {}
       return `
-        <div class="bg-white p-3.5 rounded-2xl border border-gray-100 flex justify-between items-center gap-3 shadow-xs ${soldOut ? 'bg-gray-50' : ''}">
+        <div data-iid="${Number(item.id)}" class="bg-white p-3.5 rounded-2xl border border-gray-100 flex justify-between items-center gap-3 shadow-xs ${soldOut ? 'bg-gray-50' : ''}">
           <div class="flex items-center gap-3 min-w-0 ${soldOut ? 'opacity-50' : ''}">
             ${src ? `<img src="${esc(src)}" loading="lazy" alt="" onerror="this.remove()" class="w-16 h-16 rounded-xl object-cover shrink-0 ${soldOut ? 'grayscale opacity-60' : ''}">` : ''}
             <div class="space-y-0.5 min-w-0">
@@ -1016,21 +1016,29 @@
         </div>`;
     }
 
+    let menuCardCache = {};
     function renderMenu() {
       const list = (searchTerm ? menu.filter(i => String(i.name).toLowerCase().includes(searchTerm)) : menu).filter(isShown);
       const grid = document.getElementById('menuGrid');
       if (!list.length) {
-        grid.innerHTML = '<div class="text-center py-10 text-gray-400 text-xs">No items found.</div>';
+        grid.innerHTML = '<div class="text-center py-10 text-gray-400 text-xs">No items found.</div>'; grid.dataset.sig = '';
         return;
       }
-      grid.innerHTML = categoryList.map((cat, idx) => {
+      const cards = {}; list.forEach(i => { cards[i.id] = itemCard(i); });
+      const buildSections = () => categoryList.map((cat, idx) => {
         const its = list.filter(i => (i.category || 'General') === cat);
         if (!its.length) return '';
         return `<section id="cat-${idx}" style="scroll-margin-top:190px">
           <h2 class="text-base font-black text-gray-900 mb-2.5 flex items-center gap-2">${categoryImages[cat] ? `<img src="${esc(categoryImages[cat])}" class="w-8 h-8 rounded-lg object-cover" alt="">` : ''}${esc(cat)} <span class="text-[10px] font-black text-gray-400 bg-gray-100 rounded-full px-2 py-0.5">${its.length}</span></h2>
-          <div class="space-y-3">${its.map(itemCard).join('')}</div>
+          <div class="space-y-3">${its.map(i => cards[i.id]).join('')}</div>
         </section>`;
-      }).join('');
+      });
+      // Adding to cart only changes a few cards: patch just those so the other images do not reload / blink
+      const sig = JSON.stringify(categoryImages) + categoryList.map((cat, idx) => idx + ':' + list.filter(i => (i.category || 'General') === cat).map(i => i.id).join(',')).join('|');
+      if (grid.dataset.sig === sig && grid.children.length) {
+        list.forEach(i => { if (menuCardCache[i.id] !== cards[i.id]) { const el = grid.querySelector('[data-iid="' + i.id + '"]'); if (el) el.outerHTML = cards[i.id]; } });
+      } else grid.innerHTML = buildSections().join('');
+      grid.dataset.sig = sig; menuCardCache = cards;
     }
 
     function showOnlineMealChoice(item, meals) {
@@ -1944,7 +1952,7 @@
 
     function placeOrder() {
       if (placing || !cart.length) return;
-      if (!storeOpen) return toast(storeMsg || 'Abhi restaurant band hai', true);
+      if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
       if (mode === 'Delivery' && deliveryQuote.charge == null && /bahar/.test(deliveryQuote.message || '')) return toast(deliveryQuote.message, true);
       const basics = orderBasics();
       if (!basics) return;
