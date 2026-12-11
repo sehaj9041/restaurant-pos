@@ -95,6 +95,12 @@ function register(app, { db, checkOwnerPin }) {
 
   const safeNext = (n) => (typeof n === 'string' && /^\/[A-Za-z0-9_\-./,]*(\?[A-Za-z0-9_\-.,=&%]*)?$/.test(n) && !n.startsWith('//') && !/^\/(login|logout)/.test(n)) ? n : '/pos';
 
+  // Keep Google away from the login page and every staff page (a redirect to /login is also covered, as the header is set before the gate decides)
+  app.use((req, res, next) => {
+    if (PROTECTED_PAGES.test(req.path) || /^\/(index\.html\/)?(login|logout)$/i.test(req.path)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
   // ---- gate (installed before static files and all routes) ----
   app.use(async (req, res, next) => {
     try {
@@ -151,6 +157,7 @@ function register(app, { db, checkOwnerPin }) {
 
 function loginPage(needsSetup, next) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Staff Login</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#111827;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#111827}
