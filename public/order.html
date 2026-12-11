@@ -1994,8 +1994,8 @@
 
       const T = ckTotals(), sub = T.sub, gst = T.gst;
       // delivery address/location are stored on the order itself (shown on POS + bill, not on the kitchen screen)
-      const note = isDelivery ? '' : (loc ? `Note: ${loc}` : '');
-      const items = cart.map((c, i) => { const { tiles, mealRows, addonRows, baseName, ...line } = c; return { ...line, notes: i === 0 ? note : '' }; }).concat(freeLinesForOrder());
+      const note = isDelivery ? '' : (loc || '');
+      const items = cart.map((c, i) => { const { tiles, mealRows, addonRows, baseName, ...line } = c; return { ...line, notes: '' }; }).concat(freeLinesForOrder());
       const itemCount = cart.reduce((n, c) => n + c.qty, 0);
 
       const orderBody = {
@@ -2003,6 +2003,7 @@
           table_no: mode,
           customer_name: name || 'Online Guest',
           customer_phone: phone,
+          customer_note: note,
           profile_token: (getProfile() || {}).token || '',
           items,
           payment_mode: 'ONLINE_PENDING',

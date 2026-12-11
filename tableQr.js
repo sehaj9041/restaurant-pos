@@ -125,7 +125,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
         id: Number(l && l.id), qty: Number(l && l.qty), variant: l && l.variant ? String(l.variant).slice(0, 80) : undefined,
         addons: Array.isArray(l && l.addons) ? l.addons.slice(0, 30).map(a => ({ name: String((a && a.name) || '').slice(0, 80) })) : [],
         offer_free: !!(l && l.offer_free), // a website Dine-In free unit with the guest's add-ons (checked in validateOnlineItems)
-        notes: i === 0 && note ? 'Note: ' + note : ''
+        notes: ''
       })) : [];
       // only these fields are ever read from a public request: no discount / payment / status can be injected
       // "Pay now" (first order only, chosen by the guest): the order stays hidden until Razorpay confirms the payment. Points are only used when paying:
@@ -133,7 +133,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
       const payNow = b.pay_now === true;
       if (payNow && !rzConfigured()) return res.status(503).json({ error: 'Online payment abhi available nahi hai. Pay at the end chunein.' });
       const pts = payNow ? Math.floor(Number(b.points_redeem)) : 0;
-      req.body = { order_type: 'Dine-In', table_no: table, customer_name: name, customer_phone: phone, items,
+      req.body = { order_type: 'Dine-In', table_no: table, customer_name: name, customer_phone: phone, customer_note: note, items,
         points_redeem: pts > 0 ? pts : undefined, stamp_redeem: payNow && Math.floor(Number(b.stamp_redeem)) > 0 ? Math.floor(Number(b.stamp_redeem)) : undefined, profile_token: String(b.profile_token || '').slice(0, 100) };
       req.tableQr = { table };
       req.tableQrPayNow = payNow;

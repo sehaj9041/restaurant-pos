@@ -1707,6 +1707,11 @@ app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(
 const dbAllAsync = (sql, params) => new Promise((resolve, reject) => db.all(sql, params, (e, r) => (e ? reject(e) : resolve(r || []))));
 const parseJsonSafe = (v, d) => { try { const x = JSON.parse(v || ''); return x == null ? d : x; } catch (e) { return d; } };
 
+// A customer's note goes to user_note (the 📝 box on the KDS), never to `notes`: the KDS shows `notes` as add-ons. Older app/web builds still send "Note: ..." in notes.
+function websiteLineNote(line) {
+  const un = String(line.user_note || '').trim() || String(line.notes || '').replace(/^\s*Note:\s*/i, '').trim();
+  return { notes: '', user_note: un.slice(0, 300) };
+}
 async function validateOnlineItems(items, opts = {}) {
   if (!Array.isArray(items) || !items.length) return { error: 'Cart khali hai' };
   if (items.length > 60) return { error: 'Too many items' };
@@ -1781,7 +1786,7 @@ async function validateOnlineItems(items, opts = {}) {
     if (isFree) name += ' (FREE)';
 
     subtotal += price * qty;
-    out.push({ id: m.id, name, price, qty, addons, is_exempt: Number(m.is_exempt) ? 1 : 0, notes: String(line.notes || '').slice(0, 300), offer_free: isFree });
+    out.push({ id: m.id, name, price, qty, addons, is_exempt: Number(m.is_exempt) ? 1 : 0, ...websiteLineNote(line), offer_free: isFree });
   }
   return { items: out, subtotal };
 }
@@ -2138,8 +2143,8 @@ const createOrderHandler = async (req, res) => {
   }
 
   const insertOrderQuery = `
-    INSERT INTO orders (order_type, table_no, customer_name, customer_phone, status, payment_mode, subtotal, discount, gst, total, paid_amount, delivery_address, delivery_lat, delivery_lng, discount_reason, is_complimentary, coupon_code, points_redeemed, stamp_redeemed, source, via_app, token_no)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(token_no) FROM orders WHERE created_at::date = CURRENT_DATE), 0) + 1)
+    INSERT INTO orders (order_type, table_no, customer_name, customer_phone, status, payment_mode, subtotal, discount, gst, total, paid_amount, delivery_address, delivery_lat, delivery_lng, discount_reason, is_complimentary, coupon_code, points_redeemed, stamp_redeemed, source, via_app, customer_note, token_no)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(token_no) FROM orders WHERE created_at::date = CURRENT_DATE), 0) + 1)
     RETURNING id, token_no
   `;
 
@@ -2165,7 +2170,9 @@ const createOrderHandler = async (req, res) => {
     stampRedeemed,
     req.tableQr ? 'TABLE_QR' : (isOnlineOrder ? 'ONLINE' : ((is_kiosk || req.autoAccept) ? 'KIOSK' : null)),
     // website order placed from our Android / iOS app (user agent, or the from_app flag order.html sends so it survives the Razorpay / UPI hand-off)
-    ((isOnlineOrder || (req.tableQr && /^WEB-\d{10}$/i.test(String(req.tableQr.table || '')))) && (isAppRequest(req) || req.body.from_app === true)) ? 1 : 0
+    ((isOnlineOrder || (req.tableQr && /^WEB-\d{10}$/i.test(String(req.tableQr.table || '')))) && (isAppRequest(req) || req.body.from_app === true)) ? 1 : 0,
+    // the customer's note for the whole order (website / table QR), shown as a banner on the KDS
+    (isOnlineOrder || req.tableQr) ? String(req.body.customer_note || '').replace(/\s+/g, ' ').trim().slice(0, 200) : ''
   ];
 
   db.all(insertOrderQuery, orderValues, async (err, result) => {
@@ -2301,7 +2308,7 @@ function mergeFreeLines(items) {
 }
 app.get('/api/kot', (req, res) => {
   const query = `
-    SELECT o.id, o.token_no, o.order_type, o.table_no, o.source, o.via_app, o.status, o.created_at, TO_CHAR(o.created_at, 'HH12:MI AM') as time,
+    SELECT o.id, o.token_no, o.order_type, o.table_no, o.source, o.via_app, o.customer_note, o.status, o.created_at, TO_CHAR(o.created_at, 'HH12:MI AM') as time,
            COALESCE(o.kds_at, o.kds_seq_at, o.accepted_at, o.created_at) AS kds_at   -- KDS timer start
     FROM orders o 
     WHERE UPPER(o.status) = 'RUNNING_TABLE'

@@ -1104,6 +1104,9 @@
               </div>
             </div>
 
+            <!-- CUSTOMER'S NOTE FOR THE WHOLE ORDER -->
+            ${order.customer_note ? `<div class="bg-amber-100 border-b border-amber-300 px-3 py-1.5 text-xs font-black text-amber-900 break-words">📝 ORDER NOTE: ${String(order.customer_note).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>` : ''}
+
             <!-- READY STATUS BANNER -->
             ${isReadyForDispatch ? `
               <div class="bg-emerald-100/70 border-b border-emerald-200 px-3 py-1.5 flex justify-between items-center">
