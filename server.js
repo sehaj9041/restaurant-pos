@@ -1055,6 +1055,46 @@ app.post('/api/orders/:id/cancel', async (req, res) => {
 });
 
 // Remembers how a SPLIT order was paid (e.g. Cash 1 + UPI 1) so every bill print can list it
+// Fix a wrongly picked payment mode (Cash / UPI / Card / Split) on a settled order. Only TODAY's orders, never gateway (Razorpay) payments, and it needs the staff password.
+// The amounts and the total are not touched; every change is written to payment_changes.
+app.post('/api/orders/:id/change-payment', async (req, res) => {
+  try {
+    const orderId = Number(req.params.id), body = req.body || {};
+    const ip = req.ip || 'x', f = discountFails.get(ip);
+    if (f && f.until > Date.now()) return res.status(429).json({ error: 'Bahut galat password. Thodi der baad try karein.' });
+    if (!discountPasswordOk(body.password)) {
+      const n = (f && !(f.until && f.until <= Date.now()) ? f.n : 0) + 1;
+      discountFails.set(ip, { n, until: n >= 8 ? Date.now() + 60000 : 0 });
+      return res.status(403).json({ error: 'Sahi password chahiye' });
+    }
+    discountFails.delete(ip);
+    const o = (await dbAllAsync('SELECT id, status, payment_mode, split_details, total, paid_amount, (created_at::date = CURRENT_DATE) AS is_today FROM orders WHERE id = ?', [orderId]))[0];
+    if (!o) return res.status(404).json({ error: 'Order nahi mila' });
+    const st = String(o.status || '').toUpperCase(), oldMode = String(o.payment_mode || '').toUpperCase();
+    if (['VOID', 'MERGED', 'HOLD'].includes(st)) return res.status(400).json({ error: 'Is order ka payment nahi badal sakte' });
+    if (!o.is_today) return res.status(403).json({ error: 'Payment sirf aaj ke orders ka badal sakte hain' });
+    const gateway = oldMode === 'RAZORPAY' || (await dbAllAsync("SELECT 1 FROM razorpay_payments WHERE pos_order_id = ? AND status IN ('PAID', 'REFUNDING', 'REFUNDED') LIMIT 1", [orderId]).catch(() => [])).length > 0;
+    if (gateway) return res.status(403).json({ error: 'Razorpay / online payment wale order ka payment nahi badal sakte' });
+    if (!['CASH', 'UPI', 'CARD', 'SPLIT', 'PAID'].includes(oldMode)) return res.status(400).json({ error: 'Sirf paid (Cash / UPI / Card / Split) order ka payment badal sakte hain' });
+    const MODES = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card' };
+    const newMode = String(body.mode || '').toUpperCase();
+    let split = null;
+    if (newMode === 'SPLIT') {
+      split = (Array.isArray(body.split) ? body.split : []).slice(0, 4).map(r => ({ mode: MODES[String(r && r.mode).toUpperCase()] || '', amount: Math.round((Number(r && r.amount) || 0) * 100) / 100 })).filter(r => r.mode && r.amount > 0);
+      const sum = split.reduce((t, r) => t + r.amount, 0);
+      if (split.length < 2) return res.status(400).json({ error: 'Split me kam se kam 2 modes chahiye' });
+      if (Math.abs(sum - Number(o.paid_amount || o.total)) > 1) return res.status(400).json({ error: 'Split ka total ₹' + Number(o.paid_amount || o.total) + ' hona chahiye (abhi ₹' + sum + ')' });
+    } else if (!MODES[newMode]) return res.status(400).json({ error: 'Payment mode galat hai' });
+    await dbAllAsync('UPDATE orders SET payment_mode = ?, split_details = ? WHERE id = ? RETURNING id', [newMode, split ? JSON.stringify(split) : null, orderId]);
+    await dbAllAsync('INSERT INTO payment_changes (order_id, old_mode, new_mode, old_split, new_split) VALUES (?, ?, ?, ?, ?) RETURNING id', [orderId, oldMode, newMode, o.split_details || null, split ? JSON.stringify(split) : null]).catch(() => {});
+    console.log(`[PAYMENT CHANGED] Order #${orderId}: ${oldMode} -> ${newMode}`);
+    res.json({ success: true });
+  } catch (e) {
+    console.error('Change payment error:', e.message);
+    res.status(500).json({ error: 'Payment badla nahi' });
+  }
+});
+
 app.post('/api/orders/:id/split-details', async (req, res) => {
   try {
     const rows = Array.isArray((req.body || {}).split) ? req.body.split : [];

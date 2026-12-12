@@ -174,6 +174,14 @@ function register(app, { dbAllAsync }) {
     return { rows: rows.map(r => ({ ...r, total: r2(r.total), items: r.items || '' })), totals: { orders: rows.length, value: r2(rows.reduce((t, r) => t + num(r.total), 0)) } };
   };
 
+  // Payment modes corrected from POS > History > Payment (today's orders only); every change is kept in payment_changes
+  reports.paychanges = async (a, b) => {
+    const rows = await q(`SELECT c.id, c.order_id, o.token_no, o.total, TO_CHAR(o.created_at, 'DD Mon HH12:MI AM') AS order_at, TO_CHAR(c.changed_at, 'DD Mon HH12:MI AM') AS at,
+      c.old_mode, c.new_mode, c.old_split, c.new_split FROM payment_changes c LEFT JOIN orders o ON o.id = c.order_id
+      WHERE c.changed_at::date BETWEEN ?::date AND ?::date ORDER BY c.id DESC`, [a, b]);
+    return { rows: rows.map(r => ({ ...r, total: r2(r.total), old_split: r.old_split || '', new_split: r.new_split || '' })), totals: { changes: rows.length, value: r2(rows.reduce((t, r) => t + num(r.total), 0)) } };
+  };
+
   reports.customers = async (a, b) => {
     const PH = "RIGHT(REGEXP_REPLACE(COALESCE(s.customer_phone, ''), '[^0-9]', '', 'g'), 10)";
     const rows = await q(`${SALES} SELECT ${PH} AS phone, MAX(NULLIF(s.customer_name, '')) AS name, COUNT(*) AS orders, SUM(s.total) AS spent, MIN(s.created_at) AS first_at, MAX(s.created_at) AS last_at,

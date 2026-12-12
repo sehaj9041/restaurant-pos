@@ -162,6 +162,14 @@
       return kpis([['Void orders', d.totals.orders, 'text-rose-600'], ['Void value', rs(d.totals.value)]]) +
         table('Void / rejected orders', [['Order', function (r) { return '<b>#' + r.id + '</b> <span class="text-gray-400">T' + String(r.token_no || '').padStart(3, '0') + '</span>'; }], ['Time', T('at')], ['Type', function (r) { return esc(r.type) + (r.table_no ? ' (' + esc(r.table_no) + ')' : ''); }], ['Customer', function (r) { return esc(r.customer_name || '-') + ' <span class="text-gray-400 font-mono">' + esc(r.customer_phone || '') + '</span>'; }], ['Items', T('items')], ['Amount', R('total'), 'r']], d.rows, null, 'Is range me koi void order nahi');
     } },
+    paychanges: { label: '💳 Payment Changes', note: 'POS History se jin orders ka payment mode badla gaya (sirf aaj ke orders). Sales / Day End report me order ab naye mode me ginta hai.', render: function (d) {
+      var fmt = function (mode, split) {
+        var parts = []; try { parts = JSON.parse(split || '[]'); } catch (e) {}
+        return '<b>' + esc(mode) + '</b>' + (Array.isArray(parts) && parts.length ? ' <span class="text-gray-400">(' + parts.map(function (p) { return esc(p.mode) + ' ' + rs(p.amount); }).join(' + ') + ')</span>' : '');
+      };
+      return kpis([['Changes', d.totals.changes, 'text-sky-600'], ['Orders value', rs(d.totals.value)]]) +
+        table('Payment mode changes', [['Order', function (r) { return '<b>#' + r.order_id + '</b> <span class="text-gray-400">T' + String(r.token_no || '').padStart(3, '0') + '</span>'; }], ['Order time', T('order_at')], ['Changed at', T('at')], ['Old', function (r) { return fmt(r.old_mode, r.old_split); }], ['New', function (r) { return fmt(r.new_mode, r.new_split); }], ['Total', R('total'), 'r']], d.rows);
+    } },
     customers: { label: '👥 Customers', note: 'Sirf 10 digit phone number wale customers. Top 300 (zyada kharch pehle). "Returning" = jisne selected range se pehle bhi order kiya ho.', render: function (d) {
       var t = d.totals;
       return kpis([['Customers', t.customers, '', t.total_spend ? rs(t.total_spend) + ' spend' : ''], ['Returning', t.repeat, 'text-emerald-600', rs(t.repeat_spend) + ' spend'], ['New', t.new_customers, 'text-indigo-600'], ['Bina phone ke orders', t.no_phone_orders, 'text-gray-500', rs(t.no_phone_spend)]]) +

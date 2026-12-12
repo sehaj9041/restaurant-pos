@@ -972,6 +972,20 @@
   <div id="parkedUpi" class="fixed bottom-3 left-3 z-[90] flex flex-col gap-2 max-w-[92vw]"></div>
 
   <!-- UPI QR: scan, pay, and the screen moves on by itself when Paytm confirms -->
+  <div id="changePayModal" class="hidden fixed inset-0 bg-black/60 z-[97] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3">
+      <div class="font-black text-gray-900">💳 Payment mode badlein</div>
+      <div id="cpInfo" class="text-xs font-bold text-gray-500"></div>
+      <div class="grid grid-cols-4 gap-1.5" id="cpModes"></div>
+      <div id="cpSplit" class="hidden space-y-1.5"></div>
+      <input id="cpPass" type="password" placeholder="Staff password" class="w-full border border-gray-300 rounded-xl p-2.5 text-sm outline-none focus:border-sky-500">
+      <div id="cpErr" class="text-xs font-bold text-rose-600"></div>
+      <div class="flex gap-2">
+        <button onclick="closeChangePay()" class="flex-1 border border-gray-300 text-gray-700 font-bold py-2 rounded-xl text-xs">Cancel</button>
+        <button onclick="saveChangePay()" class="flex-1 bg-sky-600 text-white font-black py-2 rounded-xl text-xs">Save</button>
+      </div>
+    </div>
+  </div>
   <div id="upiCollectModal" class="hidden fixed inset-0 bg-black/60 z-[95] flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-xs p-4 text-center space-y-2">
       <div class="font-black text-gray-900">📲 Scan &amp; Pay (UPI)</div>
@@ -2926,6 +2940,7 @@
                   <button onclick="actionPrintReceiptFromHistory(${o.id})" class="border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 px-2 py-1 rounded-lg text-[11px] font-bold shadow-2xs transition">
                     Receipt
                   </button>
+                  ${canChangePayment(o) ? `<button onclick="openChangePay(${o.id})" class="border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-1 rounded-lg text-[11px] font-bold shadow-2xs transition">Payment</button>` : ''}
                   <button onclick="actionCancelOrder(${o.id}, true)" class="border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 px-2 py-1 rounded-lg text-[11px] font-bold shadow-2xs transition">
                     Cancel
                   </button>
@@ -2935,6 +2950,54 @@
           </tr>
         `;
       }).join('');
+    }
+
+    // ---- Fix the payment mode of a settled order: only today's orders, never Razorpay / online-paid ones (the server checks both again) ----
+    function canChangePayment(o) {
+      var m = String(o.payment_mode || '').toUpperCase();
+      return o.status !== 'VOID' && ['CASH', 'UPI', 'CARD', 'SPLIT', 'PAID'].indexOf(m) >= 0 && new Date(o.created_at).toDateString() === new Date().toDateString();
+    }
+    var cpOrder = null, cpMode = 'CASH';
+    function openChangePay(orderId) {
+      cpOrder = settledHistoryOrders.find(function(o) { return o.id === orderId; });
+      if (!cpOrder) return;
+      cpMode = ['CASH', 'UPI', 'CARD', 'SPLIT'].indexOf(String(cpOrder.payment_mode).toUpperCase()) >= 0 ? String(cpOrder.payment_mode).toUpperCase() : 'CASH';
+      document.getElementById('cpInfo').innerText = 'Token ' + tokenLabel(cpOrder) + ' • ₹' + cpOrder.total + ' • abhi: ' + (cpOrder.payment_mode || '');
+      document.getElementById('cpPass').value = ''; document.getElementById('cpErr').innerText = '';
+      renderChangePay();
+      document.getElementById('changePayModal').classList.remove('hidden');
+    }
+    function closeChangePay() { document.getElementById('changePayModal').classList.add('hidden'); cpOrder = null; }
+    function renderChangePay() {
+      document.getElementById('cpModes').innerHTML = ['CASH', 'UPI', 'CARD', 'SPLIT'].map(function(m) {
+        return '<button onclick="cpMode=\'' + m + '\'; renderChangePay()" class="py-2 rounded-xl text-xs font-black border-2 ' + (cpMode === m ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-gray-700 border-gray-200') + '">' + (m === 'CASH' ? 'Cash' : m === 'SPLIT' ? 'Split' : m) + '</button>';
+      }).join('');
+      var box = document.getElementById('cpSplit');
+      box.classList.toggle('hidden', cpMode !== 'SPLIT');
+      if (cpMode === 'SPLIT' && !box.dataset.ready) {
+        var old = []; try { old = JSON.parse(cpOrder.split_details || '[]'); } catch (e) {}
+        var rows = old.length >= 2 ? old : [{ mode: 'Cash', amount: '' }, { mode: 'UPI', amount: '' }];
+        box.innerHTML = rows.slice(0, 4).map(function(x) {
+          return '<div class="flex gap-1.5"><select class="cp-sm border rounded-lg p-2 text-xs font-bold">' + ['Cash', 'UPI', 'Card'].map(function(m) { return '<option' + (String(x.mode).toLowerCase() === m.toLowerCase() ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
+            '<input type="number" min="0" step="any" value="' + (x.amount || '') + '" placeholder="₹ amount" class="cp-sa flex-1 border rounded-lg p-2 text-xs font-bold"></div>';
+        }).join('');
+        box.dataset.ready = '1';
+      }
+      if (cpMode !== 'SPLIT') delete box.dataset.ready;
+    }
+    function saveChangePay() {
+      if (!cpOrder) return;
+      var err = document.getElementById('cpErr'); err.innerText = '';
+      var body = { mode: cpMode, password: document.getElementById('cpPass').value };
+      if (cpMode === 'SPLIT') {
+        var modes = document.querySelectorAll('#cpSplit .cp-sm'), amts = document.querySelectorAll('#cpSplit .cp-sa');
+        body.split = Array.prototype.map.call(modes, function(m, i) { return { mode: m.value, amount: Number(amts[i].value) || 0 }; });
+      }
+      if (!body.password) { err.innerText = 'Password daalein'; return; }
+      fetch('/api/orders/' + cpOrder.id + '/change-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.error || 'Nahi hua'); }); })
+        .then(function() { closeChangePay(); loadSettledOrderHistory(); })
+        .catch(function(e) { err.innerText = e.message; });
     }
 
     function openSettledOrderInPOS(orderId) {
