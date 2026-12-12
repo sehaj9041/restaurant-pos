@@ -969,6 +969,7 @@
   <!-- ================= SINGLE ORDER QUICK SETTLE MODAL ================= -->
   <!-- Rider collected an order's amount through the UPI QR: stays until the staff taps OK -->
   <div id="riderUpiNotices" class="fixed top-3 right-3 z-[96] w-80 max-w-[92vw] space-y-2"></div>
+  <div id="parkedUpi" class="fixed bottom-3 left-3 z-[90] flex flex-col gap-2 max-w-[92vw]"></div>
 
   <!-- UPI QR: scan, pay, and the screen moves on by itself when Paytm confirms -->
   <div id="upiCollectModal" class="hidden fixed inset-0 bg-black/60 z-[95] flex items-center justify-center p-4">
@@ -982,6 +983,7 @@
         <button onclick="ucCancel()" class="flex-1 border border-gray-300 text-gray-700 font-bold py-2 rounded-xl text-xs">Cancel</button>
         <button onclick="ucManual()" class="flex-1 bg-emerald-600 text-white font-black py-2 rounded-xl text-xs">Payment aa gayi</button>
       </div>
+      <button id="ucParkBtn" onclick="ucPark()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-2 rounded-xl text-xs">Next customer &rsaquo; (QR chalta rahega)</button>
     </div>
   </div>
   <div id="modalSingleOrderSettle" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center p-4">
@@ -1428,7 +1430,82 @@
       document.getElementById('upiCollectModal').classList.add('hidden');
       st.resolve(result);
     }
-    function collectUpi(amount, label, link) {
+    // Shows the QR popup for a QR that already exists on the server (new one from collectUpi, or a parked one re-opened from its chip) and polls it.
+    // st = { id, amount, label, qrImage, onParkedPaid }; resolve gets false | 'auto' (same as collectUpi).
+    function ucOpen(q, resolve) {
+      ucState = { id: q.id, amount: q.amount, label: q.label, qrImage: q.qrImage, onParkedPaid: q.onParkedPaid, resolve: resolve, timer: null };
+      document.getElementById('ucAmount').innerText = '₹' + q.amount;
+      document.getElementById('ucLabel').innerText = q.label || '';
+      document.getElementById('ucQr').src = q.qrImage;
+      document.getElementById('ucStatus').innerText = 'Payment ka intezaar...';
+      document.getElementById('ucParkBtn').classList.toggle('hidden', !(q.label && q.label.indexOf('#') >= 0)); // only for a QR tied to a saved order (label has its #id)
+      document.getElementById('upiCollectModal').classList.remove('hidden');
+      ucDisplayQr({ qrImage: q.qrImage, amount: q.amount });
+      var st = ucState;
+      st.timer = setInterval(function() {
+        fetch('/api/upi/status/' + encodeURIComponent(st.id)).then(function(r) { return r.json(); }).then(function(s) {
+          if (ucState !== st) return;
+          if (s.status === 'PAID') { document.getElementById('ucStatus').innerText = '✅ Payment mil gayi'; clearInterval(st.timer); setTimeout(function() { if (ucState === st) ucClose('auto'); }, 600); }
+        }).catch(function() {});
+      }, 2000);
+    }
+    // "Next customer": the popup closes but the QR is NOT cancelled. The order stays saved with the UPI part due; a chip in the corner keeps checking the payment
+    // (the server also applies it by itself when Paytm confirms). Tap the chip to show the QR again.
+    var parkedUpi = [], parkedUpiTimer = null;
+    function ucPark() {
+      if (!ucState) return;
+      var st = ucState;
+      parkedUpi.push({ id: st.id, amount: st.amount, label: st.label, qrImage: st.qrImage, onParkedPaid: st.onParkedPaid, since: Date.now() });
+      ucClose(false);   // false = not paid yet, exactly like closing it (the server row stays PENDING, so the late payment is applied)
+      renderParkedUpi();
+      if (!parkedUpiTimer) parkedUpiTimer = setInterval(pollParkedUpi, 3000);
+    }
+    function renderParkedUpi() {
+      var box = document.getElementById('parkedUpi');
+      box.innerHTML = '';
+      parkedUpi.forEach(function(p) {
+        var el = document.createElement('div');
+        el.className = 'bg-sky-600 text-white rounded-xl shadow-2xl border-2 border-sky-300 flex items-stretch overflow-hidden';
+        var mins = Math.floor((Date.now() - p.since) / 60000);
+        el.innerHTML = '<button class="px-3 py-2 text-left"><div class="text-[10px] font-black uppercase tracking-wide opacity-90">⏳ UPI payment pending • ' + mins + ' min</div>' +
+          '<div class="text-sm font-black leading-tight">₹' + p.amount + ' • ' + wizEsc(p.label || '') + '</div><div class="text-[10px] font-bold opacity-90">Tap = QR dobara dikhao</div></button>' +
+          '<button title="Hatao (QR cancel)" class="px-3 bg-sky-800 font-black text-sm">✕</button>';
+        el.firstChild.onclick = function() {
+          if (ucState) return uiAlert('Pehle chal raha QR popup band karein');
+          parkedUpi = parkedUpi.filter(function(x) { return x !== p; }); renderParkedUpi();
+          ucOpen(p, function(res) { if (res === 'auto') parkedUpiPaid(p); });
+        };
+        el.lastChild.onclick = function() {
+          fetch('/api/upi/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paytmOrderId: p.id }) })
+            .then(function(r) { return r.json(); }).then(function(s) { if (s.status === 'PAID') parkedUpiPaid(p); }).catch(function() {});
+          parkedUpi = parkedUpi.filter(function(x) { return x !== p; }); renderParkedUpi();
+        };
+        box.appendChild(el);
+      });
+      if (!parkedUpi.length && parkedUpiTimer) { clearInterval(parkedUpiTimer); parkedUpiTimer = null; }
+    }
+    function pollParkedUpi() {
+      parkedUpi.slice().forEach(function(p) {
+        fetch('/api/upi/status/' + encodeURIComponent(p.id)).then(function(r) { return r.json(); }).then(function(s) {
+          if (s.status !== 'PAID' || parkedUpi.indexOf(p) < 0) return;
+          parkedUpi = parkedUpi.filter(function(x) { return x !== p; }); renderParkedUpi();
+          parkedUpiPaid(p);
+        }).catch(function() {});
+      });
+      if (parkedUpi.length) renderParkedUpi(); // refreshes the "x min" text
+    }
+    function parkedUpiPaid(p) {
+      var box = document.getElementById('riderUpiNotices'), el = document.createElement('div');
+      el.className = 'bg-emerald-600 text-white rounded-xl shadow-2xl p-3 border-2 border-emerald-300';
+      el.innerHTML = '<div class="text-[11px] font-black uppercase tracking-wide opacity-90">✅ UPI payment mil gayi</div><div class="text-lg font-black leading-tight">₹' + p.amount + '</div>' +
+        '<div class="text-xs font-bold opacity-90">' + wizEsc(p.label || '') + '</div><button class="mt-2 w-full bg-white text-emerald-700 font-black text-xs py-1.5 rounded-lg">OK</button>';
+      el.querySelector('button').onclick = function() { el.remove(); };
+      box.appendChild(el);
+      playRiderUpiChime();
+      if (p.onParkedPaid) { try { p.onParkedPaid(); } catch (e) {} }
+      fetchActiveOrders(); loadDueOrdersData();
+    }
+    function collectUpi(amount, label, link, onParkedPaid) {
       return new Promise(function(resolve) {
         amount = Math.round((Number(amount) || 0) * 100) / 100;
         if (!(amount > 0)) return resolve('auto');
@@ -1436,20 +1513,7 @@
         fetch('/api/upi/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ amount: amount, label: label || '' }, link)) })
           .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.error || 'QR nahi ban paaya'); return d; }); })
           .then(function(d) {
-            ucState = { id: d.paytmOrderId, amount: amount, resolve: resolve, timer: null };
-            document.getElementById('ucAmount').innerText = '₹' + amount;
-            document.getElementById('ucLabel').innerText = label || '';
-            document.getElementById('ucQr').src = d.qrImage;
-            document.getElementById('ucStatus').innerText = 'Payment ka intezaar...';
-            document.getElementById('upiCollectModal').classList.remove('hidden');
-            ucDisplayQr({ qrImage: d.qrImage, amount: amount });
-            var st = ucState;
-            st.timer = setInterval(function() {
-              fetch('/api/upi/status/' + encodeURIComponent(st.id)).then(function(r) { return r.json(); }).then(function(s) {
-                if (ucState !== st) return;
-                if (s.status === 'PAID') { document.getElementById('ucStatus').innerText = '✅ Payment mil gayi'; clearInterval(st.timer); setTimeout(function() { if (ucState === st) ucClose('auto'); }, 600); }
-              }).catch(function() {});
-            }, 2000);
+            ucOpen({ id: d.paytmOrderId, amount: amount, label: label || '', qrImage: d.qrImage, onParkedPaid: onParkedPaid || null }, resolve);
           })
           .catch(function(e) {
             // The QR could not be made (UPI not set up / network)
@@ -4319,7 +4383,9 @@
       if (!hook || !orderId) return;
       var allPaid = true;
       for (var i = 0; i < hook.parts.length; i++) {
-        if (!(await collectUpi(hook.parts[i].amount, hook.parts[i].label + ' • #' + orderId, { order_id: orderId }))) { allPaid = false; break; }
+        // if the cashier parks this QR ("Next customer"), the bill prints when it is paid later (only when this was the order's single UPI part)
+        var later = (printBill && hook.parts.length === 1) ? function() { dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc); } : null;
+        if (!(await collectUpi(hook.parts[i].amount, hook.parts[i].label + ' • #' + orderId, { order_id: orderId }, later))) { allPaid = false; break; }
       }
       if (allPaid && printBill) {
         dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc);
