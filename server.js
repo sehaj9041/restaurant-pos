@@ -2050,8 +2050,9 @@ const createOrderHandler = async (req, res) => {
       const hasRest = rl && rl.lat != null && rl.lng != null;
       const km = hasRest && deliveryLat != null ? distKm(rl, { lat: deliveryLat, lng: deliveryLng }) : null;
       if (maxKm > 0 && hasRest) {
-        if (km == null) return res.status(400).json({ error: 'Delivery ke liye apni location allow karna zaroori hai' });
-        if (km > maxKm) return res.status(400).json({ error: `Aap hamare delivery area se bahar hain (${km.toFixed(1)} km door, max ${maxKm} km)` });
+        // no location: an address with a pincode from Settings > delivery pincodes (checked above) is accepted instead, its distance cannot be measured
+        if (km == null && !okPins.length) return res.status(400).json({ error: 'Delivery ke liye apni location allow karna zaroori hai' });
+        if (km != null && km > maxKm) return res.status(400).json({ error: `Aap hamare delivery area se bahar hain (${km.toFixed(1)} km door, max ${maxKm} km)` });
       }
       const dc = deliveryChargeFor(cfg, subtotal, km);
       if (dc.needLocation) return res.status(400).json({ error: 'Delivery charge ke liye apni location allow karna zaroori hai' });
