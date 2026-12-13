@@ -5,7 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Table Order - Vishal Foodiez</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Yellow & white look (same as the kiosk): the old indigo palette is remapped to the kiosk yellow
+    tailwind.config = { theme: { extend: { colors: { indigo: { 50: '#FFF9E5', 100: '#FFF0BF', 200: '#FFE38A', 300: '#FFD34D', 400: '#FFC62A', 500: '#FFBC0D', 600: '#FFBC0D', 700: '#E5A800', 800: '#CC9600', 900: '#8A6400' } } } } };
+  </script>
   <style>
+    /* Yellow & white look (kiosk): yellow buttons with dark text, dark-gold text instead of indigo, green kept for FREE / success / progress */
+    :root { --vf-yellow: #FFBC0D; --vf-yellow-dark: #E5A800; --vf-ink: #292929; --vf-gold-text: #8A5A00; }
+    .bg-indigo-600, .hover\:bg-indigo-700:hover, .active\:bg-indigo-800:active, button.bg-emerald-600, button.hover\:bg-emerald-700:hover { color: var(--vf-ink) !important; }
+    .bg-indigo-600 .text-white, button.bg-emerald-600 .text-white { color: var(--vf-ink) !important; }
+    .text-indigo-500, .text-indigo-600, .text-indigo-700, .text-indigo-800, .text-indigo-900 { color: var(--vf-gold-text) !important; }
+    button.bg-emerald-600 { background-color: var(--vf-yellow) !important; }
+    button.bg-emerald-600:hover, button.bg-emerald-600:active, button.hover\:bg-emerald-700:hover { background-color: var(--vf-yellow-dark) !important; }
+    .border-emerald-600.bg-emerald-50 { border-color: var(--vf-yellow-dark) !important; background-color: #FFF9E5 !important; }
+    .border-emerald-600.bg-emerald-50.text-emerald-700 { color: var(--vf-ink) !important; }
     body { -webkit-tap-highlight-color: transparent; }
     .chips::-webkit-scrollbar { display: none; }
     .sheet { max-height: 90vh; }
