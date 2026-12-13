@@ -136,6 +136,11 @@
             <button type="button" onclick="bulkItemGroup(true)" class="bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1 rounded-lg font-bold text-white ">+ Group</button>
             <button type="button" onclick="bulkItemGroup(false)" class="bg-gray-600 hover:bg-gray-700 px-2.5 py-1 rounded-lg font-bold text-white ">− Group</button>
           </span>
+          <span class="flex items-center gap-1" title="Selected items ke saath ye free item (jaise dip) aayega">
+            <select id="bulk_inc" class="border p-1.5 rounded-lg outline-none bg-white max-w-[9rem]"></select>
+            <button type="button" onclick="bulkItemIncluded(true)" class="bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 rounded-lg font-bold text-white ">+ Included</button>
+            <button type="button" onclick="bulkItemIncluded(false)" class="bg-gray-600 hover:bg-gray-700 px-2.5 py-1 rounded-lg font-bold text-white ">− Included</button>
+          </span>
           <span class="flex items-center gap-1">
             <button type="button" onclick="bulkItemVisible(0)" class="bg-gray-600 hover:bg-gray-700 px-2.5 py-1 rounded-lg font-bold text-white " title="Menu se poori tarah gayab">Hide</button>
             <button type="button" onclick="bulkItemVisible(1)" class="bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 rounded-lg font-bold text-white ">Unhide</button>
@@ -870,6 +875,9 @@
       if (bg) bg.innerHTML = globalAddonGroups.length
         ? globalAddonGroups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')
         : '<option value="">-- No groups --</option>';
+
+      const bi = document.getElementById('bulk_inc');
+      if (bi) bi.innerHTML = '<option value="">Free item (dip etc.)</option>' + [...new Set(menuItems.map(i => i.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
 
       document.getElementById('assign_cat').innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
       document.getElementById('assign_var').innerHTML = globalVariationMasters.length
@@ -2038,6 +2046,17 @@
       bulkItems((add ? '+ ' : '− ') + 'Group ' + (g ? g.name : ''), it => {
         const cur = parseJson(it.assigned_addon_groups, []).map(Number);
         return { assigned_addon_groups: add ? [...new Set([...cur, gid])] : cur.filter(x => x !== gid) };
+      });
+    }
+
+    // free item that comes with every selected item (shown on the menu card, added to each order as a Rs.0 "(Included)" line)
+    function bulkItemIncluded(add) {
+      const name = document.getElementById('bulk_inc').value;
+      if (!name) return toast('Free item select karein', true);
+      bulkItems((add ? '+ ' : '− ') + 'Included ' + name, it => {
+        const cur = parseJson(it.included_items, []);
+        if (add && it.name === name) return {};
+        return { included_items: add ? [...new Set([...cur, name])].slice(0, 5) : cur.filter(x => x !== name) };
       });
     }
 
