@@ -890,6 +890,7 @@
               </span>
               <button onclick="custEdit(${r.i})" class="btn-outline px-4 py-2 text-sm shrink-0">Edit</button>
             </div>`).join('')}
+          ${selectedMenuItem && includedLineHtml(selectedMenuItem.id) ? `<div class="tile p-3">${includedLineHtml(selectedMenuItem.id)}</div>` : ''}
         </div>` : '';
     }
 
@@ -1009,6 +1010,11 @@
     }
     // Free items that come with a menu item (Admin > Menu > Included free items)
     function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
+    // "🎁 + Mayo Dip (included)" under a Your Order / review line
+    function includedLineHtml(id) {
+      const m = allKioskItems.find(x => Number(x.id) === Number(id)), t = m ? includedOf(m) : '';
+      return t ? `<div class="text-[13px] font-bold text-emerald-700 mt-1">&#127873; + ${esc(t)} (included)</div>` : '';
+    }
     function vegIcon(t) {
       var c = { veg: '#16a34a', nonveg: '#dc2626', egg: '#eab308' }[t];
       if (!c) return '';
@@ -1202,6 +1208,7 @@
               <span class="font-black text-[15px] whitespace-nowrap">${money(item.price * item.qty)}</span>
             </div>
             ${item.notes ? `<p class="text-[13px] text-neutral-600 mt-1">${esc(item.notes)}</p>` : ''}
+            ${includedLineHtml(item.menu_id)}
             ${item.tiles ? `<div class="mt-2">${mealTilesHtml(item.tiles, false)}</div>` : ''}
             ${(item.rows || []).map(r => `
               <div class="tile p-2 mt-2 flex items-center gap-3">

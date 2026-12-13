@@ -210,6 +210,11 @@
   var isSoldOut = function (i) { return outCats[String(i.category || '').trim()] || i.status === 'Out of Stock' || i.status === 'unavailable'; };
   // Free items that come with a menu item (Admin > Menu > Included free items)
   function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
+  // "🎁 + Mayo Dip (included)" under a cart / review line
+  function includedLineHtml(id) {
+    var m = menu.filter(function (x) { return Number(x.id) === Number(id); })[0], t = m ? includedOf(m) : '';
+    return t ? '<div class="text-[10px] font-black text-emerald-700 mt-0.5">🎁 + ' + esc(t) + ' (included)</div>' : '';
+  }
   function vegIcon(t) {
     var c = { veg: '#16a34a', nonveg: '#dc2626', egg: '#eab308' }[t]; if (!c) return '';
     return '<span class="inline-flex items-center justify-center w-4 h-4 border-2 rounded-sm shrink-0 align-middle mr-1" style="border-color:' + c + '">' + (t === 'nonveg' ? '<span style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid ' + c + '"></span>' : '<span class="w-2 h-2 rounded-full" style="background:' + c + '"></span>') + '</span>';
@@ -508,7 +513,7 @@
   }
   function mealReviewSheet() {
     var d = mealData();
-    var html = '<p class="font-black text-gray-800 text-sm mb-2">Your meal</p>' + mealTilesHtml(d.tiles, true);
+    var html = '<p class="font-black text-gray-800 text-sm mb-2">Your meal</p>' + mealTilesHtml(d.tiles, true) + includedLineHtml(pick.item.id);
     var rows = d.rows.map(function (r) {
       return '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-gray-50"><div class="min-w-0 flex-1"><div class="text-[10px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div>' +
         '<div class="font-bold text-gray-800 text-sm">' + (r.html || esc(r.value)) + '</div></div>' +
@@ -536,7 +541,7 @@
     openSheet(sheetHead(esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : ''), 'Review your selection') +
       '<p class="font-black text-gray-800 text-sm mb-2">Your selection</p><div class="space-y-2">' +
       '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-gray-50"><div class="min-w-0"><div class="text-[10px] font-bold uppercase text-gray-500">Item</div>' +
-      '<div class="font-bold text-gray-800 text-sm">' + esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : '') + ' · ' + (pick.free ? 'FREE' : rs(base)) + '</div></div>' +
+      '<div class="font-bold text-gray-800 text-sm">' + esc(pick.item.name) + (pick.variant ? ' (' + esc(pick.variant.name) + ')' : '') + ' · ' + (pick.free ? 'FREE' : rs(base)) + '</div>' + includedLineHtml(pick.item.id) + '</div>' +
       (pick.variant ? '<button onclick="variantSheet()" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px]">Change size</button>' : '') + '</div>' + rows + '</div>' +
       '<div class="flex items-stretch border border-gray-300 rounded-xl overflow-hidden bg-white mt-3 h-11"><button onclick="pickQty(-1)" aria-label="Decrease" class="w-14 text-xl font-black text-gray-500 active:bg-gray-100">−</button>' +
       '<div class="flex-1 flex items-center justify-center font-black border-x border-gray-300">' + pick.qty + '</div><button onclick="pickQty(1)" aria-label="Increase" class="w-14 text-xl font-black active:bg-gray-100">+</button></div>' +
@@ -616,7 +621,7 @@
     ['gName', 'gPhone', 'gNote'].forEach(function (id) { if ($(id)) keep[id] = $(id).value; });
     openSheet(sheetHead('Your order • Table ' + esc(T)) + '<div class="space-y-2 mb-4">' +
       cart.map(function (c, i) {
-        return '<div class="flex items-center gap-2 border-b pb-2"><div class="flex-1 min-w-0"><div class="text-sm font-bold leading-tight">' + esc(c.tiles && c.baseName ? c.baseName : c.name) + '</div>' +
+        return '<div class="flex items-center gap-2 border-b pb-2"><div class="flex-1 min-w-0"><div class="text-sm font-bold leading-tight">' + esc(c.tiles && c.baseName ? c.baseName : c.name) + '</div>' + includedLineHtml(c.id) +
           (c.tiles ? '<div class="my-1.5">' + mealTilesHtml(c.tiles, false) + '</div>' : '') +
           (c.addonRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">' + r.images.slice(0, 3).map(function (im) { return '<img src="' + esc(imgSrc(im)) + '" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display=\'none\'">'; }).join('') + '</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</span><span class="block text-[11px] font-bold leading-tight">' + esc(r.value) + '</span></span></div>'; }).join('') +
           (c.mealRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div><div class="text-[11px] font-bold text-gray-800 leading-tight">' + (r.html || esc(r.value)) + '</div></div>'; }).join('') +

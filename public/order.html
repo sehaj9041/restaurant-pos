@@ -991,6 +991,11 @@
     }
     // Free items that come with a menu item (Admin > Menu > Included free items)
     function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
+    // "🎁 + Mayo Dip (included)" under a cart / review line (the item's free items, see includedOf)
+    function includedLineHtml(id) {
+      const m = menu.find(x => Number(x.id) === Number(id)), t = m ? includedOf(m) : '';
+      return t ? '<div class="text-[10px] font-black text-emerald-700 mt-0.5">🎁 + ' + esc(t) + ' (included)</div>' : '';
+    }
     function itemCard(item) {
       const inCart = cart.filter(i => i.id === item.id).reduce((s, c) => s + c.qty, 0);
       const lines = cart.map((c, i) => ({ c, i })).filter(x => x.c.id === item.id);
@@ -1270,7 +1275,7 @@
       var w = addonWiz;
       return '<p class="font-black text-gray-800 text-sm mb-2">Your selection</p><div class="space-y-2">' +
         '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-gray-50"><div class="min-w-0"><div class="text-[10px] font-bold uppercase text-gray-500">Item</div>' +
-        '<div class="font-bold text-gray-800">' + wizEsc(currentModalSelectedItem.name) + ' · ₹' + currentModalSelectedItem.price + '</div></div>' +
+        '<div class="font-bold text-gray-800">' + wizEsc(currentModalSelectedItem.name) + ' · ₹' + currentModalSelectedItem.price + '</div>' + includedLineHtml(currentModalSelectedItem.id) + '</div>' +
         (hasVars ? '<button onclick="wizChangeSize()" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px] hover:bg-white">Change size</button>' : '') + '</div>' +
         groups.map(function(g, i) {
           var chosen = w.sel[i];
@@ -1329,7 +1334,7 @@
     }
     function wizMealReview(menuItem, groups) {
       var d = wizMealData(menuItem, groups);
-      var html = '<p class="font-black text-gray-800 text-sm mb-2">Your meal</p>' + wizTilesHtml(d.tiles, true);
+      var html = '<p class="font-black text-gray-800 text-sm mb-2">Your meal</p>' + wizTilesHtml(d.tiles, true) + includedLineHtml(currentModalSelectedItem.id);
       var rows = d.rows.map(function(r) {
         return '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border bg-gray-50"><div class="min-w-0 flex-1"><div class="text-[10px] font-bold uppercase text-gray-500">' + wizEsc(r.label) + '</div>' +
           '<div class="font-bold text-gray-800">' + r.html + '</div></div>' +
@@ -1595,6 +1600,7 @@
         <div class="flex justify-between items-center py-2 text-xs gap-2">
           <div class="min-w-0 flex-1">
             <div class="font-bold text-gray-800">${esc(i.tiles && i.baseName ? i.baseName : i.name)}</div>
+            ${includedLineHtml(i.id)}
             ${i.tiles ? `<div class="my-1.5">${wizTilesHtml(i.tiles, false)}</div>` : ''}
             ${(i.addonRows || []).map(r => `<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">${r.images.slice(0, 3).map(im => `<img src="${esc(imgSrc(im))}" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display='none'">`).join('')}</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">${esc(r.label)}</span><span class="block font-bold text-gray-800 text-[11px] leading-tight">${esc(r.value)}</span></span></div>`).join('')}
             ${(i.mealRows || []).map(r => `<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">${esc(r.label)}</div><div class="font-bold text-gray-800 text-[11px] leading-tight">${esc(r.value)}</div></div>`).join('')}

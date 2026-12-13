@@ -2143,6 +2143,11 @@
 
     // Free items that come with a menu item (Admin > Menu > Included free items)
     function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
+    // "🎁 + Mayo Dip (included)" under a cart / review line
+    function includedLineHtml(id) {
+      var m = (typeof allMenuItems !== 'undefined' ? allMenuItems : []).find(function(x) { return Number(x.id) === Number(id); }), t = m ? includedOf(m) : '';
+      return t ? '<div class="text-[10px] font-black text-emerald-700 mt-0.5">🎁 + ' + wizEsc(t) + ' (included)</div>' : '';
+    }
     function vegIcon(t) {
       var c = { veg: '#16a34a', nonveg: '#dc2626', egg: '#eab308' }[t];
       if (!c) return '';
@@ -4236,6 +4241,7 @@
               <span class="flex-1 min-w-0 font-bold text-gray-800 break-words leading-tight">${escCartText(item.name)}</span>
               <span class="font-black text-gray-900 shrink-0">₹${item.price * item.qty}</span>
             </div>
+            ${includedLineHtml(item.id)}
             ${(item.addonImgs || []).length ? `<div class="flex gap-1 mt-1 flex-wrap">${item.addonImgs.map(a => `<img src="${escCartText(/^(https?:)?\//.test(a.image) ? a.image : '/uploads/' + a.image)}" title="${escCartText(a.name)}" class="w-8 h-8 rounded object-cover border" onerror="this.style.display='none'">`).join('')}</div>` : ''}
             <div class="flex items-center gap-1 mt-0.5">
               <div class="flex items-center border rounded bg-gray-50 shrink-0">
@@ -5441,7 +5447,7 @@
             rows.push(rowHtml(g.name, imgs, chosenTxt(chosen, true), '<button onclick="wizEdit(' + i + ')" class="shrink-0 border px-3 py-1 rounded-lg font-bold text-[11px] hover:bg-white">Edit</button>'));
           });
         }
-        body = '<p class="font-black text-gray-800 text-sm mb-2">Your selection</p>' +
+        body = '<p class="font-black text-gray-800 text-sm mb-2">Your selection</p>' + includedLineHtml(currentModalSelectedItem.id) +
           (tiles.length ? '<div class="grid grid-cols-3 gap-2 mb-2">' + tiles.join('') + '</div>' : '') +
           (isMeal && hasVars ? '<div class="mb-2">' + rowHtml('Size', '', wizEsc(currentModalSelectedItem.name), sizeBtn) + '</div>' : '') +
           '<div class="space-y-2">' + rows.join('') + '</div>';
