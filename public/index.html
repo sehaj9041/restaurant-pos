@@ -2141,6 +2141,8 @@
       }
     }
 
+    // Free items that come with a menu item (Admin > Menu > Included free items)
+    function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
     function vegIcon(t) {
       var c = { veg: '#16a34a', nonveg: '#dc2626', egg: '#eab308' }[t];
       if (!c) return '';
@@ -5210,6 +5212,7 @@
               <div class="${na ? 'opacity-50' : ''}">
                 <div class="text-[9px] font-bold text-gray-400 uppercase tracking-wide">${item.category || ''}</div>
                 <h3 class="text-xs font-bold text-gray-800 line-clamp-1">${vegIcon(item.food_type)}${item.name}</h3>
+                ${includedOf(item) ? `<div class="text-[9px] font-black text-emerald-700 line-clamp-1">🎁 ${wizEsc(includedOf(item))}</div>` : ''}
                 <div class="text-xs font-black text-gray-900 mt-0.5">${hasVarPrice ? 'From ' : ''}₹${startPrice}</div>
               </div>
             </div>

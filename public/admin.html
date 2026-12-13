@@ -508,6 +508,15 @@
             <textarea id="edit_description" rows="3" class="w-full border p-2 rounded-xl text-xs outline-none"></textarea>
           </div>
           <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Included free items (jaise dip)</label>
+            <div id="edit_included_chips" class="flex flex-wrap gap-1.5 mb-1.5"></div>
+            <div class="flex gap-2">
+              <select id="edit_included_sel" class="flex-1 border p-2 rounded-xl text-xs outline-none bg-white"></select>
+              <button type="button" onclick="addEditIncluded()" class="bg-indigo-600 text-white font-bold px-4 rounded-xl text-xs">+ Add</button>
+            </div>
+            <p class="text-[10px] text-gray-400 mt-1">Is item ke saath ye free aayega. Menu card pe "Includes ..." dikhega, aur har order me ₹0 "(Included)" line banegi jo KDS pe bhi aati hai.</p>
+          </div>
+          <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Item Image</label>
             <div class="flex items-center gap-3">
               <div id="editImgPreview" class="w-28 h-28 rounded-xl border bg-gray-50 flex items-center justify-center text-[10px] text-gray-400 overflow-hidden">No image</div>
@@ -1530,6 +1539,23 @@
       renderEditExtraCats();
     }
 
+    // Included free items (e.g. a dip): shown on the menu card and added to every order of this item as a Rs.0 "(Included)" line
+    let editIncluded = [];
+    function renderEditIncluded() {
+      document.getElementById('edit_included_chips').innerHTML = editIncluded.map((n, i) =>
+        `<span class="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded-lg">${esc(n)} <button type="button" onclick="editIncluded.splice(${i}, 1); renderEditIncluded()" class="text-red-500 font-black">✕</button></span>`).join('')
+        || '<span class="text-xs text-gray-400">Kuch include nahi</span>';
+      const self = document.getElementById('edit_name').value.trim();
+      const names = [...new Set(menuItems.map(i => i.name).filter(n => n && n !== self && !editIncluded.includes(n)))].sort((a, b) => a.localeCompare(b));
+      document.getElementById('edit_included_sel').innerHTML = '<option value="">Menu se item chuno (dip etc.)</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    }
+    function addEditIncluded() {
+      const v = document.getElementById('edit_included_sel').value;
+      if (!v) return;
+      if (editIncluded.length >= 5) return toast('Max 5 included items', true);
+      editIncluded.push(v); renderEditIncluded();
+    }
+
     function openEditModal(id) {
       const item = menuItems.find(i => Number(i.id) === id);
       if (!item) return;
@@ -1539,6 +1565,8 @@
       document.getElementById('edit_cat').value = item.category || '';
       try { editExtraCats = JSON.parse(item.extra_categories || '[]').filter(c => c && c !== item.category); } catch (e) { editExtraCats = []; }
       renderEditExtraCats();
+      try { editIncluded = JSON.parse(item.included_items || '[]'); if (!Array.isArray(editIncluded)) editIncluded = []; } catch (e) { editIncluded = []; }
+      renderEditIncluded();
       document.getElementById('edit_price').value = item.price;
       document.getElementById('edit_stock').value = item.stock ?? 50;
       document.getElementById('edit_description').value = item.description || '';
@@ -1849,6 +1877,7 @@
         await api('/api/menu/' + id, 'PUT', {
           name, category, price, stock,
           extra_categories: editExtraCats.filter(c => c !== category),
+          included_items: editIncluded,
           image: currentEditImage,
           description: document.getElementById('edit_description').value.trim(),
           variations: currentEditVariations.map(v => { const c = Object.assign({}, v); delete c.is_default; return c; }),

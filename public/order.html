@@ -989,6 +989,8 @@
           `</div><div class="font-black text-emerald-700">${u.cfg ? '₹' + tot : 'FREE'}</div></div>`;
       }).join('');
     }
+    // Free items that come with a menu item (Admin > Menu > Included free items)
+    function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
     function itemCard(item) {
       const inCart = cart.filter(i => i.id === item.id).reduce((s, c) => s + c.qty, 0);
       const lines = cart.map((c, i) => ({ c, i })).filter(x => x.c.id === item.id);
@@ -1012,6 +1014,7 @@
               <h3 class="font-bold text-gray-900 text-sm flex items-center gap-1.5">${vegIcon(item.food_type)}<span>${esc(item.name)}</span></h3>
               ${(() => { const o = offerFor(item.id); return o ? `<p class="inline-block ${offerUsedUp(o) ? 'bg-gray-100 text-gray-500 border-gray-200' : 'bg-rose-50 text-rose-600 border-rose-200'} border rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 ${offerUsedUp(o) ? offerUsedText(o) : `Buy ${o.buy} Get ${o.free} FREE${offerNote(o)}`}</p>` : ''; })()}
               <p class="text-emerald-600 font-black text-sm">${hasVars ? 'From ' : ''}₹${esc(startPrice)}</p>
+              ${includedOf(item) ? `<p class="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 Includes ${esc(includedOf(item))}</p>` : ''}
             </div>
           </div>
           <div class="shrink-0 flex flex-col items-end gap-1">

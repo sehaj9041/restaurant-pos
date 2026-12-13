@@ -507,13 +507,31 @@ async function menuSnapshot() {
   if (hit && hit.version === menuCache.version) return hit.data;
   const version = menuCache.version;
   const [menu, cats] = await Promise.all([
-    dbAllAsync('SELECT id, name, category, price, image, variations, status, food_type, is_visible, extra_categories FROM menu ORDER BY COALESCE(sort_order, 0), id', []),
+    dbAllAsync('SELECT id, name, category, price, image, variations, status, food_type, is_visible, extra_categories, included_items FROM menu ORDER BY COALESCE(sort_order, 0), id', []),
     dbAllAsync('SELECT name, is_visible, out_of_stock FROM categories', [])
   ]);
   const catRow = {}; cats.forEach(c => { catRow[String(c.name).trim()] = c; });
   const data = { menu, catRow };
   if (version === menuCache.version) menuCache.snap = { version, data };
   return data;
+}
+// Items that come with a free item (Admin > Menu > Included items, e.g. a dip): every such unit gets a Rs.0 "<name> (Included)" line, so the kitchen sees it and the bill lists it.
+// Rebuilt from scratch on every create / edit, so changing the quantity (or removing the item) keeps them in step.
+const INCLUDED_RE = /\s\(Included\)$/i;
+async function withIncludedLines(items) {
+  const list = (Array.isArray(items) ? items : []).filter(i => !(i && INCLUDED_RE.test(String(i.name || ''))));
+  const snap = await menuSnapshot();
+  const baseOf = n => { let x = String(n || '').trim().toLowerCase(); while (/\s*\([^()]*\)$/.test(x)) x = x.replace(/\s*\([^()]*\)$/, '').trim(); return x; };
+  const byId = new Map(snap.menu.map(m => [Number(m.id), m])), byName = new Map(snap.menu.map(m => [String(m.name).trim().toLowerCase(), m]));
+  const extra = new Map();
+  list.forEach(it => {
+    const m = (it && it.id && byId.get(Number(it.id))) || byName.get(baseOf(it && it.name));
+    if (!m) return;
+    const inc = parseJsonSafe(m.included_items, []);
+    if (!Array.isArray(inc)) return;
+    inc.forEach(n => { n = String(n || '').trim(); if (n) extra.set(n, (extra.get(n) || 0) + (Number(it.qty) || 1)); });
+  });
+  return list.concat([...extra].map(([n, qty]) => ({ name: n + ' (Included)', qty, price: 0, notes: '', is_exempt: 1 })));
 }
 // Add-on options built from menu items: one named item, or every item of a category (visible, in stock; same name only once). Price = menu price (lowest size if it has sizes).
 function pickMenuAddons(snap, itemName, category, excludeName) {
@@ -749,7 +767,7 @@ app.post('/api/menu', (req, res) => {
 
 app.put('/api/menu/:id', (req, res) => {
   const { name, category, price, stock, image, variations, assigned_addon_groups, is_exempt, is_visible,
-          description, tags, allergens, is_featured, send_to_kds, status, food_type, extra_categories } = req.body;
+          description, tags, allergens, is_featured, send_to_kds, status, food_type, extra_categories, included_items } = req.body;
   // Fields that are not sent stay as they are (the POS edit form only sends name/category/price/stock).
   const opt = v => (v === undefined ? null : v);
   const optJson = v => (v === undefined ? null : JSON.stringify(v || []));
@@ -762,10 +780,12 @@ app.put('/api/menu/:id', (req, res) => {
        is_featured = COALESCE(?, is_featured), send_to_kds = COALESCE(?, send_to_kds), status = COALESCE(?, status),
        food_type = CASE WHEN ? THEN ? ELSE food_type END,
        extra_categories = CASE WHEN ? THEN ? ELSE extra_categories END,
+       included_items = CASE WHEN ? THEN ? ELSE included_items END,
        updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [opt(name), opt(category), opt(price), opt(stock), opt(image), optJson(variations), optJson(assigned_addon_groups), optFlag(is_exempt), optFlag(is_visible),
      opt(description), optJson(tags), optJson(allergens), optFlag(is_featured), optFlag(send_to_kds), opt(status), food_type !== undefined, cleanFoodType(food_type),
-     extra_categories !== undefined, JSON.stringify(cleanExtraCats(extra_categories, category)), req.params.id],
+     extra_categories !== undefined, JSON.stringify(cleanExtraCats(extra_categories, category)),
+     included_items !== undefined, JSON.stringify((Array.isArray(included_items) ? included_items : []).map(n => String(n || '').trim().slice(0, 80)).filter(Boolean).slice(0, 5)), req.params.id],
     function (err) {
       if (err) return res.status(500).json({ error: err.message });
       res.json({ success: true });
@@ -1659,8 +1679,9 @@ app.get('/api/orders/history', (req, res) => {
   });
 });
 
-app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(req, res, next), (req, res) => {
+app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(req, res, next), async (req, res) => {
   const orderId = req.params.id;
+  if (Array.isArray(req.body.items)) { try { req.body.items = await withIncludedLines(req.body.items); } catch (e) { console.error('included items:', e.message); } }
   const { order_type, table_no, customer_name, customer_phone, items, subtotal, discount, gst, total, payment_mode, paid_amount } = req.body;
 
   db.get("SELECT total, paid_amount, payment_mode, status, discount, is_complimentary, customer_phone FROM orders WHERE id = ?", [orderId], (errGet, currentOrder) => {
@@ -2241,6 +2262,7 @@ const createOrderHandler = async (req, res) => {
 
     try {
       if (Array.isArray(items) && items.length > 0) {
+        try { items = await withIncludedLines(items); } catch (e) { console.error('included items:', e.message); }
         for (const item of items) {
           await new Promise((resolve) => {
             db.run(

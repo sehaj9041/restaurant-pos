@@ -625,6 +625,7 @@
               ${img ? `<img decoding="async" src="${esc(img)}" class="max-h-full max-w-full object-contain" onerror="this.onerror=null; this.replaceWith(Object.assign(document.createElement('span'),{className:'text-6xl',textContent:'🍔'}));">` : '<span class="text-6xl">🍔</span>'}
             </div>
             <h3 class="font-bold text-[15px] leading-tight mt-2 break-words line-clamp-2 ${na ? 'opacity-50' : ''}">${vegIcon(item.food_type)}${esc(item.name)}</h3>
+            ${includedOf(item) ? `<div class="text-[12px] font-bold text-emerald-700 leading-tight mt-0.5 line-clamp-2">&#127873; Includes ${esc(includedOf(item))}</div>` : ''}
             <div class="flex items-center justify-between gap-1 mt-auto pt-2">
               <span class="font-black text-[15px] ${na ? 'opacity-50' : ''}">${priceTag}</span>
               ${na ? '' : '<span class="add-fab" aria-hidden="true">+</span>'}
@@ -1006,6 +1007,8 @@
       const m = allKioskItems.find(i => i.name === addon.name);
       return vegIcon(addon.food_type || (m && m.food_type) || 'veg');
     }
+    // Free items that come with a menu item (Admin > Menu > Included free items)
+    function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
     function vegIcon(t) {
       var c = { veg: '#16a34a', nonveg: '#dc2626', egg: '#eab308' }[t];
       if (!c) return '';

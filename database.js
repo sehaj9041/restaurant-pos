@@ -157,6 +157,7 @@ pool.query(`
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_split TEXT;`).catch(() => {});
   await pool.query(`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS user_note TEXT DEFAULT '';`).catch(() => {});
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_note TEXT DEFAULT '';`).catch(() => {});
+  await pool.query(`ALTER TABLE menu ADD COLUMN IF NOT EXISTS included_items TEXT;`).catch(() => {});
   // Token numbers: one atomic counter per day, so two orders placed at the same moment can never get the same token (the old MAX+1 could).
   // The first call of a day continues after the highest token already used today.
   await pool.query(`CREATE TABLE IF NOT EXISTS token_counters (day DATE PRIMARY KEY, last INTEGER NOT NULL);`).catch((e) => console.error('[PG] token_counters:', e.message));
