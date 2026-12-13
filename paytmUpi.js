@@ -138,7 +138,8 @@ function register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, comp
       // Also revives an order the customer backed out of but still paid for.
       try {
         await dbAllAsync("UPDATE orders SET status = 'NEEDS_APPROVAL', payment_mode = 'UPI', paid_amount = total WHERE id = ? AND UPPER(status) IN ('HOLD', 'VOID') RETURNING id", [parked._web_order]);
-        await dbAllAsync("UPDATE upi_payments SET status = 'PAID', pos_order_id = ?, token_no = ?, paid_ms = ? WHERE id = ? RETURNING id", [parked._web_order, parked.token_no || null, Date.now(), row.id]);
+        const tk = await dbAllAsync("UPDATE orders SET token_no = COALESCE(token_no, next_token_no()) WHERE id = ? RETURNING token_no", [parked._web_order]); // token is handed out on payment (the hidden order has none)
+        await dbAllAsync("UPDATE upi_payments SET status = 'PAID', pos_order_id = ?, token_no = ?, paid_ms = ? WHERE id = ? RETURNING id", [parked._web_order, (tk[0] && tk[0].token_no) || parked.token_no || null, Date.now(), row.id]);
         console.log(`[UPI PAID] ${row.paytm_order_id} Rs.${row.amount} -> website order #${parked._web_order}`);
       } catch (e) {
         await dbAllAsync("UPDATE upi_payments SET status = 'ORDER_FAILED' WHERE id = ? RETURNING id", [row.id]);

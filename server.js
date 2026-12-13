@@ -1354,7 +1354,7 @@ app.post('/api/orders/:id/move-item', async (req, res) => {
       targetId = target.id;
     } else {
       const ins = await dbAllAsync(`INSERT INTO orders (order_type, table_no, status, payment_mode, subtotal, discount, gst, total, paid_amount, accepted_at, ready_at, token_no)
-        VALUES ('Dine-In', ?, ?, 'UNPAID', 0, 0, 0, 0, 0, ?, ?, COALESCE((SELECT MAX(token_no) FROM orders WHERE created_at::date = CURRENT_DATE), 0) + 1) RETURNING id`,
+        VALUES ('Dine-In', ?, ?, 'UNPAID', 0, 0, 0, 0, 0, ?, ?, next_token_no()) RETURNING id`,
         [toTable, src.status, src.accepted_at, src.ready_at]);
       targetId = ins[0].id;
     }
@@ -2192,9 +2192,10 @@ const createOrderHandler = async (req, res) => {
     status = 'RUNNING_TABLE';
   }
 
+  // A hidden pay-online order (HOLD) gets no token yet: if the customer never pays it would waste a number. razorpayPay.js / paytmUpi.js give it one when the payment is confirmed.
   const insertOrderQuery = `
     INSERT INTO orders (order_type, table_no, customer_name, customer_phone, status, payment_mode, subtotal, discount, gst, total, paid_amount, delivery_address, delivery_lat, delivery_lng, discount_reason, is_complimentary, coupon_code, points_redeemed, stamp_redeemed, source, via_app, customer_note, token_no)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT MAX(token_no) FROM orders WHERE created_at::date = CURRENT_DATE), 0) + 1)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${status === 'HOLD' ? 'NULL' : 'next_token_no()'})
     RETURNING id, token_no
   `;
 

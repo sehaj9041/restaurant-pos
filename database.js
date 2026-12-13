@@ -157,6 +157,13 @@ pool.query(`
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_split TEXT;`).catch(() => {});
   await pool.query(`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS user_note TEXT DEFAULT '';`).catch(() => {});
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_note TEXT DEFAULT '';`).catch(() => {});
+  // Token numbers: one atomic counter per day, so two orders placed at the same moment can never get the same token (the old MAX+1 could).
+  // The first call of a day continues after the highest token already used today.
+  await pool.query(`CREATE TABLE IF NOT EXISTS token_counters (day DATE PRIMARY KEY, last INTEGER NOT NULL);`).catch((e) => console.error('[PG] token_counters:', e.message));
+  await pool.query(`CREATE OR REPLACE FUNCTION next_token_no() RETURNS integer AS $$
+    INSERT INTO token_counters (day, last) VALUES (CURRENT_DATE, COALESCE((SELECT MAX(token_no) FROM orders WHERE created_at::date = CURRENT_DATE), 0) + 1)
+    ON CONFLICT (day) DO UPDATE SET last = token_counters.last + 1 RETURNING last;
+  $$ LANGUAGE sql;`).catch((e) => console.error('[PG] next_token_no:', e.message));
   await pool.query(`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS pack_flip INTEGER DEFAULT 0;`).catch(() => {});
   await pool.query(`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS is_exempt INTEGER DEFAULT 0;`).catch(() => {});
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_reason TEXT DEFAULT '';`).catch(() => {});

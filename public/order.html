@@ -584,7 +584,7 @@
           const finish = (fn, v) => { if (done) return; done = true; clearInterval(tm); clearTimeout(to); ov.classList.add('hidden'); fn(v); };
           const tm = setInterval(() => {
             fetch('/api/upi/status/' + encodeURIComponent(d.paytmOrderId)).then(r => r.json()).then(st => {
-              if (st && st.status === 'PAID') finish(resolve, { success: true, orderId: d.orderId, token_no: d.token_no, profile_token: d.profile_token });
+              if (st && st.status === 'PAID') finish(resolve, { success: true, orderId: d.orderId, token_no: st.token_no || d.token_no, profile_token: d.profile_token });
             }).catch(() => {});
           }, 2500);
           const to = setTimeout(() => {
@@ -594,7 +594,7 @@
           window.upiPayCancel = () => {
             fetch('/api/upi/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paytmOrderId: d.paytmOrderId }) })
               .then(r => r.json()).then(st => {
-                if (st && st.status === 'PAID') finish(resolve, { success: true, orderId: d.orderId, token_no: d.token_no, profile_token: d.profile_token });
+                if (st && st.status === 'PAID') finish(resolve, { success: true, orderId: d.orderId, token_no: st.token_no || d.token_no, profile_token: d.profile_token });
                 else finish(reject, new Error('Payment cancel ho gayi. Order place nahi hua.'));
               }).catch(() => finish(reject, new Error('Payment cancel ho gayi. Order place nahi hua.')));
           };

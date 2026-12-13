@@ -58,6 +58,9 @@ function register(app, { dbAllAsync, createOrderHandler, extraMarkPaid }) {
       await dbAllAsync(
         "UPDATE orders SET status = 'NEEDS_APPROVAL', payment_mode = ?, paid_amount = total WHERE id = ? RETURNING id",
         [mode, row.pos_order_id]);
+      // the token is handed out now (a hidden pay-online order has none until it is paid)
+      const tk = await dbAllAsync("UPDATE orders SET token_no = COALESCE(token_no, next_token_no()) WHERE id = ? RETURNING token_no", [row.pos_order_id]).catch(() => []);
+      if (tk[0] && tk[0].token_no != null) await dbAllAsync('UPDATE razorpay_payments SET token_no = ? WHERE id = ? RETURNING id', [tk[0].token_no, row.id]).catch(() => {});
       console.log(`[RAZORPAY PAID] ${rpOrderId} Rs.${row.amount} -> POS order #${row.pos_order_id}`);
     }
     return (await dbAllAsync('SELECT * FROM razorpay_payments WHERE rp_order_id = ?', [rpOrderId]))[0];
