@@ -1561,7 +1561,7 @@
       const fa = $('payFreeAdded'), sl = kioskPromo && kioskPromo.stampLine, fi = sl && ((kioskStamp && kioskStamp.free_items) || []).find(i => i.id === sl.id);
       fa.classList.toggle('hidden', !sl);
       if (sl) fa.innerHTML = (fi && fi.image ? '<img src="' + resolveImgPath(fi.image) + '" class="w-16 h-16 rounded-xl object-contain bg-white shrink-0" onerror="this.remove()">' : '<span class="text-4xl">&#127873;</span>') +
-        '<div><div class="text-base font-black">&#9989; FREE item added to your order!</div><div class="text-sm font-bold mt-0.5">' + sl.name.replace(/</g, '&lt;') + '</div></div>';
+        '<div><div class="text-base font-black">&#9989; FREE item added to your order!</div><div class="text-sm font-bold mt-0.5">' + sl.name.replace(/</g, '&lt;') + '</div>' + includedLineHtml(sl.id) + '</div>';
       const note = $('payTotalNote');
       note.classList.toggle('hidden', !kioskPromo);
       if (kioskPromo) note.innerText = 'Total ' + money(trayPayable()) + (promoDiscount() > 0 ? '  (you saved ' + money(promoDiscount()) + ')' : '') + (kioskPromo.stampLine ? '  \u2022  FREE ' + kioskPromo.stampLine.name.replace(' (FREE)', '') + ' added' : '');

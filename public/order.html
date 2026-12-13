@@ -983,7 +983,7 @@
     function freeUnitsHtml() {
       return freeUnits().map(u => {
         const tot = freeUnitAddonsTotal(u), can = itemHasAddons(u.rule.item_id);
-        return `<div class="flex justify-between items-center py-2 text-xs gap-2 bg-emerald-50 rounded-lg px-2 mt-1"><div class="min-w-0 flex-1"><div class="font-bold text-emerald-800">🎁 ${esc(u.rule.name)} (FREE)</div>` +
+        return `<div class="flex justify-between items-center py-2 text-xs gap-2 bg-emerald-50 rounded-lg px-2 mt-1"><div class="min-w-0 flex-1"><div class="font-bold text-emerald-800">🎁 ${esc(u.rule.name)} (FREE)</div>` + includedLineHtml(u.rule.item_id) +
           (u.cfg ? `<div class="text-[10px] font-bold text-emerald-700">+ ${esc(u.cfg.addons.map(a => a.name).join(', '))} (add-ons ke ₹${tot} aap dein)</div>` : '<div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div>') +
           (can ? `<div class="mt-0.5"><button onclick="customiseFreeUnit(${Number(u.rule.item_id)}, ${u.k})" class="text-[10px] font-black text-indigo-600 underline">✏️ Customise</button>${u.cfg ? ` <button onclick="clearFreeUnit(${Number(u.rule.item_id)}, ${u.k})" class="text-[10px] font-black text-gray-500 underline ml-2">Hatayein</button>` : ''}</div>` : '') +
           `</div><div class="font-black text-emerald-700">${u.cfg ? '₹' + tot : 'FREE'}</div></div>`;
@@ -1549,7 +1549,7 @@
       if (stampPick && !sItems.some(x => x.id === stampPick)) stampPick = 0;
       const pk = sItems.find(x => x.id === stampPick), fa = document.getElementById('cFreeAdded'); // the picked free item, shown right under the cart items
       fa.classList.toggle('hidden', !pk);
-      if (pk) fa.innerHTML = (pk.image ? `<img src="${esc(imgSrc(pk.image))}" class="w-12 h-12 rounded-lg object-contain bg-white shrink-0" onerror="this.style.display='none'">` : '<span class="text-3xl">🎁</span>') + `<div class="min-w-0"><div class="text-xs font-black text-emerald-800">✅ FREE item aapke order me add ho gaya</div><div class="text-sm font-black text-gray-900 leading-tight">${esc(pk.name)} <span class="text-emerald-600">— FREE</span></div></div>`;
+      if (pk) fa.innerHTML = (pk.image ? `<img src="${esc(imgSrc(pk.image))}" class="w-12 h-12 rounded-lg object-contain bg-white shrink-0" onerror="this.style.display='none'">` : '<span class="text-3xl">🎁</span>') + `<div class="min-w-0"><div class="text-xs font-black text-emerald-800">✅ FREE item aapke order me add ho gaya</div><div class="text-sm font-black text-gray-900 leading-tight">${esc(pk.name)} <span class="text-emerald-600">— FREE</span></div>${includedLineHtml(pk.id)}</div>`;
       document.getElementById('cStampBox').classList.toggle('hidden', !stampCk);
       if (stampCk) {
         const sel = document.getElementById('cStampSel');

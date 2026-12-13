@@ -337,7 +337,7 @@
   function offerFreeHtml() {
     return freeUnits().map(function (u) {
       var tot = freeUnitAddonsTotal(u), can = itemHasAddons(u.rule.item_id);
-      return '<div class="flex items-center justify-between gap-2 border-b pb-2 bg-emerald-50 rounded-lg px-2 py-1.5"><div class="min-w-0 flex-1"><div class="text-sm font-bold text-emerald-800">🎁 ' + esc(u.rule.name) + ' (FREE)</div>' +
+      return '<div class="flex items-center justify-between gap-2 border-b pb-2 bg-emerald-50 rounded-lg px-2 py-1.5"><div class="min-w-0 flex-1"><div class="text-sm font-bold text-emerald-800">🎁 ' + esc(u.rule.name) + ' (FREE)</div>' + includedLineHtml(u.rule.item_id) +
         (u.cfg ? '<div class="text-[10px] font-bold text-emerald-700">+ ' + esc(u.cfg.addons.map(function (a) { return a.name; }).join(', ')) + ' (add-ons ke ' + rs(tot) + ' aap dein)</div>' : '<div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div>') +
         (can ? '<div class="mt-0.5"><button onclick="customiseFreeUnit(' + Number(u.rule.item_id) + ', ' + u.k + ')" class="text-[11px] font-black text-indigo-600 underline">' + '✏️ Customise' + '</button>' + (u.cfg ? ' <button onclick="clearFreeUnit(' + Number(u.rule.item_id) + ', ' + u.k + ')" class="text-[11px] font-black text-gray-500 underline ml-2">Hatayein</button>' : '') + '</div>' : '') +
         '</div><div class="font-black text-emerald-700 text-sm">' + (u.cfg ? rs(tot) : 'FREE') + '</div></div>';
@@ -739,7 +739,7 @@
     if (fa) {
       fa.classList.toggle('hidden', !pk);
       if (pk) fa.innerHTML = '<div class="flex items-center gap-3 bg-emerald-50 border-2 border-emerald-300 rounded-xl px-3 py-2.5">' + (pk.image ? '<img src="' + esc(imgSrc(pk.image)) + '" class="w-12 h-12 rounded-lg object-contain bg-white shrink-0" onerror="this.style.display=\'none\'">' : '<span class="text-3xl">🎁</span>') +
-        '<div class="min-w-0"><div class="text-xs font-black text-emerald-800">✅ FREE item aapke order me add ho gaya</div><div class="text-sm font-black text-gray-900 leading-tight">' + esc(pk.name) + ' <span class="text-emerald-600">— FREE</span></div></div></div>';
+        '<div class="min-w-0"><div class="text-xs font-black text-emerald-800">✅ FREE item aapke order me add ho gaya</div><div class="text-sm font-black text-gray-900 leading-tight">' + esc(pk.name) + ' <span class="text-emerald-600">— FREE</span></div>' + includedLineHtml(pk.id) + '</div></div>';
     }
     if (off) off.innerHTML = (usePts ? '<span>Points discount (' + n + ' pts)</span><span>−' + rs(ptsOffer()) + '</span>' : '') + (stampPick ? '<span>Free item</span><span>FREE</span>' : '');
   }
