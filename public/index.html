@@ -4231,6 +4231,11 @@
       }
 
       var rowHTML = function(item, idx) {
+        // an included free item (saved as "<name> (Included)") is shown under its item like an add-on: no price, quantity or remove buttons (the server keeps it in step with the item)
+        if (/\s\(Included\)$/i.test(String(item.name || ''))) {
+          var incName = escCartText(String(item.name).replace(/\s\(Included\)$/i, ''));
+          return '<div class="pl-3 -mt-0.5 pb-1.5"><div class="border-l-2 border-emerald-300 pl-2 text-[11px] font-bold text-gray-600">+ ' + (item.qty > 1 ? item.qty + '× ' : '') + incName + ' <span class="text-[9px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1">INCLUDED</span></div></div>';
+        }
         var badge = item.locked ? (/READY|COMPLETED/i.test(item.order_status || '') ? '<span class="shrink-0 px-1 rounded text-[9px] font-black bg-emerald-100 text-emerald-700">Ready</span>' : '<span class="shrink-0 px-1 rounded text-[9px] font-black bg-amber-100 text-amber-700">Preparing</span>') : (editingActiveOrderId ? '<span class="shrink-0 px-1 rounded text-[9px] font-black bg-sky-100 text-sky-700">New</span>' : '');
         var iconBtn = function(cls, fn, label, title) { return '<button onclick="' + fn + '" title="' + title + '" class="px-1 rounded border text-[11px] font-bold leading-5 ' + cls + '">' + label + '</button>'; };
         var noteBtn = iconBtn(item.user_note ? 'bg-yellow-100 border-yellow-400 text-yellow-800' : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-100', 'editCartItemNote(' + idx + ')', '📝', 'Note');
@@ -4241,7 +4246,7 @@
               <span class="flex-1 min-w-0 font-bold text-gray-800 break-words leading-tight">${escCartText(item.name)}</span>
               <span class="font-black text-gray-900 shrink-0">₹${item.price * item.qty}</span>
             </div>
-            ${includedLineHtml(item.id)}
+            ${item.locked ? '' : includedLineHtml(item.id)}
             ${(item.addonImgs || []).length ? `<div class="flex gap-1 mt-1 flex-wrap">${item.addonImgs.map(a => `<img src="${escCartText(/^(https?:)?\//.test(a.image) ? a.image : '/uploads/' + a.image)}" title="${escCartText(a.name)}" class="w-8 h-8 rounded object-cover border" onerror="this.style.display='none'">`).join('')}</div>` : ''}
             <div class="flex items-center gap-1 mt-0.5">
               <div class="flex items-center border rounded bg-gray-50 shrink-0">
@@ -4274,7 +4279,7 @@
 
       var html = '';
       if (lockedRows.length) {
-        html += '<div class="mb-2"><div class="text-[10px] font-black uppercase text-gray-500 py-1">Already Ordered · ' + lockedRows.length + '</div><div class="bg-gray-50 rounded-lg px-2 divide-y divide-gray-100">' + lockedRows.join('') + '</div></div>';
+        html += '<div class="mb-2"><div class="text-[10px] font-black uppercase text-gray-500 py-1">Already Ordered · ' + posCart.filter(function(i) { return i.locked && !/\s\(Included\)$/i.test(String(i.name || '')); }).length + '</div><div class="bg-gray-50 rounded-lg px-2 divide-y divide-gray-100">' + lockedRows.join('') + '</div></div>';
         html += '<div class="text-[10px] font-black uppercase text-gray-500 py-1">New Items to Add</div>';
         if (!newRows.length) html += '<p class="text-gray-400 text-center py-6 italic text-xs">Pick items from the menu to add to this order.</p>';
       }
@@ -4518,6 +4523,23 @@
       }
       renderAndPrintReceipt(orderId, payload, calc);
     }
+    // Bill rows: an included free item (saved as "<name> (Included)", or worked out from the menu for a line that is not saved yet) is listed under its item like an add-on
+    function billItemsWithIncluded(items) {
+      var isInc = function(i) { return /\s\(Included\)$/i.test(String((i && i.name) || '')); };
+      var byName = {};
+      (typeof allMenuItems !== 'undefined' ? allMenuItems : []).forEach(function(m) { byName[String(m.name).trim().toLowerCase()] = m; });
+      var saved = items.some(isInc), out = [];
+      items.forEach(function(it, k) {
+        if (isInc(it)) { out.push(Object.assign({}, it, { name: String(it.name).replace(/\s\(Included\)$/i, ''), included_sub: true })); return; }
+        out.push(it);
+        if (saved) return;   // the order already has its included rows saved (shown above), nothing to work out
+        var x = String(it.name || '').trim().toLowerCase(), m = null;
+        for (var n = 0; n < 6 && x && !m; n++) { m = byName[x] || null; var y = x.replace(/\s*\([^()]*\)$/, '').trim(); if (y === x) break; x = y; }
+        var inc = []; try { inc = m ? JSON.parse(m.included_items || '[]') : []; } catch (e) {}
+        (Array.isArray(inc) ? inc : []).forEach(function(nm) { out.push({ name: nm, qty: it.qty, price: 0, included_sub: true }); });
+      });
+      return out;
+    }
     function renderAndPrintReceipt(orderId, payload, calc) {
       var rcptDeliveryCharge = (payload.items || []).filter(isDeliveryChargeLine).reduce(function(s, i) { return s + Number(i.price) * Number(i.qty); }, 0);
       var itemsRows = `
@@ -4526,7 +4548,8 @@
             <tr><th class="nm">Item</th><th class="q">Qty</th><th class="r">Rate</th><th class="a">Amount</th></tr>
           </thead>
           <tbody>
-            ${(payload.items || []).filter(function(i) { return !isDeliveryChargeLine(i); }).map(function(item) {
+            ${billItemsWithIncluded((payload.items || []).filter(function(i) { return !isDeliveryChargeLine(i); })).map(function(item) {
+              if (item.included_sub) return `<tr><td class="nm" colspan="4" style="padding-left:10px;font-size:0.9em;">+ ${item.qty > 1 ? item.qty + '× ' : ''}${item.name} (Included)</td></tr>`;
               return `<tr>
                 <td class="nm">${item.name}</td>
                 <td class="q">${item.qty}</td>

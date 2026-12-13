@@ -521,17 +521,31 @@ const INCLUDED_RE = /\s\(Included\)$/i;
 async function withIncludedLines(items) {
   const list = (Array.isArray(items) ? items : []).filter(i => !(i && INCLUDED_RE.test(String(i.name || ''))));
   const snap = await menuSnapshot();
-  const baseOf = n => { let x = String(n || '').trim().toLowerCase(); while (/\s*\([^()]*\)$/.test(x)) x = x.replace(/\s*\([^()]*\)$/, '').trim(); return x; };
   const byId = new Map(snap.menu.map(m => [Number(m.id), m])), byName = new Map(snap.menu.map(m => [String(m.name).trim().toLowerCase(), m]));
-  const extra = new Map();
+  // A line's name is "<menu name> (size)(add-ons)", and some menu names end in brackets themselves ("Nuggets(8 Pcs)"): try the full name first, then peel one trailing "(...)" at a time.
+  // The line's id is only trusted when that menu item's name starts the line's name: lines loaded back from an order (POS edit) carry the order_items row id, not the menu id.
+  const menuOf = it => {
+    let x = String((it && it.name) || '').trim().toLowerCase();
+    for (let n = 0; n < 6 && x; n++) {
+      if (byName.has(x)) return byName.get(x);
+      const y = x.replace(/\s*\([^()]*\)$/, '').trim();
+      if (y === x) break;
+      x = y;
+    }
+    const m = it && it.id ? byId.get(Number(it.id)) : null;
+    return m && String(it.name || '').trim().toLowerCase().startsWith(String(m.name).trim().toLowerCase()) ? m : null;
+  };
+  // each included item goes right after its own item (one line per parent), so the KDS / POS can show it under that item like an add-on
+  const out = [];
   list.forEach(it => {
-    const m = (it && it.id && byId.get(Number(it.id))) || byName.get(baseOf(it && it.name));
+    out.push(it);
+    const m = menuOf(it);
     if (!m) return;
     const inc = parseJsonSafe(m.included_items, []);
     if (!Array.isArray(inc)) return;
-    inc.forEach(n => { n = String(n || '').trim(); if (n) extra.set(n, (extra.get(n) || 0) + (Number(it.qty) || 1)); });
+    inc.forEach(n => { n = String(n || '').trim(); if (n) out.push({ name: n + ' (Included)', qty: Number(it.qty) || 1, price: 0, notes: '', is_exempt: 1 }); });
   });
-  return list.concat([...extra].map(([n, qty]) => ({ name: n + ' (Included)', qty, price: 0, notes: '', is_exempt: 1 })));
+  return out;
 }
 // Add-on options built from menu items: one named item, or every item of a category (visible, in stock; same name only once). Price = menu price (lowest size if it has sizes).
 function pickMenuAddons(snap, itemName, category, excludeName) {

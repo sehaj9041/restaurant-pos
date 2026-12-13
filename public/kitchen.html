@@ -989,8 +989,14 @@
         .catch(function(){});
     }
     // An item the kitchen already sent out: ticked, faded and struck-through, not clickable
+    // Included free items ("<name> (Included)", see server withIncludedLines) are shown under their item like add-ons
+    function isIncludedRow(item) { return /\s\(Included\)$/i.test(String((item && item.name) || '')); }
+    function includedBaseName(n) { return String(n || '').replace(/\s\(Included\)$/i, '').trim(); }
     function doneRowHtml(item, order) {
-      var addonsList = extractAddonsList(item);
+      if (isIncludedRow(item)) {
+        var dn = includedBaseName(item.name);
+        return `<div class="-mt-1 mb-1 ml-8 pl-2 border-l-2 border-emerald-300 select-none kot-addon-text font-semibold text-slate-600 line-through">+ ${Number(item.qty) > 1 ? item.qty + '× ' : ''}${addonVegIcon(dn)}${dn} <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1 no-underline">INCLUDED</span></div>`;
+      }      var addonsList = extractAddonsList(item);
       var base = (addonsList.length > 0 && !(item.addons && item.addons.length) ? splitNameAddons(item.name).base : (item.name || '')).trim() || (item.name || '').trim();
       return `
         <div class="border-b border-slate-100 pb-1.5 mb-1 select-none">
@@ -1129,6 +1135,20 @@
 
                 var addonsList = extractAddonsList(item);
                 var cleanBaseName = (addonsList.length > 0 && !(item.addons && item.addons.length) ? splitNameAddons(item.name).base : (item.name || '')).trim() || (item.name || '').trim();
+
+                // an included free item (e.g. a dip) is shown under its own item, like an add-on
+                if (isIncludedRow(item)) {
+                  var incName = includedBaseName(item.name);
+                  return `
+                    <div class="-mt-1 ml-8 pb-1 border-b border-slate-100">
+                      <div onclick="toggleItemReady(${order.id}, 'row_${idx}')" class="flex items-center gap-2 pl-2 border-l-2 border-emerald-300 cursor-pointer select-none ${isDone ? 'line-through text-slate-600' : 'text-slate-600 hover:text-slate-900'}">
+                        <div class="kot-sub-check-box rounded flex items-center justify-center border shrink-0 transition ${isDone ? 'bg-emerald-600 border-emerald-600 text-white text-[10px]' : 'border-slate-300 bg-white'}">${isDone ? '✓' : ''}</div>
+                        <span class="kot-addon-text font-semibold">+ ${Number(item.qty) > 1 ? item.qty + '× ' : ''}${addonVegIcon(incName)}${incName} <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1">INCLUDED</span></span>
+                        ${badgeTag ? `<span class="badge-alert kot-badge bg-rose-600 text-white font-black px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0 border border-rose-400">${badgeTag}</span>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }
 
                 return `
                   <div class="border-b border-slate-100 pb-1.5">
