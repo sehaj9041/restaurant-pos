@@ -81,7 +81,59 @@ function register(app, { dbAllAsync }) {
       FROM order_items oi JOIN s ON s.id = oi.order_id LEFT JOIN menu m ON m.name = ${BASE_ITEM}
       WHERE oi.name <> 'Delivery Charge' GROUP BY 1 ORDER BY SUM(oi.price * oi.qty) DESC`, [a, b]);
     const all = rows.reduce((t, r) => t + num(r.gross), 0);
-    return { rows: rows.map(r => ({ item: r.item, category: r.category || 'Uncategorised', qty: num(r.qty), orders: num(r.orders), gross: r2(r.gross), share: all ? r2(num(r.gross) * 100 / all) : 0 })) };
+
+    // Variation (size) wise. An order line is "<menu name> (<size>) (<add-ons>)", e.g. "Burger(Meal) (Pepsi(large), Golden Fries(medium))".
+    //  - direct sale: the first bracket counts as the size only when it is one of that menu item's own sizes (so add-ons are never mistaken for a size)
+    //  - sold inside a meal / as an add-on: every add-on that is a menu item (as "Pepsi(large)" = Pepsi + size Large, or a plain item name) counts once per unit of the line
+    const lines = await q(`${SALES} SELECT oi.order_id, oi.name, oi.qty, oi.price FROM order_items oi JOIN s ON s.id = oi.order_id WHERE oi.name <> 'Delivery Charge'`, [a, b]);
+    const menu = await q("SELECT name, category, variations FROM menu");
+    const norm = x => String(x || '').replace(/[ ​]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const items = menu.map(m => {
+      let v = []; try { v = JSON.parse(m.variations || '[]'); } catch (e) { v = []; }
+      v = (Array.isArray(v) ? v : []).map(x => String(x && x.name || '').trim()).filter(Boolean);
+      return { name: String(m.name), key: norm(m.name), category: m.category, sizes: new Map(v.map(n => [norm(n), n])) };
+    });
+    const byKey = new Map(items.map(m => [m.key, m]));
+    const longestFirst = items.slice().sort((x, y) => y.key.length - x.key.length);   // "Pizza Large" before "Pizza"
+    // top-level "( ... )" groups of the text after the menu name, and the comma separated parts of a group
+    const groupsOf = (t) => { const out = []; let d = 0, st = -1; for (let k = 0; k < t.length; k++) { const c = t[k]; if (c === '(') { if (d === 0) st = k + 1; d++; } else if (c === ')' && d > 0) { d--; if (d === 0) out.push(t.slice(st, k)); } } return out; };
+    const partsOf = (g) => { const out = []; let d = 0, cur = ''; for (const c of g) { if (c === '(') d++; else if (c === ')') d--; if (c === ',' && d === 0) { out.push(cur.trim()); cur = ''; } else cur += c; } out.push(cur.trim()); return out.filter(Boolean); };
+    const direct = new Map(), meal = new Map(), mealByItem = new Map();
+    const slot = (map, m, size) => { const k = m.name + '\u0001' + size; if (!map.has(k)) map.set(k, { m, size, qty: 0, gross: 0, orders: new Set() }); return map.get(k); };
+    lines.forEach(l => {
+      const full = norm(l.name), qty = num(l.qty);
+      const m = longestFirst.find(x => full === x.key || full.startsWith(x.key + ' ('));
+      if (!m) return;
+      const groups = groupsOf(full.slice(m.key.length));
+      let addonGroups = groups;
+      if (m.sizes.size) {
+        const first = groups.length ? groups[0].trim() : '';
+        const size = m.sizes.has(first) ? m.sizes.get(first) : '(size not noted)';
+        const e = slot(direct, m, size); e.qty += qty; e.gross += num(l.price) * qty; e.orders.add(l.order_id);
+        if (m.sizes.has(first)) addonGroups = groups.slice(1);
+      }
+      addonGroups.forEach(g => partsOf(g).forEach(part => {
+        let c = null, size = '';
+        if (byKey.has(part)) { c = byKey.get(part); size = c.sizes.size ? '(size not noted)' : ''; }
+        else { const mm = /^(.*?)\s*\(([^()]*)\)$/.exec(part); if (mm && byKey.has(mm[1].trim())) { const cc = byKey.get(mm[1].trim()); if (cc.sizes.has(mm[2].trim())) { c = cc; size = cc.sizes.get(mm[2].trim()); } } }
+        if (!c) return;
+        if (c.sizes.size) { const e = slot(meal, c, size); e.qty += qty; e.orders.add(l.order_id); }
+        mealByItem.set(c.name, (mealByItem.get(c.name) || 0) + qty);
+      }));
+    });
+    const keys = new Set([...direct.keys(), ...meal.keys()]);
+    const perItem = new Map();
+    keys.forEach(k => { const d = direct.get(k), ml = meal.get(k), m = (d || ml).m; perItem.set(m.name, (perItem.get(m.name) || 0) + (d ? d.qty : 0) + (ml ? ml.qty : 0)); });
+    const variations = [...keys].map(k => {
+      const d = direct.get(k), ml = meal.get(k), m = (d || ml).m, size = (d || ml).size, tot = (d ? d.qty : 0) + (ml ? ml.qty : 0);
+      const ords = new Set([...(d ? d.orders : []), ...(ml ? ml.orders : [])]);
+      return { item: m.name, category: m.category || 'Uncategorised', variation: size, qty: tot, direct_qty: d ? d.qty : 0, meal_qty: ml ? ml.qty : 0, orders: ords.size, gross: r2(d ? d.gross : 0), share: perItem.get(m.name) ? r2(tot * 100 / perItem.get(m.name)) : 0 };
+    }).sort((x, y) => (perItem.get(y.item) - perItem.get(x.item)) || x.item.localeCompare(y.item) || (y.qty - x.qty));
+    // dishes that were only sold inside meals / as add-ons still get a row in the item table
+    const have = new Set(rows.map(r => r.item));
+    const mainRows = rows.map(r => ({ item: r.item, category: r.category || 'Uncategorised', qty: num(r.qty), orders: num(r.orders), gross: r2(r.gross), share: all ? r2(num(r.gross) * 100 / all) : 0, meal_qty: mealByItem.get(r.item) || 0 }));
+    mealByItem.forEach((q2, name) => { if (!have.has(name)) { const m = byKey.get(norm(name)); mainRows.push({ item: name, category: (m && m.category) || 'Uncategorised', qty: 0, orders: 0, gross: 0, share: 0, meal_qty: q2 }); } });
+    return { rows: mainRows, variations };
   };
 
   // Veg / Non-Veg / Egg split: each order line is matched to the menu's food_type by item name (size / add-on text in the name is ignored)
