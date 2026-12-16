@@ -356,11 +356,22 @@ app.post('/api/open-drawer', triggerDrawerKick);
 // ================= CLOUD PRINT QUEUE FOR LOCAL POWERSHELL AGENT =================
 let cloudPrintQueue = [];
 
+// The kitchen printer's IP comes from the KDS settings and travels with the job, so changing it there is enough (the POS exe prints to job.printer_ip).
+// Only a private LAN address is accepted: the exe connects to it from the billing PC.
+const lanIp = (v) => {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(v || '').trim());
+  if (!m) return '';
+  const o = m.slice(1).map(Number);
+  if (o.some(x => x > 255)) return '';
+  return (o[0] === 10 || (o[0] === 172 && o[1] >= 16 && o[1] <= 31) || (o[0] === 192 && o[1] === 168)) ? o.join('.') : '';
+};
+const PRINT_JOB_TTL_MS = 10 * 60 * 1000;   // a token not printed within 10 minutes is dropped, so old tokens never come out of a printer hours later
 app.post('/api/print-ip', (req, res) => {
   const { order_id, table, qty, item_name, addons, time } = req.body;
   
   const newJob = {
     id: Date.now(),
+    printer_ip: lanIp(req.body.printer_ip),
     order_id: order_id,
     table: table || 'Dine-In',
     qty: qty || 1,
@@ -376,7 +387,9 @@ app.post('/api/print-ip', (req, res) => {
 
 app.get('/api/print/pending-queue', (req, res) => {
   // A job goes to ONE poller (the POS exe or the old printer agent, whichever asks first); if it is not acknowledged within 60s it is offered again (print failed)
-  const now = Date.now(), jobs = cloudPrintQueue.filter(j => !j.claimedAt || now - j.claimedAt > 60000);
+  const now = Date.now();
+  cloudPrintQueue = cloudPrintQueue.filter(j => now - j.id < PRINT_JOB_TTL_MS);
+  const jobs = cloudPrintQueue.filter(j => !j.claimedAt || now - j.claimedAt > 60000);
   jobs.forEach(j => { j.claimedAt = now; });
   res.json({ success: true, jobs });
 });

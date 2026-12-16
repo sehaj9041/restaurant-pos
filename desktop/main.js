@@ -213,13 +213,21 @@ function kitchenPayload(job) {
   }
   return Buffer.from(out, 'latin1');
 }
-function sendToKitchen(buf) {
+// the printer IP set in the KDS settings arrives with each job (private LAN addresses only); the config.json value is the fallback
+const lanIp = (v) => {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(v || '').trim());
+  if (!m) return '';
+  const o = m.slice(1).map(Number);
+  if (o.some((x) => x > 255)) return '';
+  return (o[0] === 10 || (o[0] === 172 && o[1] >= 16 && o[1] <= 31) || (o[0] === 192 && o[1] === 168)) ? o.join('.') : '';
+};
+function sendToKitchen(buf, ip) {
   return new Promise((resolve, reject) => {
     const s = new net.Socket(); let done = false;
     const end = (err) => { if (done) return; done = true; s.destroy(); err ? reject(err) : resolve(); };
     s.setTimeout(5000, () => end(new Error('kitchen printer timeout')));
     s.on('error', end);
-    s.connect(cfg.kitchenPrinterPort, cfg.kitchenPrinterIP, () => s.write(buf, () => end()));
+    s.connect(cfg.kitchenPrinterPort, ip || cfg.kitchenPrinterIP, () => s.write(buf, () => end()));
   });
 }
 async function pollKitchen() {
@@ -232,9 +240,10 @@ async function pollKitchen() {
       const key = String(job.id);
       if (processed.has(key)) continue;
       try {
-        await sendToKitchen(kitchenPayload(job));
+        const ip = lanIp(job.printer_ip) || cfg.kitchenPrinterIP;
+        await sendToKitchen(kitchenPayload(job), ip);
         processed.add(key); fs.appendFileSync(historyFile(), key + '\r\n');
-        log('kitchen printed order', job.order_id);
+        log('kitchen printed order', job.order_id, 'on', ip);
         fetch(base + '/api/print/acknowledge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobId: job.id, id: job.id }) }).catch(() => {});
       } catch (e) { log('kitchen print error', e.message); }
     }
