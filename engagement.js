@@ -917,6 +917,22 @@ else location.replace(isA?(a||o):o);
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // The order behind a review (owner screen): what was ordered, how it was paid and how long the kitchen took
+  app.get('/api/feedback-admin/order/:orderId', async (req, res) => {
+    try {
+      const id = Math.floor(num(req.params.orderId));
+      if (!(id > 0)) return res.status(400).json({ error: 'Order galat hai' });
+      const o = (await dbAllAsync(`SELECT id, token_no, order_type, table_no, source, via_app, status, customer_name, customer_phone, delivery_address, payment_mode, split_details,
+          subtotal, discount, discount_reason, gst, total, paid_amount, TO_CHAR(created_at, 'DD Mon YYYY, HH12:MI AM') AS created,
+          ROUND(EXTRACT(EPOCH FROM (accepted_at - created_at)) / 60) AS accept_min, ROUND(EXTRACT(EPOCH FROM (ready_at - COALESCE(accepted_at, created_at))) / 60) AS kitchen_min
+        FROM orders WHERE id = ?`, [id]))[0];
+      if (!o) return res.status(404).json({ error: 'Order nahi mila (purana ho sakta hai)' });
+      const items = await dbAllAsync('SELECT name, qty, price, user_note FROM order_items WHERE order_id = ? ORDER BY id', [id]);
+      const orders = (await dbAllAsync("SELECT COUNT(*)::int AS n FROM orders WHERE customer_phone = ? AND customer_phone <> '' AND UPPER(status) NOT IN ('VOID', 'MERGED', 'HOLD')", [o.customer_phone || '']))[0];
+      res.json(Object.assign({}, o, { items, customer_orders: orders ? orders.n : 0 }));
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   app.put('/api/feedback-admin/google-url', async (req, res) => {
     const url = String(req.body.url || '').trim();
     if (url && !/^https:\/\//i.test(url)) return res.status(400).json({ error: 'Link https:// se shuru hona chahiye' });

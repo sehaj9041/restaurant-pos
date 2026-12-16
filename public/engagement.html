@@ -531,12 +531,44 @@
       var items = feedback.items.filter(function(f) { return !$('fLow').checked || f.rating <= 2; });
       $('fList').innerHTML = items.length ? items.map(function(f) {
         var when = new Date(f.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-        return '<div class="bg-white rounded-xl border ' + (f.rating <= 2 ? 'border-rose-300 bg-rose-50/40' : 'border-gray-200') + ' p-3 shadow-sm">' +
+        return '<div onclick="showFeedbackOrder(' + Number(f.order_id) + ', ' + f.id + ')" title="Order ki poori detail dekhein" class="cursor-pointer hover:shadow-md transition bg-white rounded-xl border ' + (f.rating <= 2 ? 'border-rose-300 bg-rose-50/40' : 'border-gray-200') + ' p-3 shadow-sm">' +
           '<div class="flex justify-between items-center text-sm"><div>' + stars(f.rating) + ' <span class="font-bold ml-2">Token #' + esc(f.token_no) + '</span>' +
           (f.customer_name ? ' · ' + esc(f.customer_name) : '') + (f.customer_phone ? ' · <span class="font-mono text-xs">' + esc(f.customer_phone) + '</span>' : '') + '</div>' +
           '<span class="text-[11px] text-gray-400">' + when + '</span></div>' +
           (f.comment ? '<p class="text-sm text-gray-700 mt-1.5">' + esc(f.comment) + '</p>' : '') + '</div>';
       }).join('') : '<div class="bg-white rounded-xl p-6 text-center text-gray-400 border">Koi feedback nahi</div>';
+    }
+    // Click a review: the full order behind it (items, payment, kitchen time)
+    function showFeedbackOrder(orderId, fbId) {
+      var f = (feedback && feedback.items || []).find(function(x) { return x.id === fbId; }) || {};
+      var old = $('fbOrderModal'); if (old) old.remove();
+      var el = document.createElement('div');
+      el.id = 'fbOrderModal'; el.className = 'fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4';
+      el.innerHTML = '<div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl"><div class="p-6 text-center text-gray-400 font-bold">Loading...</div></div>';
+      el.addEventListener('click', function(e) { if (e.target === el) el.remove(); });
+      document.body.appendChild(el);
+      var box = el.firstChild;
+      var rs = function(n) { return '₹' + (Math.round((Number(n) || 0) * 100) / 100); };
+      var line = function(l, v, cls) { return '<div class="flex justify-between gap-3 py-0.5 text-sm"><span class="text-gray-500">' + esc(l) + '</span><span class="font-bold text-right ' + (cls || '') + '">' + v + '</span></div>'; };
+      api('/api/feedback-admin/order/' + orderId).then(function(o) {
+        var src = o.via_app ? 'App' : (/^ONLINE$/i.test(o.source) ? 'Website' : (/TABLE_QR/i.test(o.source) ? 'Table QR' : (/KIOSK/i.test(o.source) ? 'Kiosk' : 'Counter (POS)')));
+        var split = []; try { split = JSON.parse(o.split_details || '[]'); } catch (e) {}
+        var pay = String(o.payment_mode || '').toUpperCase();
+        var rows = (o.items || []).filter(function(i) { return i.name !== 'Delivery Charge'; }).map(function(i) {
+          if (/\s\(Included\)$/i.test(i.name)) return '<div class="pl-5 text-xs text-gray-500">+ ' + (i.qty > 1 ? i.qty + '× ' : '') + esc(String(i.name).replace(/\s\(Included\)$/i, '')) + ' <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1">Included</span></div>';
+          return '<div class="flex justify-between gap-3 py-1 text-sm border-b border-gray-50"><span class="font-semibold">' + esc(i.name) + '<span class="text-gray-400"> × ' + esc(i.qty) + '</span>' + (i.user_note ? '<div class="text-xs text-amber-800">📝 ' + esc(i.user_note) + '</div>' : '') + '</span><span class="font-bold">' + rs(i.price * i.qty) + '</span></div>';
+        }).join('');
+        var del = (o.items || []).filter(function(i) { return i.name === 'Delivery Charge'; }).reduce(function(t, i) { return t + i.price * i.qty; }, 0);
+        box.innerHTML = '<div class="px-5 py-3 bg-gray-900 text-white flex justify-between items-center rounded-t-2xl"><div><div class="text-xs opacity-70">' + esc(src) + ' • ' + esc(o.order_type || '') + (o.table_no && !/^(takeaway|delivery|WEB-)/i.test(o.table_no) ? ' • ' + esc(o.table_no) : '') + '</div><div class="text-xl font-black">Token #' + esc(o.token_no || o.id) + '</div></div><button class="text-2xl font-black px-2" id="fbOrderX">×</button></div>' +
+          '<div class="p-5 space-y-3"><div class="rounded-xl bg-gray-50 border p-3"><div>' + stars(f.rating || 0) + ' <span class="text-xs text-gray-400">' + esc(o.created) + '</span></div>' + (f.comment ? '<p class="text-sm mt-1">' + esc(f.comment) + '</p>' : '') + '</div>' +
+          '<div class="text-sm"><b>' + esc(o.customer_name || 'Walk-in') + '</b> <span class="font-mono text-xs text-gray-500">' + esc(o.customer_phone || '') + '</span>' + (o.customer_orders ? '<div class="text-xs text-gray-400">Is number ke total ' + o.customer_orders + ' orders</div>' : '') + (o.delivery_address ? '<div class="text-xs text-gray-500 mt-1">📍 ' + esc(o.delivery_address) + '</div>' : '') + '</div>' +
+          '<div>' + (rows || '<div class="text-sm text-gray-400">Items nahi mile</div>') + '</div>' +
+          '<div class="border-t pt-2">' + line('Subtotal', rs(o.subtotal)) + (Number(o.discount) > 0 ? line('Discount' + (o.discount_reason ? ' (' + o.discount_reason + ')' : ''), '-' + rs(o.discount)) : '') + (del > 0 ? line('Delivery', rs(del)) : '') + line('GST', rs(o.gst)) + line('Total', rs(o.total), 'text-lg') + '</div>' +
+          '<div class="border-t pt-2">' + line('Payment', esc(pay === 'RAZORPAY' ? 'ONLINE' : pay) + (Number(o.paid_amount) >= Number(o.total) && Number(o.total) > 0 ? ' ✓' : '')) +
+            (split.length ? split.map(function(r) { return line(r.mode, rs(r.amount)); }).join('') : '') + line('Status', esc(o.status || '')) +
+            (o.accept_min != null ? line('Accept hone me', o.accept_min + ' min') : '') + (o.kitchen_min != null ? line('Kitchen time', o.kitchen_min + ' min', o.kitchen_min > 15 ? 'text-rose-600' : '') : '') + '</div></div>';
+        box.querySelector('#fbOrderX').onclick = function() { el.remove(); };
+      }).catch(function(e) { box.innerHTML = '<div class="p-6 text-center text-rose-600 font-bold">' + esc(e.message || 'Order nahi khul paaya') + '</div><button class="w-full py-3 font-black text-sm border-t">Close</button>'; box.querySelector('button').onclick = function() { el.remove(); }; });
     }
     function saveGoogle() {
       api('/api/feedback-admin/google-url', 'PUT', { url: $('gUrl').value }).then(function() { (window.uiAlert || window.alert)('Saved'); }).catch(fail);
