@@ -2947,6 +2947,7 @@
                   <button onclick="actionPrintReceiptFromHistory(${o.id})" class="border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 px-2 py-1 rounded-lg text-[11px] font-bold shadow-2xs transition">
                     Receipt
                   </button>
+                  ${/^[6-9]\d{9}$/.test(String(o.customer_phone || '').replace(/\D/g, '').slice(-10)) ? `<button onclick="sendWhatsAppBill(${o.id})" title="Bill + feedback link WhatsApp pe bhejein" class="border border-green-200 bg-green-50 hover:bg-green-100 text-green-700 px-2 py-1 rounded-lg text-[11px] font-bold shadow-2xs transition">WhatsApp</button>` : ''}
                   ${canChangePayment(o) ? `<button onclick="openChangePay(${o.id})" class="border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 px-2 py-1 rounded-lg text-[11px] font-bold shadow-2xs transition">Payment</button>` : ''}
                   <button onclick="actionCancelOrder(${o.id}, true)" class="border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 px-2 py-1 rounded-lg text-[11px] font-bold shadow-2xs transition">
                     Cancel
@@ -2959,6 +2960,17 @@
       }).join('');
     }
 
+    // E-bill + feedback link on WhatsApp (needs the approved template, see whatsappBill.js)
+    function sendWhatsAppBill(orderId) {
+      var o = settledHistoryOrders.find(function(x) { return x.id === orderId; });
+      Promise.resolve(uiConfirm('Token ' + (o ? tokenLabel(o) : '') + ' ka bill WhatsApp pe bhejein?\n' + (o ? o.customer_phone : ''))).then(function(yes) {
+        if (!yes) return;
+        fetch('/api/orders/' + orderId + '/whatsapp-bill', { method: 'POST' })
+          .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.error || 'Nahi gaya'); }); })
+          .then(function() { uiAlert('Bill WhatsApp pe bhej diya ✓'); })
+          .catch(function(e) { uiAlert(e.message); });
+      });
+    }
     // ---- Fix the payment mode of a settled order: only today's orders, never Razorpay / online-paid ones (the server checks both again) ----
     function canChangePayment(o) {
       var m = String(o.payment_mode || '').toUpperCase();

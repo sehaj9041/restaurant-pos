@@ -1024,6 +1024,7 @@ app.post('/api/orders/:id/approve', (req, res) => {
       (err2) => {
         if (err2) return res.status(500).json({ error: err2.message });
         console.log(`[ORDER APPROVED] Order #${orderId} accepted with table/queue '${newTableNo}'.`);
+        if (app.locals.waBillAuto) app.locals.waBillAuto(Number(orderId));   // paid website orders: bill + feedback link on WhatsApp (Settings > WhatsApp bill)
         // Table QR orders: if the table already has a running bill, add these items to it instead of a second order
         if (newTableNo && !/delivery|takeaway|pickup/i.test(type)) {
           const fake = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json: (d) => res.status(fake.statusCode).json(d) };
@@ -2299,6 +2300,7 @@ const createOrderHandler = async (req, res) => {
       }
 
       console.log(`[ORDER CREATED] Order #${orderId} placed with status ${status}, mode ${finalPaymentMode}, and paid amount ${initialPaid}.`);
+      if (req.autoAccept && app.locals.waBillAuto) app.locals.waBillAuto(orderId);   // kiosk order already paid by UPI
       // First online order of this phone creates the customer profile; the token is only handed out once.
       let profileToken = null;
       if (isOnlineOrder || req.tableQr) {
@@ -2821,6 +2823,7 @@ async function saveSettingsConfig(patch) {
   await dbAllAsync(`INSERT INTO settings (id, config) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET config = excluded.config RETURNING id`, [JSON.stringify(cfg)]);
 }
 engagement = require('./engagement').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, discountPasswordOk, isAppRequest });
+require('./whatsappBill').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feedbackInfo: (id) => engagement.feedbackInfo(id) }); // e-bill + feedback on WhatsApp (see whatsappBill.js)
 require('./pushNotify').register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatus: (phone) => engagement.stampStatusAll(phone), getSettingsConfig, saveSettingsConfig });
 require('./paytmUpi').register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, computeDiscount: (a) => engagement.computeDiscount(a), discountPasswordOk }); require('./razorpayPay').register(app, { dbAllAsync, createOrderHandler, extraMarkPaid: tableQrApi.markBillPaid });
 // Purane link (jaise TadkaTech ki installed home-screen app ka /vishal_foodiez/... ya /menu) par "Cannot GET" ki jagah customer menu kholo.
