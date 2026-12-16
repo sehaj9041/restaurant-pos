@@ -4434,6 +4434,7 @@
         }).then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(d){
           payload.token_no = d && d.token_no;
           saveSplitBreakdown(saveOrderId, upiHook ? upiHook.full : null, payload);
+          if (paymentCollectedNow || finalPaymentMode === 'DUE') showOrderDonePopup(saveOrderId, payload, calc, { printBill: printBill });
           if (paymentCollectedNow && (printBill || ebillOn()) && approvalBillPrintedFor !== saveOrderId) dispatchDirectPrintReceipt(saveOrderId, payload, calc, !printBill);
           if (!mergeTable) return;
           return fetch('/api/orders/' + saveOrderId + '/assign-table', {
@@ -4454,6 +4455,7 @@
         .then(function(data) {
           payload.token_no = data.token_no;
           saveSplitBreakdown(data.orderId, upiHook ? upiHook.full : null, payload);
+          if (paymentCollectedNow || finalPaymentMode === 'DUE') showOrderDonePopup(data.orderId, payload, calc, { printBill: printBill });
           if (paymentCollectedNow && (printBill || ebillOn())) dispatchDirectPrintReceipt(data.orderId, payload, calc, !printBill);
           return collectDeferredUpi(upiHook, data.orderId, payload, calc, printBill);
         })
@@ -4475,6 +4477,7 @@
         var later = ((printBill || ebillOn()) && hook.parts.length === 1) ? function() { dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill); } : null;
         if (!(await collectUpi(hook.parts[i].amount, hook.parts[i].label + ' • #' + orderId, { order_id: orderId }, later))) { allPaid = false; break; }
       }
+      if (allPaid) showOrderDonePopup(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split || payload.split_details }), calc, { printBill: printBill });   // the QR part is paid now
       if (allPaid && (printBill || ebillOn())) {
         dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill);
       }
@@ -4532,6 +4535,56 @@
       if (!/^[6-9]\d{9}$/.test(ph)) return false;
       if (src === 'KIOSK' && wa.kiosk) return true;   // the server sends the kiosk e-bill itself
       return ph;
+    }
+    // ---- After a payment is taken (Place Order + Print / No Print): a 10 second summary of THIS order for the cashier: token, total, how it was paid, cash to give back, bill status ----
+    var orderDoneTimer = null;
+    function showOrderDonePopup(orderId, payload, calc, opt) {
+      try {
+        opt = opt || {};
+        var known = (allActiveOrders || []).find(function(x) { return Number(x.id) === Number(orderId); }) || {};
+        var tok = payload.token_no || known.token_no || orderId;
+        var total = Number(payload.total) || Number(calc && calc.grandTotal) || 0;
+        var mode = String(payload.payment_mode || '').toUpperCase();
+        var money = function(n) { return '₹' + (Math.round((Number(n) || 0) * 100) / 100); };
+        var row = function(l, v, cls) { return '<div class="flex justify-between gap-3 py-1 text-sm"><span class="text-gray-500 font-bold">' + billEsc(l) + '</span><span class="font-black text-gray-900 text-right ' + (cls || '') + '">' + v + '</span></div>'; };
+        var rows = row('Order total', money(total), 'text-xl');
+        var split = Array.isArray(payload.split_details) ? payload.split_details.filter(function(r) { return Number(r.amount) > 0; }) : [];
+        var recv = Number(payload.cash_received) || 0, chg = Number(payload.cash_change) || 0;
+        if (payload.previously_paid > 0) rows += row('Pehle se paid', money(payload.previously_paid));
+        if (mode === 'SPLIT' || (mode === 'DUE' && split.length)) {
+          split.forEach(function(r) { rows += row(r.mode === 'DUE' ? 'Due (khata)' : r.mode, money(r.amount), r.mode === 'DUE' ? 'text-rose-600' : ''); });
+          if (recv > 0) rows += row('Cash received', money(recv));
+        } else if (mode === 'CASH') {
+          rows += row('Payment', 'CASH');
+          if (recv > 0) rows += row('Cash received', money(recv));
+        } else if (mode === 'DUE') {
+          rows += row('Payment', 'DUE (khata)', 'text-rose-600') + row('Due amount', money(payload.payable_now != null ? payload.payable_now : total), 'text-rose-600');
+        } else if (mode) {
+          rows += row('Payment', billEsc(mode === 'RAZORPAY' ? 'ONLINE' : mode));
+        }
+        var change = chg > 0 ? '<div class="mt-2 rounded-xl bg-amber-100 border-2 border-amber-400 text-center py-2"><div class="text-[11px] font-black uppercase text-amber-800">Wapis dein (change)</div><div class="text-3xl font-black text-amber-900">' + money(chg) + '</div></div>' : '';
+        var eb = ebillInsteadOfPrint(orderId, payload), noPrint = opt.printBill === false;
+        var bill = eb ? '📲 E-bill WhatsApp pe bheja ja raha hai' : (noPrint ? '🚫 Bill print nahi kiya' : '🖨 Bill print ho raha hai');
+        var who = [payload.customer_name, payload.customer_phone].filter(Boolean).join(' • ');
+        var where = [payload.order_type, payload.order_type === 'Dine-In' && payload.table_no ? payload.table_no : ''].filter(Boolean).join(' • ');
+        var old = document.getElementById('orderDonePopup'); if (old) old.remove();
+        clearTimeout(orderDoneTimer);
+        var el = document.createElement('div');
+        el.id = 'orderDonePopup';
+        el.className = 'fixed inset-0 z-[98] bg-black/40 flex items-center justify-center p-4';
+        el.innerHTML = '<style>@keyframes odpBar{from{width:100%}to{width:0}}</style><div class="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">' +
+          '<div class="bg-emerald-600 text-white px-4 py-3 flex items-center justify-between"><div><div class="text-[11px] font-black uppercase tracking-wide opacity-90">✅ Order ho gaya</div><div class="text-2xl font-black leading-tight">Token ' + billEsc(String(tok).padStart(3, '0')) + '</div></div>' +
+          '<div class="text-right text-[11px] font-bold opacity-90">' + billEsc(where) + '<br>#' + billEsc(orderId) + '</div></div>' +
+          '<div class="px-4 py-3 divide-y divide-gray-100">' + rows + '</div>' + (change ? '<div class="px-4 pb-1">' + change + '</div>' : '') +
+          '<div class="px-4 py-2 text-xs font-bold text-gray-600">' + billEsc(bill) + (who ? '<br><span class="text-gray-400">' + billEsc(who) + '</span>' : '') + '</div>' +
+          '<div class="h-1.5 bg-gray-100"><div style="height:100%;background:#059669;animation:odpBar 10s linear forwards"></div></div>' +
+          '<button class="w-full py-3 font-black text-sm text-emerald-700 hover:bg-emerald-50">OK</button></div>';
+        var close = function() { clearTimeout(orderDoneTimer); if (el.parentNode) el.remove(); };
+        el.querySelector('button').onclick = close;
+        el.addEventListener('click', function(e) { if (e.target === el) close(); });
+        document.body.appendChild(el);
+        orderDoneTimer = setTimeout(close, 10000);
+      } catch (e) { console.warn('order popup:', e); }
     }
     function ebillOn() { return !!(billCfg && billCfg.wa && billCfg.wa.pos); }
     // noPrint: "Place Order (No Print)" was pressed: only the e-bill goes out (when there is a number), never a print
