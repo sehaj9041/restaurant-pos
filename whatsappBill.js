@@ -3,7 +3,8 @@
 //   POST /api/orders/:id/whatsapp-bill  staff button on the POS (History)
 // Env: WHATSAPP_TOKEN + WHATSAPP_PHONE_ID (same as the OTP), WHATSAPP_BILL_TEMPLATE (approved template name), WHATSAPP_BILL_LANG (default en).
 // Template (Utility): body "{{1}}" name, "{{2}}" token, "{{3}}" amount; URL button 1 = https://<site>/b/{{1}}, URL button 2 = https://<site>/f/{{1}}.
-// Settings > WhatsApp bill > auto: paid website / kiosk orders are sent by themselves once (orders.wa_bill_at remembers it).
+// Settings > WhatsApp Bill + Feedback: "auto" = paid website / table-QR / kiosk orders are sent by themselves once (orders.wa_bill_at remembers it);
+// "kiosk" = the kiosk does not print a bill, it sends the e-bill (kiosk.html skips the print when the customer gave a number).
 const crypto = require('crypto');
 
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,9 +56,12 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
   app.locals.waBillAuto = async (orderId) => {
     try {
       const wb = (await getSettingsConfig()).whatsapp_bill || {};
-      if (!wb.auto || !process.env.WHATSAPP_BILL_TEMPLATE) return;
-      const o = (await dbAllAsync('SELECT total, paid_amount FROM orders WHERE id = ?', [orderId]))[0];
+      if (!(wb.auto || wb.kiosk) || !process.env.WHATSAPP_BILL_TEMPLATE) return;
+      const o = (await dbAllAsync('SELECT total, paid_amount, source FROM orders WHERE id = ?', [orderId]))[0];
       if (!o || !(Number(o.total) > 0) || Number(o.paid_amount) < Number(o.total)) return;
+      // auto = paid website / table-QR / kiosk orders; kiosk = the kiosk sends only an e-bill (no print), so kiosk orders always get one. Counter (POS) orders are never sent by themselves.
+      const src = String(o.source || '').toUpperCase();
+      if (!((wb.auto && ['ONLINE', 'TABLE_QR', 'KIOSK'].includes(src)) || (wb.kiosk && src === 'KIOSK'))) return;
       if (await sendBill(orderId, { auto: true })) console.log(`[WA BILL] order #${orderId} sent`);
     } catch (e) { console.error('[WA BILL] auto send failed for #' + orderId + ':', e.message); }
   };

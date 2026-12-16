@@ -26,6 +26,7 @@ app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
     clearMenuCache();
     res.on('finish', clearMenuCache);
+    if (app.locals.pushWake) app.locals.pushWake();   // customer push poller sleeps when no website order is being tracked; any write wakes it (pushNotify.js)
   }
   next();
 });
@@ -1754,6 +1755,7 @@ app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(
       [order_type, putTableNo, customer_name || '', customer_phone || '', subtotal, putComp ? subtotal : putDiscount, putComp ? 0 : (gst || 0), finalTotal, finalMode, status, finalPaid, (putComp || putDiscount > 0) ? putReason : '', putComp ? 1 : 0, orderId],
       async (err) => {
         if (err) return res.status(500).json({ error: err.message });
+        if (app.locals.waBillAuto) app.locals.waBillAuto(Number(orderId));   // a kiosk / website order paid at the counter: e-bill on WhatsApp once it is fully paid
         // New items / more qty sent to the kitchen: the KOT timer on the KDS starts again
         if (hasNewItems && status === 'RUNNING_TABLE') await dbAllAsync('UPDATE orders SET kds_at = CURRENT_TIMESTAMP WHERE id = ? RETURNING id', [orderId]).catch(() => {});
 

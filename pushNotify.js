@@ -119,7 +119,6 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
       personal: { enabled: !!p.enabled, time: cleanTime(p.time, '17:30'), inactive_days: cleanInt(p.inactive_days, 1, 90, 7), cooldown_days: cleanInt(p.cooldown_days, 1, 30, 3) }
     };
   }
-  const clock = async () => (await dbAllAsync("SELECT TO_CHAR(NOW(), 'HH24:MI') AS hm, EXTRACT(DOW FROM NOW())::int AS dow, TO_CHAR(NOW(), 'YYYY-MM-DD') AS d", []))[0];
   async function tokenMap() {
     const map = {};
     (await dbAllAsync('SELECT phone, token FROM push_tokens', [])).forEach(r => { (map[r.phone] = map[r.phone] || []).push(r.token); });
@@ -171,10 +170,20 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
     const r = await dbAllAsync(`INSERT INTO push_runs (kind, run_date) VALUES (?, ?) ON CONFLICT (kind) DO UPDATE SET run_date = excluded.run_date, result = NULL WHERE push_runs.run_date <> excluded.run_date RETURNING kind`, [kind, d]);
     return r.length > 0;
   }
+  // The promo tick runs every minute: it must not touch the database (Neon sleeps after 5 idle minutes) unless a send is actually due.
+  // So the settings are cached in memory (dropped when the owner saves them) and the clock is read in JS, not with a query.
+  let promoCache = null;
+  const localClock = () => {
+    const now = new Date(), tz = { timeZone: 'Asia/Kolkata' };
+    const dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(now.toLocaleDateString('en-US', Object.assign({ weekday: 'short' }, tz)).toLowerCase().slice(0, 3));
+    return { hm: now.toLocaleTimeString('en-GB', Object.assign({ hour: '2-digit', minute: '2-digit', hour12: false }, tz)), dow, d: now.toLocaleDateString('sv-SE', tz) };
+  };
   async function promoTick() {
     if (!admin) return;
     try {
-      const c = await promoConfig(), { hm, dow, d } = await clock(), now = mins(hm);
+      const c = promoCache || (promoCache = await promoConfig());
+      if (!c.daily.enabled && !c.personal.enabled) return;
+      const { hm, dow, d } = localClock(), now = mins(hm);
       for (const kind of ['personal', 'daily']) { // personal first: those phones are then skipped by the daily broadcast
         const k = c[kind]; if (!k.enabled) continue;
         if (kind === 'daily' && k.days.length && !k.days.includes(dow)) continue;
@@ -205,6 +214,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
         personal: { enabled: !!p.enabled, time: cleanTime(p.time, cur.personal.time), inactive_days: cleanInt(p.inactive_days, 1, 90, 7), cooldown_days: cleanInt(p.cooldown_days, 1, 30, 3) }
       };
       await saveSettingsConfig({ push_promo: cfg });
+      promoCache = null;
       res.json({ success: true, config: cfg });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -227,10 +237,20 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
 
   if (!admin) { console.log('[PUSH] FIREBASE_SERVICE_ACCOUNT set nahi hai: push notifications band (tokens save hote rahenge).'); return; }
 
-  let busy = false;
+  // The order poller only runs while there is something to watch. With nothing to watch it stops (no database queries, so Neon can sleep) and any write request
+  // to the API (server.js calls app.locals.pushWake) starts it again a moment later; it also takes one look shortly after a restart.
+  let busy = false, timer = null, idle = false;
+  function schedule(n) {
+    clearTimeout(timer); timer = null;
+    if (n === 0) { idle = true; return; }
+    idle = false;
+    timer = setTimeout(tick, POLL_MS); timer.unref();
+  }
+  app.locals.pushWake = () => { if (idle && !timer) { idle = false; timer = setTimeout(tick, 1500); timer.unref(); } };
   async function tick() {
     if (busy) return;
     busy = true;
+    let n = -1;   // -1 = the check failed: keep trying
     try {
       const orders = await dbAllAsync(`
         SELECT o.id, o.order_type, o.status, o.delivered_at, o.rider_name, o.token_no, RIGHT(o.customer_phone, 10) AS ph, EXTRACT(EPOCH FROM (NOW() - o.created_at)) AS age_s, s.key AS prev_key, COALESCE(s.rank, -1) AS prev_rank
@@ -239,6 +259,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
           AND UPPER(COALESCE(o.status, '')) <> 'HOLD' AND COALESCE(o.cancel_reason, '') <> 'ONLINE_PAY_ABANDONED'
           AND RIGHT(o.customer_phone, 10) IN (SELECT phone FROM push_tokens)
           AND (s.key IS NULL OR s.key NOT IN ('done', 'rejected'))`, []);
+      n = orders.length;
       for (const o of orders) {
         const shaped = shapeTrackOrder(o, []);
         const st = stageOf(shaped);
@@ -255,8 +276,9 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
       }
     } catch (e) { console.error('[PUSH] poll:', e.message); }
     busy = false;
+    schedule(n);
   }
-  setInterval(tick, POLL_MS).unref();
+  timer = setTimeout(tick, 5000); timer.unref();
   console.log('[PUSH] Firebase push chalu hai.');
 }
 

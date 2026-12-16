@@ -236,7 +236,8 @@
 
     <!-- ============ PHONE NUMBER ============ -->
     <div id="phoneModal" class="hidden screen z-[48] kiosk-bg flex flex-col items-center justify-center px-8 text-center">
-      <h3 class="text-3xl font-black leading-tight">Enter your<br>mobile number</h3>
+      <h3 id="phoneTitle" class="text-3xl font-black leading-tight">Enter your<br>mobile number</h3>
+      <p id="phoneNote" class="hidden text-lg font-bold text-neutral-700 mt-3 max-w-[340px] leading-snug"></p>
       <div id="phoneDisplay" class="tile w-full max-w-[340px] py-4 mt-6 text-4xl font-black tracking-widest min-h-[4.5rem]"></div>
       <p id="phoneErr" class="text-sm font-bold text-red-600 mt-2 h-5"></p>
       <div class="grid grid-cols-3 gap-3 w-full max-w-[340px] mt-2">
@@ -1278,8 +1279,16 @@
       $('phoneDisplay').innerHTML = kioskPhone || '&nbsp;';
       $('phoneNextBtn').disabled = kioskPhone.length !== 10;
     }
+    // e-bill mode (Settings > WhatsApp Bill + Feedback): the number is where the bill is sent, so the page says so
+    function paintPhoneText(checkout) {
+      const on = checkout && kioskEbill;
+      $('phoneTitle').innerHTML = on ? 'Enter your<br>WhatsApp number' : 'Enter your<br>mobile number';
+      $('phoneNote').innerText = on ? 'We will send your bill on WhatsApp to this number.' : '';
+      $('phoneNote').classList.toggle('hidden', !on);
+    }
     function openPhoneStep() {
       if (!kioskTray.length) return;
+      paintPhoneText(true);
       $('phoneErr').innerText = '';
       renderPhone();
       $('phoneModal').classList.remove('hidden');
@@ -1293,6 +1302,7 @@
     let phoneWelcomeMode = false, welcomeStamp = null; // welcomeStamp = /api/stamps/<phone> answer for that number
     function openWelcomePhone() {
       phoneWelcomeMode = true; kioskPhone = '';
+      paintPhoneText(false);
       $('phoneErr').innerText = '';
       renderPhone();
       $('phoneModal').style.zIndex = '60'; // the welcome screen is z-50, above the normal phone step
@@ -1656,14 +1666,17 @@
         clearTimeout(doneResetTimer); doneResetTimer = setTimeout(resetKioskSession, Math.max(afterMs, 12000)); // let the animation play (~10 s), or press New Order
       }).catch(() => {});
     }
+    // Settings > WhatsApp Bill + Feedback > "Kiosk: bill print ki jagah e-bill": a paid order whose customer gave a number gets its bill on WhatsApp (sent by the server), nothing is printed
+    let kioskEbill = false;
     function showKioskToken(data, snapshot, note, payAtCounter) {
-      printKioskBill(data, payAtCounter ? Object.assign({}, snapshot, { slip: true }) : snapshot);
+      const ebill = kioskEbill && !payAtCounter && /^[6-9]\d{9}$/.test(kioskPhone);
+      if (!ebill) printKioskBill(data, payAtCounter ? Object.assign({}, snapshot, { slip: true }) : snapshot);
       $('kioskTokenDisplay').innerText = '#' + (data.token_no || data.orderId);
       $('kioskModeNote').innerText = note;
       // Pay at counter: no token on screen, just tell the customer to pay and collect the receipt
       $('kioskTokenTile').classList.toggle('hidden', !!payAtCounter);
       $('kioskPlacedTitle').innerText = payAtCounter ? 'Almost Done!' : 'Order Placed!';
-      $('kioskPlacedSub').innerText = payAtCounter ? 'Please complete your payment at the counter to proceed with your order. Collect your token slip.' : 'Please take your order token & receipt';
+      $('kioskPlacedSub').innerText = payAtCounter ? 'Please complete your payment at the counter to proceed with your order. Collect your token slip.' : (ebill ? 'Your e-bill is on its way to your WhatsApp (xxxxxx' + kioskPhone.slice(-4) + '). Please remember your order token.' : 'Please take your order token & receipt');
       $('kioskPlacedFoot').classList.toggle('hidden', !!payAtCounter);
       // Stamp card line on the done screen: where the customer stands after this order
       const sd = $('kioskStampDone'), st = kioskStamp;
@@ -1816,7 +1829,7 @@
       else { const v = $('idleMedia').querySelector('video'); if (v) v.play().catch(() => {}); }
     }
     function loadKioskReceiptCfg() {
-      fetch('/api/settings/config').then(r => r.json()).then(c => { kioskReceiptCfg = (c && c.receipt) || {}; kioskShowStampBanner = !(c && c.kiosk_ui && c.kiosk_ui.show_stamp_banner === false); kioskShowStampWelcome = !(c && c.kiosk_ui && c.kiosk_ui.show_stamp_welcome === false); loadStampBanner(); paintBrand(); paintWelcomeMedia(c && c.kiosk_welcome); }).catch(() => {});
+      fetch('/api/settings/config').then(r => r.json()).then(c => { kioskReceiptCfg = (c && c.receipt) || {}; kioskEbill = !!(c && c.whatsapp_bill && c.whatsapp_bill.kiosk); kioskShowStampBanner = !(c && c.kiosk_ui && c.kiosk_ui.show_stamp_banner === false); kioskShowStampWelcome = !(c && c.kiosk_ui && c.kiosk_ui.show_stamp_welcome === false); loadStampBanner(); paintBrand(); paintWelcomeMedia(c && c.kiosk_welcome); }).catch(() => {});
     }
     loadKioskReceiptCfg();
 

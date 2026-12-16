@@ -426,6 +426,11 @@
               <p class="text-[10px] text-gray-400 mt-1">ON: jo website / kiosk order paid ho, uska e-bill aur "Rate us" button customer ko WhatsApp pe ek baar chala jata hai. POS History me har order ke saath "WhatsApp" button se kabhi bhi haath se bhi bhej sakte hain. Server pe <b>WHATSAPP_BILL_TEMPLATE</b> (Meta me approved template) set hona zaroori hai.</p></div>
             <label class="tgl"><input type="checkbox" id="wab_auto"><span></span></label>
           </div>
+          <div class="grid md:grid-cols-[200px_1fr] gap-2 items-start mt-3">
+            <div><div class="text-xs font-bold text-gray-500">Kiosk: bill print ki jagah e-bill</div>
+              <p class="text-[10px] text-gray-400 mt-1">ON: kiosk par paid order ka bill print nahi hota, customer ke number par WhatsApp e-bill jata hai (upar ka auto toggle band ho tab bhi). Number na daala ho, ya "Pay at counter" ho, to slip pehle jaisa print hogi. Counter par payment hone par bill ka WhatsApp tab jata hai jab order poora paid ho jaye. Kiosk ke liye Settings me phone number zaroori rakhna behtar hai.</p></div>
+            <label class="tgl"><input type="checkbox" id="wab_kiosk"><span></span></label>
+          </div>
         </div>
         <div class="bg-white border rounded-2xl p-5">
           <div class="flex justify-between items-center mb-2"><h2 class="font-black text-base">Kiosk Stamp Card Banner</h2><button onclick="saveSection('kiosk_ui')" class="bg-orange-600 hover:bg-orange-700 text-white font-black text-xs px-4 py-2 rounded-lg">Save</button></div>
@@ -603,7 +608,7 @@
         auto_complete: ['orders_auto_complete', 'bool', true], complete_after_min: ['orders_complete_after', 'num', 0],
         clear_kiosk: ['orders_clear_kiosk', 'bool', true], clear_takeaway: ['orders_clear_takeaway', 'bool', true], clear_delivery: ['orders_clear_delivery', 'bool', false]
       },
-      whatsapp_bill: { auto: ['wab_auto', 'bool', false] },
+      whatsapp_bill: { auto: ['wab_auto', 'bool', false], kiosk: ['wab_kiosk', 'bool', false] },
       kiosk_ui: { show_stamp_banner: ['kiosk_show_stamp', 'bool', true], show_stamp_welcome: ['kiosk_show_stamp_welcome', 'bool', true] },
       require_phone: { dine_in: ['rp_dine_in', 'bool', true], takeaway: ['rp_takeaway', 'bool', true], waiter: ['rp_waiter', 'bool', true], kiosk: ['rp_kiosk', 'bool', true] }
     };
