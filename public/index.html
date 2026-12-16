@@ -3241,7 +3241,7 @@
       Promise.all([
         fetch('/api/settings').then(function(r) { return r.json(); }).catch(function() { return {}; }),
         fetch('/api/settings/config').then(function(r) { return r.json(); }).catch(function() { return {}; })
-      ]).then(function(a) { billCfg = { s: a[0] || {}, c: (a[1] && a[1].receipt) || {} };
+      ]).then(function(a) { billCfg = { s: a[0] || {}, c: (a[1] && a[1].receipt) || {}, wa: (a[1] && a[1].whatsapp_bill) || {} };
         if (billCfg.c.logo) { var ti = document.querySelector('link[rel=apple-touch-icon]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'apple-touch-icon' })); ti.href = billCfg.c.logo; }
       });
     }
@@ -4520,7 +4520,31 @@
       fetch('/api/orders/' + encodeURIComponent(orderId) + '/stamp-bill' + paying).then(function(r) { return r.ok ? r.json() : null; })
         .then(function(d) { billStamp[orderId] = d; }).catch(function() {}).then(finish);
     }
+    // Settings > WhatsApp Bill + Feedback > "POS: print ki jagah e-bill": a counter order's bill goes to the customer's WhatsApp instead of the printer.
+    // Website / app / table-QR orders keep their printed bill. No number, or the send fails: the bill is printed as before.
+    function ebillInsteadOfPrint(orderId, payload) {
+      var wa = (billCfg && billCfg.wa) || {};
+      if (!wa.pos || !orderId) return false;
+      var known = (allActiveOrders || []).find(function(o) { return Number(o.id) === Number(orderId); }) || {};
+      var src = String((payload && payload.source) || known.source || '').toUpperCase();
+      if (src === 'ONLINE' || src === 'TABLE_QR') return false;
+      var ph = String((payload && payload.customer_phone) || known.customer_phone || '').replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(ph)) return false;
+      if (src === 'KIOSK' && wa.kiosk) return true;   // the server sends the kiosk e-bill itself
+      return ph;
+    }
     function dispatchDirectPrintReceipt(orderId, payload, calc) {
+      var eb = ebillInsteadOfPrint(orderId, payload);
+      if (eb === true) return;
+      if (eb) {
+        fetch('/api/orders/' + orderId + '/whatsapp-bill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ if_not_sent: true }) })
+          .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.error || 'Nahi gaya'); }); })
+          .catch(function(e) {
+            Promise.resolve(uiAlert('WhatsApp pe bill nahi gaya (' + e.message + '). Bill print kar rahe hain.')).catch(function() {});
+            withFreshStamp(orderId, payload, function() { dispatchDirectPrintReceiptNow(orderId, payload, calc); });
+          });
+        return;
+      }
       withFreshStamp(orderId, payload, function() { dispatchDirectPrintReceiptNow(orderId, payload, calc); });
     }
     function dispatchDirectPrintReceiptNow(orderId, payload, calc) {

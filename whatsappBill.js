@@ -72,8 +72,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Order galat hai' });
-      await sendBill(id, {});
-      res.json({ success: true });
+      const sent = await sendBill(id, { auto: !!(req.body && req.body.if_not_sent) });   // if_not_sent: the POS asks again for the same order (settle after place): no second message
+      res.json({ success: true, skipped: sent === false });
     } catch (e) {
       console.error('[WA BILL]', e.message);
       res.status(e.userFacing ? 400 : 500).json({ error: e.userFacing ? e.message : 'WhatsApp pe bill nahi gaya: ' + e.message });
