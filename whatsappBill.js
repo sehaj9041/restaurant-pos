@@ -39,7 +39,9 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
     if (!validPhone(o.customer_phone)) { const e = new Error('Is order me customer ka sahi 10-digit number nahi hai'); e.userFacing = true; throw e; }
     if (auto && o.wa_bill_at) return false;
     const code = await codeFor(orderId), phone = String(o.customer_phone).replace(/\D/g, '').slice(-10);
-    const name = String(o.customer_name || '').trim().split(/\s+/)[0] || 'Customer';
+    // kiosk / counter / website guests have placeholder names ("Self Kiosk Guest", "Walk-in", "Online Guest"): greet them as "Hi there" instead of "Hi Self"
+    const raw = String(o.customer_name || '').trim();
+    const name = !raw || /^(self|walk[\s-]?in|online|guest|customer|kiosk|table)\b/i.test(raw) || /\bguest\b/i.test(raw) ? 'there' : raw.split(/\s+/)[0];
     const r = await fetch(`https://graph.facebook.com/v25.0/${phoneId}/messages`, {
       method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify({ messaging_product: 'whatsapp', to: '91' + phone, type: 'template', template: { name: tpl, language: { code: process.env.WHATSAPP_BILL_LANG || 'en' }, components: [
