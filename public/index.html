@@ -4434,7 +4434,7 @@
         }).then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(d){
           payload.token_no = d && d.token_no;
           saveSplitBreakdown(saveOrderId, upiHook ? upiHook.full : null, payload);
-          if (paymentCollectedNow && printBill && approvalBillPrintedFor !== saveOrderId) dispatchDirectPrintReceipt(saveOrderId, payload, calc);
+          if (paymentCollectedNow && (printBill || ebillOn()) && approvalBillPrintedFor !== saveOrderId) dispatchDirectPrintReceipt(saveOrderId, payload, calc, !printBill);
           if (!mergeTable) return;
           return fetch('/api/orders/' + saveOrderId + '/assign-table', {
             method: 'POST',
@@ -4454,7 +4454,7 @@
         .then(function(data) {
           payload.token_no = data.token_no;
           saveSplitBreakdown(data.orderId, upiHook ? upiHook.full : null, payload);
-          if (paymentCollectedNow && printBill) dispatchDirectPrintReceipt(data.orderId, payload, calc);
+          if (paymentCollectedNow && (printBill || ebillOn())) dispatchDirectPrintReceipt(data.orderId, payload, calc, !printBill);
           return collectDeferredUpi(upiHook, data.orderId, payload, calc, printBill);
         })
         .then(function() { fetchActiveOrders(); closePOSOrderView(); });
@@ -4472,11 +4472,11 @@
       var allPaid = true;
       for (var i = 0; i < hook.parts.length; i++) {
         // if the cashier parks this QR ("Next customer"), the bill prints when it is paid later (only when this was the order's single UPI part)
-        var later = (printBill && hook.parts.length === 1) ? function() { dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc); } : null;
+        var later = ((printBill || ebillOn()) && hook.parts.length === 1) ? function() { dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill); } : null;
         if (!(await collectUpi(hook.parts[i].amount, hook.parts[i].label + ' • #' + orderId, { order_id: orderId }, later))) { allPaid = false; break; }
       }
-      if (allPaid && printBill) {
-        dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc);
+      if (allPaid && (printBill || ebillOn())) {
+        dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill);
       }
     }
     // Stamp card line for the bill (from the same cache as the live-card chips; plain text because the bill is printed as a bitmap)
@@ -4533,13 +4533,17 @@
       if (src === 'KIOSK' && wa.kiosk) return true;   // the server sends the kiosk e-bill itself
       return ph;
     }
-    function dispatchDirectPrintReceipt(orderId, payload, calc) {
+    function ebillOn() { return !!(billCfg && billCfg.wa && billCfg.wa.pos); }
+    // noPrint: "Place Order (No Print)" was pressed: only the e-bill goes out (when there is a number), never a print
+    function dispatchDirectPrintReceipt(orderId, payload, calc, noPrint) {
       var eb = ebillInsteadOfPrint(orderId, payload);
       if (eb === true) return;
+      if (noPrint && !eb) return;
       if (eb) {
         fetch('/api/orders/' + orderId + '/whatsapp-bill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ if_not_sent: true }) })
           .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.error || 'Nahi gaya'); }); })
           .catch(function(e) {
+            if (noPrint) { Promise.resolve(uiAlert('WhatsApp pe bill nahi gaya (' + e.message + ').')).catch(function() {}); return; }
             Promise.resolve(uiAlert('WhatsApp pe bill nahi gaya (' + e.message + '). Bill print kar rahe hain.')).catch(function() {});
             withFreshStamp(orderId, payload, function() { dispatchDirectPrintReceiptNow(orderId, payload, calc); });
           });
