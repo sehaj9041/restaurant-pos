@@ -390,8 +390,12 @@ app.get('/api/print/pending-queue', (req, res) => {
   // A job goes to ONE poller (the POS exe or the old printer agent, whichever asks first); if it is not acknowledged within 60s it is offered again (print failed)
   const now = Date.now();
   cloudPrintQueue = cloudPrintQueue.filter(j => now - j.id < PRINT_JOB_TTL_MS);
-  const jobs = cloudPrintQueue.filter(j => !j.claimedAt || now - j.claimedAt > 60000);
-  jobs.forEach(j => { j.claimedAt = now; });
+  // A job that names its printer (KDS printer IP / type) is only handed to the POS exe that understands it (1.0.12+ asks with ?v=<version>).
+  // An old exe / printer agent running somewhere else would print it on its own hardcoded printer, so it must not get those jobs.
+  const verNum = (s) => String(s || '').split('.').reduce((n, x) => n * 1000 + (parseInt(x, 10) || 0), 0);
+  const smart = verNum(req.query.v) >= verNum('1.0.12');
+  const jobs = cloudPrintQueue.filter(j => (!j.claimedAt || now - j.claimedAt > 60000) && (smart || !(j.printer_ip || j.printer_type)));
+  jobs.forEach(j => { j.claimedAt = now; console.log(`[PRINT] job #${j.id} (order ${j.order_id}) -> poller v=${req.query.v || 'old'} from ${req.ip}, printer ${j.printer_ip || '(poller default)'}${j.printer_type ? ' ' + j.printer_type : ''}`); });
   res.json({ success: true, jobs });
 });
 

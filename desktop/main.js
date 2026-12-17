@@ -306,7 +306,7 @@ async function pollKitchen() {
   if (pollBusy) return; pollBusy = true;
   try {
     const base = new URL(cfg.url).origin;
-    const r = await fetch(base + '/api/print/pending-queue', { signal: AbortSignal.timeout(8000) });
+    const r = await fetch(base + '/api/print/pending-queue?v=' + encodeURIComponent(app.getVersion()), { signal: AbortSignal.timeout(8000) });   // the version tells the server this exe understands the printer IP / type of a job
     const j = await r.json();
     for (const job of (j && j.success && j.jobs) || []) {
       const key = String(job.id);
