@@ -7,6 +7,9 @@ contextBridge.exposeInMainWorld('vfDesktop', {
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: (s) => ipcRenderer.invoke('save-settings', s),
   testPrint: () => ipcRenderer.invoke('test-print'),
+  testKitchen: (ip) => ipcRenderer.invoke('test-kitchen', ip),
+  testLabel: (ip) => ipcRenderer.invoke('test-label', ip),
+  calibrateLabel: (ip) => ipcRenderer.invoke('calibrate-label', ip),
   printImage: (job) => ipcRenderer.invoke('print-image', job),
   kickDrawer: () => ipcRenderer.invoke('kick-drawer')
 });

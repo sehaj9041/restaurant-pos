@@ -183,6 +183,11 @@
         </label>
 
         <div id="printerIpSection" class="space-y-1 hidden">
+          <label class="block font-bold text-slate-600 uppercase text-[10px]">Printer Type</label>
+          <select id="kdsPrinterType" class="w-full border border-slate-300 rounded-lg p-2 font-bold text-slate-800 outline-none focus:border-orange-500 bg-white mb-2">
+            <option value="escpos">3-inch thermal (token slip)</option>
+            <option value="tspl">TSC label printer (TE210) - 1 label per item unit</option>
+          </select>
           <label class="block font-bold text-slate-600 uppercase text-[10px]">Printer IP Address</label>
           <input type="text" id="kdsPrinterIp" placeholder="e.g. 192.168.1.88" class="w-full border border-slate-300 rounded-lg p-2 font-mono font-bold text-slate-800 outline-none focus:border-orange-500">
           <p class="text-[10px] text-slate-400">Thermal printer ka local Wi-Fi IP address daalein</p>
@@ -228,6 +233,7 @@
       var cfg = getKdsPrinterConfig();
       document.getElementById('kdsAutoPrintToggle').checked = !!cfg.enabled;
       document.getElementById('kdsPrinterIp').value = cfg.ip || '';
+      document.getElementById('kdsPrinterType').value = cfg.type === 'tspl' ? 'tspl' : 'escpos';
       toggleKdsPrinterFields();
       document.getElementById('kdsSettingsModal').classList.remove('hidden');
     }
@@ -251,7 +257,7 @@
       var isEnabled = document.getElementById('kdsAutoPrintToggle').checked;
       var ipVal = document.getElementById('kdsPrinterIp').value.trim();
       
-      localStorage.setItem('kds_device_printer_config', JSON.stringify({ enabled: isEnabled, ip: ipVal }));
+      localStorage.setItem('kds_device_printer_config', JSON.stringify({ enabled: isEnabled, ip: ipVal, type: document.getElementById('kdsPrinterType').value === 'tspl' ? 'tspl' : 'escpos' }));
       closeKdsSettingsModal();
       updateKdsPrinterUIState();
       alert('Printer settings saved successfully for this KDS!');
@@ -261,7 +267,7 @@
       var cfg = getKdsPrinterConfig();
       var btnLbl = document.getElementById('lblPrinterStatus');
       if (btnLbl) {
-        btnLbl.innerText = (cfg.enabled && cfg.ip) ? `Printer: ON (${cfg.ip})` : "Printer: OFF";
+        btnLbl.innerText = (cfg.enabled && cfg.ip) ? `Printer: ON (${cfg.ip})${cfg.type === 'tspl' ? ' • Label' : ''}` : "Printer: OFF";
       }
     }
 
@@ -302,6 +308,7 @@
 
       var printPayload = {
         printer_ip: printerCfg.ip,
+        printer_type: printerCfg.type === 'tspl' ? 'tspl' : '',
         order_id: order.id,
         table: isWebDine(order) ? 'Dine-In' : (order.table_no || order.order_type),
         qty: item.qty,

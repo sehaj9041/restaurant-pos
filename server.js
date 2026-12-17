@@ -372,6 +372,7 @@ app.post('/api/print-ip', (req, res) => {
   const newJob = {
     id: Date.now(),
     printer_ip: lanIp(req.body.printer_ip),
+    printer_type: req.body.printer_type === 'tspl' ? 'tspl' : '',   // 'tspl' = TSC label printer (one label per unit), else the 3-inch ESC/POS token slip
     order_id: order_id,
     table: table || 'Dine-In',
     qty: qty || 1,

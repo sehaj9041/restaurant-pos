@@ -19,20 +19,42 @@ button{padding:10px 14px;font-size:14px;font-weight:700;border:0;border-radius:8
 <div><label>Neeche khali (dots)</label><input type="number" id="bottom" min="0" max="200"></div>
 </div>
 <label><input type="checkbox" id="cut" style="vertical-align:middle"> Bill ke baad paper cut karo</label>
+<h1 style="margin-top:22px">🍳 Kitchen token printer</h1>
+<label>Kitchen printer IP (fallback)<small>KDS settings me jo IP hai wahi pehle use hota hai. Ye IP tab chalta hai jab KDS se IP na aaye. Neeche button se printer check karein.</small></label>
+<input type="text" id="kip" placeholder="192.168.1.200" style="width:100%;padding:8px;font-size:14px;border:1px solid #bbb;border-radius:6px;box-sizing:border-box">
+<div class="btns"><button class="s" id="kt">Test kitchen printer</button></div>
+<h1 style="margin-top:22px">🏷 TSC label printer (TE210)</h1>
+<label>Label printer IP<small>KDS me "Printer Type = TSC label" chunne par token yahan jata hai. Test ke liye bhi yahi IP.</small></label>
+<input type="text" id="lip" placeholder="192.168.1.150" style="width:100%;padding:8px;font-size:14px;border:1px solid #bbb;border-radius:6px;box-sizing:border-box">
+<div class="row">
+<div><label>Label width (mm)</label><input type="number" id="lw" min="20" max="100"></div>
+<div><label>Label height (mm)</label><input type="number" id="lh" min="10" max="100"></div>
+<div><label>Row gap (mm)<small>Do rows ke beech ki khali patti</small></label><input type="number" id="lg" min="0" max="10"></div>
+</div>
+<div class="row">
+<div><label>Labels across the roll<small>2-up roll (2 label side by side) = 2, normal roll = 1</small></label><select id="la"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+<div><label>Column gap (mm)<small>Side by side labels ke beech</small></label><input type="number" id="lcg" min="0" max="10"></div>
+</div>
+<div class="btns"><button class="s" id="lt">Test label</button><button class="g" id="lc">Calibrate gap</button></div>
+<div id="ver" style="margin-top:14px;font-size:12px;color:#666"></div>
 <div class="btns"><button class="p" id="save">Save</button><button class="s" id="test">Save + Test print</button><button class="g" id="drawer">Open drawer</button></div>
 <div id="msg"></div>
 <script>
 var $=function(i){return document.getElementById(i)};
-function read(){return {printerName:$('printer').value,billDots:+$('dots').value,billScale:+$('scale').value||100,billLeft:+$('left').value||0,billBottom:+$('bottom').value||0,billCut:$('cut').checked}}
+function read(){return {labelPrinterIP:$('lip').value.trim(),labelWidth:+$('lw').value||50,labelHeight:+$('lh').value||25,labelGap:+$('lg').value,labelAcross:+$('la').value||1,labelColGap:+$('lcg').value,kitchenPrinterIP:$('kip').value.trim(),printerName:$('printer').value,billDots:+$('dots').value,billScale:+$('scale').value||100,billLeft:+$('left').value||0,billBottom:+$('bottom').value||0,billCut:$('cut').checked}}
 function say(t,ok){$('msg').textContent=t;$('msg').style.color=ok?'#047857':'#b91c1c'}
 vfDesktop.getSettings().then(function(d){
   var s=d.settings,sel=$('printer');
   sel.innerHTML='<option value="">Windows default printer</option>'+d.printers.map(function(p){return '<option>'+p.name.replace(/</g,'&lt;')+(p.isDefault?'':'')+'</option>'}).join('');
   sel.value=s.printerName||'';
   if(![].some.call($('dots').options,function(o){return +o.value===+s.billDots})){var o=document.createElement('option');o.value=s.billDots;o.textContent=s.billDots+' dots';$('dots').appendChild(o)}
+  $('kip').value=s.kitchenPrinterIP||'';$('lip').value=s.labelPrinterIP||'';$('lw').value=s.labelWidth||50;$('lh').value=s.labelHeight||25;$('lg').value=s.labelGap==null?3:s.labelGap;$('la').value=s.labelAcross||2;$('lcg').value=s.labelColGap==null?3:s.labelColGap;$('ver').textContent='POS app version '+(d.version||'?');
   $('dots').value=s.billDots;$('scale').value=s.billScale;$('left').value=s.billLeft;$('bottom').value=s.billBottom;$('cut').checked=s.billCut!==false;
 });
 $('save').onclick=function(){vfDesktop.saveSettings(read()).then(function(ok){say(ok?'Save ho gaya ✓':'Save nahi hua',ok)})};
 $('test').onclick=function(){say('Print ho raha hai...',true);vfDesktop.saveSettings(read()).then(function(){return vfDesktop.testPrint()}).then(function(d){say(d&&d.success?'Test slip nikal gayi ✓ (left/right edge dekhiye)':'Print nahi hua - printer check karein',d&&d.success)})};
+$('kt').onclick=function(){say('Kitchen printer ko token bhej rahe hain...',true);vfDesktop.saveSettings(read()).then(function(){return vfDesktop.testKitchen($('kip').value.trim())}).then(function(d){say(d&&d.success?'Test token '+d.ip+' pe nikal gaya ✓':'Printer '+(d&&d.ip||'')+' tak nahi pahunch paaya ('+(d&&d.error||'error')+')',d&&d.success)})};
+$('lt').onclick=function(){say('Test label bhej rahe hain...',true);vfDesktop.saveSettings(read()).then(function(){return vfDesktop.testLabel($('lip').value.trim())}).then(function(d){say(d&&d.success?'Test label '+d.ip+' pe bhej diya ✓ (nikla ya nahi, printer pe dekhein)':'Printer '+(d&&d.ip||'')+' tak nahi pahunch paaya ('+(d&&d.error||'error')+')',d&&d.success)})};
+$('lc').onclick=function(){say('Gap calibrate ho raha hai (kuch labels aage badhenge)...',true);vfDesktop.saveSettings(read()).then(function(){return vfDesktop.calibrateLabel($('lip').value.trim())}).then(function(d){say(d&&d.success?'Calibrate command bhej diya ✓':'Printer tak nahi pahunch paaya ('+(d&&d.error||'error')+')',d&&d.success)})};
 $('drawer').onclick=function(){vfDesktop.kickDrawer().then(function(d){say(d&&d.success?'Drawer open ✓':'Drawer nahi khula',d&&d.success)})};
 </script></body></html>
