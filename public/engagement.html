@@ -94,7 +94,7 @@
         <p class="text-[11px] text-gray-400">Points sirf poori paid bills par milte hain (due / complimentary par nahi). Earn rate badalne par purane orders ke points bhi naye rate se count honge. Expiry, double-points ghante aur pehle-order bonus sirf save karne ke din se aage lagte hain: purane customers ke points nahi katte (unhe poora expiry time milta hai) aur purane orders ke points dobara nahi badalte.</p>
       </div>
       <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-3 text-sm">
-        <label class="flex items-center gap-2 font-black"><input id="sEnabled" type="checkbox"> 🍽 Stamp card chalu karein (N orders = 1 free item)</label>
+        <label class="flex items-center gap-2 font-black"><input id="sEnabled" type="checkbox"> 🍽 Classic stamp card chalu karein (N orders = 1 free item)</label>
         <label class="flex items-center gap-2 font-black"><input id="sAll" type="checkbox" onchange="stampAllDay('s')"> 🕛 Poora din (24 ghante, koi time limit nahi)</label>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
           <label>Kitne orders par 1 free item<input id="sN" type="number" min="1" max="50" class="mt-1 w-full border rounded-lg px-2 py-2"></label>
@@ -155,13 +155,13 @@
           <span class="font-black text-gray-800">Stamp card customers <span id="stampSub" class="text-xs font-semibold text-gray-400"></span></span>
           <span class="flex flex-wrap items-center gap-2 text-xs font-bold text-gray-600" title="Gift ya test ke liye is number par haath se stamps daalein. 0 karne se hat jaate hain.">
             <input id="bPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="Phone (10 digit)" class="border border-gray-300 rounded-lg px-2 py-1.5 w-36">
-            <select id="bCard" class="border border-gray-300 rounded-lg px-2 py-1.5"><option value="1">Normal</option><option value="2">Premium</option></select>
+            <select id="bCard" class="border border-gray-300 rounded-lg px-2 py-1.5"><option value="1">Classic</option><option value="2">Premium</option></select>
             <input id="bN" type="number" min="0" max="100" placeholder="Extra stamps" class="border border-gray-300 rounded-lg px-2 py-1.5 w-28">
             <button onclick="saveStampBonus()" class="bg-gray-800 text-white px-3 py-1.5 rounded-lg font-black">Extra stamps set karein</button>
           </span>
         </div>
         <table class="w-full text-sm">
-          <thead class="bg-gray-50 text-xs uppercase text-gray-500"><tr><th class="text-left p-3">Customer</th><th class="text-left p-3">Phone</th><th class="text-right p-3">Normal card</th><th class="text-right p-3">Premium card</th><th class="text-right p-3">Last offer</th></tr></thead>
+          <thead class="bg-gray-50 text-xs uppercase text-gray-500"><tr><th class="text-left p-3">Customer</th><th class="text-left p-3">Phone</th><th class="text-right p-3">Classic card</th><th class="text-right p-3">Premium card</th><th class="text-right p-3">Last offer</th></tr></thead>
           <tbody id="stampRows"></tbody>
         </table>
       </div>
@@ -458,7 +458,7 @@
       }).catch(fail);
       api('/api/loyalty-admin/stamps-report').then(function(d) {
         var dt = function(x) { return x ? new Date(x).toLocaleString('en-IN') : '-'; }, c1 = d.cards[0], c2 = d.cards[1];
-        $('stampSub').textContent = '(Normal: ' + c1.orders_needed + ' stamps' + (c1.min_order ? ', ₹' + c1.min_order + '+' : '') + (c2.enabled ? ' • Premium: ' + c2.orders_needed + ' stamps, ₹' + c2.min_order + '+' : '') + ')';
+        $('stampSub').textContent = '(Classic: ' + c1.orders_needed + ' stamps' + (c1.min_order ? ', ₹' + c1.min_order + '+' : '') + (c2.enabled ? ' • Premium: ' + c2.orders_needed + ' stamps, ₹' + c2.min_order + '+' : '') + ')';
         var cell = function(x, n) { return x.progress + '/' + n + ' <span class="text-xs text-gray-400">(' + x.stamps + ' total)</span>'; };
         var free = function(x) { return x.earned + ' earn • ' + x.used + ' liye • <b class="' + (x.available ? 'text-emerald-600' : '') + '">' + x.available + ' baaki</b>'; };
         $('stampRows').innerHTML = d.customers.length ? d.customers.map(function(r) {

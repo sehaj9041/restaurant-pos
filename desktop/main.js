@@ -259,7 +259,8 @@ const lanIp = (v) => {
 };
 // ---- TSC label printer (TE210, TSPL): one label per unit of an item ----
 // 203 dpi = 8 dots per mm. Built-in fonts: "2" = 12x20 dots, "3" = 16x24 dots.
-const tsplTxt = (s) => String(s == null ? '' : s).replace(/[^\x20-\x7E]/g, '?').replace(/"/g, "'").replace(/\\/g, '/');
+// the printer's fonts are plain ASCII: emoji / other symbols in a menu name ("🌯Crispy Veggie Wrap") are dropped, not printed as ??
+const tsplTxt = (s) => String(s == null ? '' : s).replace(/[^\x20-\x7E]/g, '').replace(/"/g, "'").replace(/\\/g, '/').replace(/\s+/g, ' ').trim();
 function wrapText(s, width, maxLines) {
   const words = tsplTxt(s).split(/\s+/).filter(Boolean), lines = [];
   let cur = '';
@@ -285,8 +286,14 @@ function tsplPayload(job) {
     for (let c = 0; c < across && first + c <= n; c++) {
       const x = Math.round(c * (W + cfg.labelColGap) * 8) + 8;
       out += `TEXT ${x},6,"2",0,1,1,"${wrapText('#' + job.order_id + '  ' + (job.table || ''), smallChars, 1)[0] || ''}"\r\n`;
-      wrapText(job.item_name, nameChars, 2).forEach((l, i) => { out += `TEXT ${x},${34 + i * 28},"3",0,1,1,"${l}"\r\n`; });
-      wrapText(add, smallChars, 2).forEach((l, i) => { out += `TEXT ${x},${94 + i * 22},"2",0,1,1,"${l}"\r\n`; });
+      // item name: big and bold. A short name (up to ~12 characters) gets the biggest font on one line, others a big font on up to 2 lines.
+      // The printer has no bold, so each line is printed twice, 1 dot apart.
+      const nm = tsplTxt(job.item_name), one = nm.length <= Math.floor((dotsW - 16) / 32);
+      const nameFont = one ? '5' : '4', nameH = one ? 48 : 32;
+      const nameLines = one ? [nm] : wrapText(nm, Math.floor((dotsW - 16) / 24), 2);
+      nameLines.forEach((l, i) => { const y = 30 + i * (nameH + 4); out += `TEXT ${x},${y},"${nameFont}",0,1,1,"${l}"\r\nTEXT ${x + 1},${y},"${nameFont}",0,1,1,"${l}"\r\n`; });
+      const addTop = 30 + nameLines.length * (nameH + 4) + 6;
+      wrapText(add, smallChars, addTop + 44 <= dotsH - 32 ? 2 : 1).forEach((l, i) => { out += `TEXT ${x},${addTop + i * 22},"2",0,1,1,"${l}"\r\n`; });
       out += `TEXT ${x},${dotsH - 28},"2",0,1,1,"${head}   ${first + c}/${n}"\r\n`;
     }
     out += 'PRINT 1,1\r\n';

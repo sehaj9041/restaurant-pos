@@ -1073,7 +1073,8 @@
   function stampProgHtml(st, bill, menu) { // menu = the banner on the menu page: the free item is picked later, in the cart on Pay now
     if (!st) return '';
     var prem = st.premium && st.premium.enabled ? st.premium : null;
-    return stampProgOne(st.normal || st, bill, menu) + (prem ? '<div class="mt-2"></div>' + stampProgOne(prem, bill, menu).split('🍽 Stamp card').join('👑 Premium card') : '');
+    if (st.card === 2 && !st.normal) return stampProgOne(st, bill, menu).split('🍽 Classic Stamp Card').join('👑 Premium card'); // only the premium card is on
+    return stampProgOne(st.normal || st, bill, menu) + (prem ? '<div class="mt-2"></div>' + stampProgOne(prem, bill, menu).split('🍽 Classic Stamp Card').join('👑 Premium card') : '');
   }
   // "Crispy Burger, Wrap, Fries me se ek FREE": the real free items (max 4) instead of a vague "1 FREE item"
   function stampNames(st) {
@@ -1087,8 +1088,8 @@
     var n = st.orders_needed, minO = Number(st.min_order) || 0, minR = Number(st.redeem_min) || 0;
     var ready = st.available > 0 && (!minR || bill >= minR); // when the free item can be picked now, the picker shows the list
     var box = function (head, msg, tone) { return '<div class="rounded-xl bg-' + tone + '-50 border border-' + tone + '-200 px-3 py-2 text-left"><div class="text-xs font-black text-' + tone + '-900">' + head + '</div><div class="text-[11px] font-bold text-' + tone + '-800 mt-1">' + msg + '</div>' + (ready ? '' : stampFreeChips(st)) + '</div>'; };
-    if (st.progress === undefined) return box('🍽 Stamp card: ' + n + ' orders = 1 FREE item', n + ' order karo, ' + stampNames(st) + '! ' + (minO > 0 ? '₹' + minO + ' ya zyada ke har paid order par 1 stamp. ' : 'Har paid order par 1 stamp. ') + 'Phone number daalein to apna progress dikhega.', 'emerald');
-    var dots = Array.from({ length: n }, function (_, i) { return '<span class="inline-block w-4 h-4 rounded-full mr-1 align-middle ' + (i < st.progress ? 'bg-emerald-600' : 'bg-white border-2 border-emerald-300') + '"></span>'; }).join(''), head = '🍽 Stamp card: ' + st.progress + '/' + n + '<div class="mt-1 leading-5">' + dots + '</div>';
+    if (st.progress === undefined) return box('🍽 Classic Stamp Card: ' + n + ' orders = 1 FREE item', n + ' order karo, ' + stampNames(st) + '! ' + (minO > 0 ? '₹' + minO + ' ya zyada ke har paid order par 1 stamp. ' : 'Har paid order par 1 stamp. ') + 'Phone number daalein to apna progress dikhega.', 'emerald');
+    var dots = Array.from({ length: n }, function (_, i) { return '<span class="inline-block w-4 h-4 rounded-full mr-1 align-middle ' + (i < st.progress ? 'bg-emerald-600' : 'bg-white border-2 border-emerald-300') + '"></span>'; }).join(''), head = '🍽 Classic Stamp Card: ' + st.progress + '/' + n + '<div class="mt-1 leading-5">' + dots + '</div>';
     if (st.available > 0) {
       if (!minR || bill >= minR) return box(head, (menu ? '🎁 Aapka FREE item ready hai! Cart me Pay now par apna item chunein.' : '🎁 Aapka FREE item ready hai! Pay now par list se chunein.'), 'emerald');
       return box(head, bill > 0 ? '⚠ Free item pakka hai! Bas ₹' + Math.ceil(minR - bill) + ' ka aur order karein (free item ke alawa kam se kam ₹' + minR + ' ka bill chahiye).' : '🎁 Free item pakka hai! ₹' + minR + ' ya zyada ka order karein to ek free item milega.', 'amber');

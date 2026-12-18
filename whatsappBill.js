@@ -11,7 +11,7 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '
 const rs = (n) => '₹' + (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).replace(/\.00$/, '');
 const validPhone = (p) => /^[6-9]\d{9}$/.test(String(p || '').replace(/\D/g, '').slice(-10));
 
-function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feedbackInfo }) {
+function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feedbackInfo, stampStatusAll }) {
   dbAllAsync('ALTER TABLE orders ADD COLUMN IF NOT EXISTS wa_bill_at TIMESTAMP', []).catch(() => {});
 
   async function secret() {
@@ -92,7 +92,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
     try {
       const id = await idFromCode(req.params.code);
       if (!id) return res.status(404).type('text').send('Bill ka link sahi nahi hai');
-      const o = (await dbAllAsync(`SELECT id, token_no, order_type, table_no, customer_name, subtotal, discount, gst, total, payment_mode, paid_amount, status, delivery_address,
+      const o = (await dbAllAsync(`SELECT id, token_no, order_type, table_no, customer_name, subtotal, discount, gst, total, payment_mode, paid_amount, status, delivery_address, customer_phone, source,
         TO_CHAR(created_at, 'DD Mon YYYY, HH12:MI AM') AS at FROM orders WHERE id = ?`, [id]))[0];
       if (!o) return res.status(404).type('text').send('Order nahi mila');
       const items = await dbAllAsync("SELECT name, qty, price FROM order_items WHERE order_id = ? ORDER BY id", [id]);
@@ -106,6 +106,20 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
       const void_ = String(o.status || '').toUpperCase() === 'VOID';
       const modeText = void_ ? 'CANCELLED' : mode === 'RAZORPAY' ? 'Paid online' : mode === 'DUE' ? 'Due (khata)' : paid ? 'Paid' + (['CASH', 'UPI', 'CARD'].includes(mode) ? ' • ' + mode : '') : 'Payment baaki';
       const feedback = esc('/f/' + (await codeFor(id)));
+      const logo = ((await getSettingsConfig()).receipt || {}).logo;
+      // stamp card: same rule as the printed bill (counter orders / no phone = no stamp line)
+      const card = (st, name) => {
+        if (!st || !st.enabled) return '';
+        const n = Math.max(1, Number(st.orders_needed) || 1), p = Math.min(n, Number(st.progress) || 0);
+        const msg = st.available > 0 ? '🎁 FREE item available! Agle order par redeem karein' : (n - p) + ' stamp aur, phir FREE item';
+        return `<div class="stamp"><b>${name}</b><div class="dots">${'●'.repeat(p)}${'○'.repeat(n - p)}</div><div class="sm">${p} / ${n} • ${esc(msg)}</div></div>`;
+      };
+      let stampHtml = '';
+      const ph = String(o.customer_phone || '').replace(/\D/g, '').slice(-10);
+      if (o.source && ph.length === 10 && !void_ && stampStatusAll) {
+        const sa = await stampStatusAll(ph, id).catch(() => null);
+        if (sa) stampHtml = sa.premium && sa.normal ? card(sa.normal, '🍽 Classic stamp card') + card(sa.premium, '👑 Premium stamp card') : card(sa, sa.card === 2 ? '👑 Premium stamp card' : '🍽 Classic stamp card');
+      }
       res.set('Cache-Control', 'no-store').type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>E-Bill #${esc(o.token_no || o.id)} - ${esc(st.restaurant_name || 'Vishal Foodiez')}</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f4f4f4;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#292929}
@@ -119,9 +133,10 @@ td{padding:5px 0;vertical-align:top}.c{text-align:center;width:36px}.r{text-alig
 .tot{border-top:1px dashed #bbb;margin-top:6px;padding-top:6px}.line{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
 .grand{font-size:18px;font-weight:900;border-top:2px solid #292929;margin-top:6px;padding-top:8px}.pay{text-align:center;font-weight:700;margin:12px 0 4px}
 .btn{display:block;text-align:center;background:#FFBC0D;color:#292929;font-weight:800;text-decoration:none;border-radius:12px;padding:12px;margin-top:14px}
+.logo{display:block;max-width:150px;max-height:80px;margin:0 auto 8px;object-fit:contain}.stamp{border:1px dashed #bbb;border-radius:10px;padding:8px;margin-top:12px;text-align:center;font-size:13px}.dots{font-size:20px;letter-spacing:3px;margin:2px 0}.sm{font-size:11px;color:#555}
 .void{background:#fee2e2;color:#991b1b;text-align:center;font-weight:800;border-radius:8px;padding:6px;margin-bottom:8px}</style></head><body><div class="card">
 ${void_ ? '<div class="void">Ye order cancel ho chuka hai</div>' : ''}
-<h1>${esc(st.restaurant_name || 'Vishal Foodiez')}</h1><div class="sub">${esc(st.tagline || '')}</div>
+${logo ? `<img class="logo" src="${esc(logo)}" alt="">` : ''}<h1>${esc(st.restaurant_name || 'Vishal Foodiez')}</h1><div class="sub">${esc(st.tagline || '')}</div>
 <div class="sub">${esc(st.address || '')}${st.phone ? ' • ' + esc(st.phone) : ''}${st.gstin ? '<br>GSTIN: ' + esc(st.gstin) : ''}</div>
 <div class="tok">Token ${esc(String(o.token_no || o.id).padStart(3, '0'))}</div>
 <div class="meta"><span>Order #${esc(o.id)}</span><span>${esc(o.at || '')}</span></div>
@@ -133,6 +148,7 @@ ${delivery > 0 ? `<div class="line"><span>Delivery charge</span><span>${rs(deliv
 <div class="line"><span>GST</span><span>${rs(o.gst)}</span></div>
 <div class="line grand"><span>Total</span><span>${rs(o.total)}</span></div></div>
 <div class="pay">${esc(modeText)}</div>
+${stampHtml}
 <a class="btn" href="${feedback}">⭐ Hamein rate karein</a>
 <div class="sub" style="margin-top:12px">Dhanyavaad! Phir aaiyega 🙏</div></div></body></html>`);
     } catch (e) {

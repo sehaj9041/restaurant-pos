@@ -161,7 +161,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
 
   // What any visitor may be told about the stamp card (no phone needed)
   async function stampPublicOne(S) { if (!S.enabled) return { enabled: false }; return { enabled: true, orders_needed: S.orders_needed, min_order: S.min_order, redeem_min: S.redeem_min, all_day: S.all_day, start: S.start, end: S.end, free_items: (await stampFreeItems(S)).map(i => ({ id: i.id, name: i.name, price: i.price, image: i.image })) }; }
-  async function stampPublic() { const a = await stampPublicOne(await stampConfig(1)), b = await stampPublicOne(await stampConfig(2)); if (!b.enabled) return a; return a.enabled ? Object.assign(a, { max_order: b.min_order, premium: b }) : b; }
+  async function stampPublic() { const a = await stampPublicOne(await stampConfig(1)), b = await stampPublicOne(await stampConfig(2)); if (!b.enabled) return a; return a.enabled ? Object.assign(a, { max_order: b.min_order, premium: b }) : Object.assign(b, { card: 2 }); }
 
   // Stamps the owner added by hand for a phone (Loyalty tab: for gifts and for testing). cfg.stamp_bonus = { '<phone>': { '1': n, '2': n } }
   async function stampBonus(phone, card) { const b = ((await getSettingsConfig()).stamp_bonus || {})[phone]; return Math.max(0, Math.floor(numOr(b && b[card]))); }
@@ -174,7 +174,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
   // assumePaidId: an order being paid right now (POS bill printed at settlement, before the payment is saved): counts as fully paid
   async function stampStatus(phone, S, excludeId = 0, card = 1, assumePaidId = 0) {
     phone = cleanPhone(phone);
-    const base = { enabled: S.enabled, orders_needed: S.orders_needed, start: S.start, end: S.end, all_day: S.all_day, days: S.days, min_order: S.min_order, redeem_min: S.redeem_min, free_items: [], stamps: 0, progress: 0, earned: 0, used: 0, available: 0 };
+    const base = { card, enabled: S.enabled, orders_needed: S.orders_needed, start: S.start, end: S.end, all_day: S.all_day, days: S.days, min_order: S.min_order, redeem_min: S.redeem_min, free_items: [], stamps: 0, progress: 0, earned: 0, used: 0, available: 0 };
     if (S.enabled) base.free_items = await stampFreeItems(S);
     if (!S.enabled || phone.length !== 10) return base;
     const rows = await dbAllAsync(`SELECT ${ledgerCols}, COALESCE(stamp_redeemed, 0) AS stamp_redeemed FROM orders WHERE RIGHT(customer_phone, 10) = ? AND id <> ? AND UPPER(COALESCE(status, '')) NOT IN ${DEAD_STATUS}`, [phone, excludeId]);
