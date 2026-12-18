@@ -52,5 +52,95 @@
     return key === 'start' || key === 'menu-empty' ? null : c; // the greeting already covers the start / empty-menu case
   }
   function guide() { var c = current() || { text: 'Menu se item chuniye 🙂' }; lastKey = c.key || lastKey; return { text: c.text, chips: c.chips && c.chips.length ? c.chips : undefined }; }
-  window.HelpSteps = { current: current, hint: hint, guide: guide, reset: function () { lastKey = ''; } };
+  // ---- coach cloud: a small blue cloud next to the Help button that stays from the first item until the order is placed and always shows the step the customer is on + the steps still to come ----
+  var FLOW = KIOSK ? ['Item chuniye', 'Size / add-ons chuniye', 'Order check karein', 'Mobile number daalein', 'Offers (optional)', 'Payment karein', 'Token & receipt lein']
+    : TABLE ? ['Item chuniye', 'Size / add-ons chuniye', 'Cart kholein', 'Naam & phone daalein', 'Place Order dabayein']
+    : ['Item chuniye', 'Size / add-ons chuniye', 'Checkout kholein', 'OTP / login & offers', 'Address & payment', 'Place Order dabayein'];
+  var sheetHas = function (t) { var b = document.getElementById('sheetBody'); return !!b && (b.textContent || '').indexOf(t) >= 0; };
+  // -> { i: index in FLOW, text } or null (nothing in progress / order placed)
+  function coachState() {
+    var n = HO.cartQty();
+    if (KIOSK) {
+      if (vis('idleScreensaver') || vis('modeSelectionScreen') || vis('tokenSuccessModal')) return null;
+      if (vis('upiQrModal')) return { i: 5, text: 'Phone ke kisi UPI app se QR scan karke pay karein. Payment hote hi order place ho jayega.' };
+      if (vis('paymentModal')) return { i: 5, text: '<b>Pay online here</b> (QR) ya <b>Pay at Counter</b> chuniye.' };
+      if (vis('pointsModal') || vis('stampShortModal')) return { i: 4, text: 'Points / free item use karna ho to chuniye, nahi to <b>Skip</b> dabayein.' };
+      if (vis('phoneModal')) return { i: 3, text: 'Mobile number daalkar <b>Next</b> dabayein.' };
+      if (vis('trayReviewModal')) return { i: 2, text: 'Order check karke <b>Complete Order</b> dabayein (aur chahiye to <b>Order More</b>).' };
+      if (vis('mealChoiceModal')) return { i: 1, text: '<b>Single</b> ya <b>Meal</b> chuniye: tile par tap karein.' };
+      if (vis('customizerModal')) return { i: 1, text: 'Size / add-ons chuniye aur <b>Next</b> / <b>Add</b> dabayein.' };
+      if (vis('upsellModal')) return { i: 1, text: 'Ye suggestion chahiye to chuniye, nahi to aage badhein.' };
+      return n ? { i: 0, text: 'Aur item chuniye, ya <b>View My Order</b> dabayein.' } : null;
+    }
+    if (TABLE) {
+      if (vis('orderPage')) return null;
+      if (vis('sheetBack')) {
+        if (document.getElementById('placeBtn')) return { i: 3, text: 'Naam aur phone daalein, phir <b>🚀 Place Order</b> dabayein.' };
+        if (sheetHas('Single ya meal')) return { i: 1, text: '<b>Single</b> ya <b>Meal</b> chuniye.' };
+        if (sheetHas('Select Size')) return { i: 1, text: 'Size chuniye.' };
+        return { i: 1, text: 'Add-ons chuniye aur <b>Next</b> / <b>Add</b> dabayein.' };
+      }
+      return n ? { i: 2, text: 'Aur item chuniye, ya neeche wale bar se <b>cart kholein</b>.' } : null;
+    }
+    if (vis('trackPage') || vis('successPage') || vis('landing')) return null;
+    if (vis('addressPage')) return { i: 4, text: 'Takeaway / Delivery chuniye, address (ya location) bharein, payment chuniye, phir <b>🚀 Place Order</b>.' };
+    if (vis('checkoutModal')) return { i: 3, text: 'Maange to <b>WhatsApp OTP</b> se verify karein, offer chuniye, phir aage badhein.' };
+    if (vis('onlineMealModal')) return { i: 1, text: '<b>Single</b> ya <b>Meal</b> chuniye.' };
+    if (vis('onlineVariationModal')) return { i: 1, text: 'Size chuniye.' };
+    if (vis('onlineAddonModal')) return { i: 1, text: 'Add-ons chuniye aur <b>Next</b> / <b>Add</b> dabayein.' };
+    if (vis('onlineSuggestModal')) return { i: 1, text: 'Suggestion chahiye to chuniye, nahi to aage badhein.' };
+    return n ? { i: 2, text: 'Aur item chuniye, ya neeche cart bar se <b>Checkout</b> dabayein.' } : null;
+  }
+  function coachHtml(st) {
+    var rows = FLOW.map(function (t, k) { return k < st.i ? '<div class="hbc-d">✓ ' + t + '</div>' : k === st.i ? '<div class="hbc-c">▶ ' + t + '</div>' : '<div>' + (k + 1) + '. ' + t + '</div>'; }).join('');
+    return '<button type="button" class="hbc-x" aria-label="Band karein">✕</button><div class="hbc-h">Step ' + (st.i + 1) + ' / ' + FLOW.length + '</div><div class="hbc-t">' + st.text + '</div><div class="hbc-l">' + rows + '</div>';
+  }
+  function coachInit() {
+    var host = (KIOSK && document.getElementById('kioskFrameContainer')) || document.body, cloud = document.createElement('div'), st0 = document.createElement('style'), dismissed = false, shown = '';
+    cloud.id = 'hbCoach'; cloud.className = KIOSK ? 'hbc-k hbc-up' : ''; cloud.style.display = 'none';
+    var pos = null, KEY = 'vf_hb_coach_pos'; // pos = where the customer dragged it (left / top inside the screen); null = default corner
+    if (!KIOSK) { try { pos = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) {} }
+    st0.textContent = '#hbCoach{position:absolute;z-index:56;width:250px;background:#2563eb;color:#fff;border-radius:16px;padding:10px 12px;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)}' +
+      '#hbCoach{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#hbCoach:not(.hbc-k){position:fixed}#hbCoach.hbc-k{width:340px;font-size:17px;padding:14px 16px;border-radius:20px}' +
+      '#hbCoach:after{content:"";position:absolute;right:22px;border:8px solid transparent}#hbCoach.hbc-dn:after{bottom:-15px;border-top-color:#2563eb}#hbCoach.hbc-up:after{top:-15px;border-bottom-color:#2563eb}' +
+      '.hbc-h{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.8}.hbc-k .hbc-h{font-size:13px}.hbc-t{font-size:13px;font-weight:700;margin:2px 0 6px;padding-right:16px}.hbc-k .hbc-t{font-size:19px}' +
+      '.hbc-l{font-size:11px;opacity:.9;border-top:1px solid rgba(255,255,255,.3);padding-top:5px}.hbc-k .hbc-l{font-size:15px}.hbc-d{opacity:.6}.hbc-c{font-weight:800;background:rgba(255,255,255,.2);border-radius:6px;padding:0 4px}' +
+      '.hbc-x{position:absolute;top:4px;right:8px;background:none;border:0;color:#fff;font-size:15px;line-height:1}';
+    document.head.appendChild(st0); host.appendChild(cloud);
+    var bounds = function () { if (KIOSK) { var f = host.getBoundingClientRect(); return { w: f.width, h: f.height, l: f.left, t: f.top }; } return { w: document.documentElement.clientWidth, h: window.innerHeight, l: 0, t: 0 }; };
+    var clamp = function (x, y) { var bd = bounds(); return { left: Math.max(0, Math.min(bd.w - cloud.offsetWidth, x)), top: Math.max(0, Math.min(bd.h - cloud.offsetHeight, y)) }; };
+    var drag = null;
+    cloud.addEventListener('click', function (e) { if (e.target.classList.contains('hbc-x')) { dismissed = true; cloud.style.display = 'none'; } });
+    cloud.addEventListener('pointerdown', function (e) {
+      if (e.target.classList.contains('hbc-x')) return;
+      var r0 = cloud.getBoundingClientRect(), bd = bounds();
+      drag = { sx: e.clientX, sy: e.clientY, ox: r0.left - bd.l, oy: r0.top - bd.t, moved: false };
+      try { cloud.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    cloud.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      if (!drag.moved && Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 8) return;
+      drag.moved = true; pos = clamp(drag.ox + e.clientX - drag.sx, drag.oy + e.clientY - drag.sy); // the finger moves it anywhere on the screen
+      cloud.classList.remove('hbc-up', 'hbc-dn'); cloud.style.cssText += ';left:' + pos.left + 'px;top:' + pos.top + 'px;right:auto;bottom:auto';
+    });
+    cloud.addEventListener('pointerup', function () {
+      var d = drag; drag = null; if (!d) return;
+      if (d.moved) { if (!KIOSK) { try { sessionStorage.setItem(KEY, JSON.stringify(pos)); } catch (e) {} } } else HB.open(); // a plain tap opens the bot
+    });
+    cloud.addEventListener('pointercancel', function () { drag = null; });
+    setInterval(function () {
+      var bub = document.getElementById('hbBubble'), panel = document.getElementById('hbPanel'), st = null;
+      try { st = coachState(); } catch (e) {}
+      if (!st) { dismissed = false; if (KIOSK) pos = null; } // a new order (new kiosk customer) starts clean
+      if (!st || dismissed || !bub || bub.hasAttribute('data-blocked') || (panel && panel.classList.contains('hb-open'))) { cloud.style.display = 'none'; return; }
+      var html = coachHtml(st); if (html !== shown) { cloud.innerHTML = html; shown = html; }
+      cloud.style.display = '';
+      if (drag && drag.moved) return;
+      if (pos) { var c = clamp(pos.left, pos.top); cloud.style.left = c.left + 'px'; cloud.style.top = c.top + 'px'; cloud.style.right = 'auto'; cloud.style.bottom = 'auto'; return; }
+      if (KIOSK) { cloud.classList.add('hbc-up'); var b = bub.getBoundingClientRect(), f = host.getBoundingClientRect(); cloud.style.top = (b.bottom - f.top + 12) + 'px'; cloud.style.right = (f.right - b.right) + 'px'; cloud.style.bottom = 'auto'; cloud.style.left = 'auto'; }
+      else { cloud.style.top = '4.5rem'; cloud.style.right = '8px'; cloud.style.bottom = 'auto'; cloud.style.left = 'auto'; } // website / table: top-right, below the header
+    }, 500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', coachInit); else coachInit();
+  window.HelpSteps = { coachState: coachState, current: current, hint: hint, guide: guide, reset: function () { lastKey = ''; } };
 })();
