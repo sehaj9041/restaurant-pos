@@ -121,10 +121,9 @@
           after.forEach(function (s, i) { if (before.indexOf(s) < 0) idx = i; });
           if (qty > 1 && idx >= 0) { try { KIOSK ? changeTrayQty(idx, qty - 1) : TABLE ? menuQty(idx, qty - 1) : changeQty(idx, qty - 1); } catch (e) {} }
           if (KIOSK) { // the kiosk's own "added" / upsell screens come first: the bot comes back when they are gone
-            var w0 = Date.now(), wv = setInterval(function () { if (!popupOpen() || Date.now() - w0 > 10000) { clearInterval(wv); if (hidden) HB.open(); done(true); } }, 300); return;
+            var w0 = Date.now(), wv = setInterval(function () { if (!popupOpen() || Date.now() - w0 > 10000) { clearInterval(wv); done(true); } }, 300); return;
           }
-          if (hidden) HB.open();
-          return done(true);
+          return done(true); // the bot stays closed: the cloud guides the next steps, and the chat is there when the customer presses Help again
         }
         var now = Date.now(), el = now - t0;
         if (popupOpen()) seen = now;

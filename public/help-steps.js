@@ -91,9 +91,9 @@
     if (vis('onlineSuggestModal')) return { i: 1, text: 'Suggestion chahiye to chuniye, nahi to aage badhein.' };
     return n ? { i: 2, text: 'Aur item chuniye, ya neeche cart bar se <b>Checkout</b> dabayein.' } : none;
   }
+  // one step at a time: "Step 2 / 6" + what to do on this screen (no list of the steps ahead)
   function coachHtml(st) {
-    var rows = FLOW.map(function (t, k) { return k < st.i ? '<div class="hbc-d">✓ ' + t + '</div>' : k === st.i ? '<div class="hbc-c">▶ ' + t + '</div>' : '<div>' + (k + 1) + '. ' + t + '</div>'; }).join('');
-    return '<button type="button" class="hbc-x" aria-label="Band karein">✕</button><div class="hbc-h">Step ' + (st.i + 1) + ' / ' + FLOW.length + '</div><div class="hbc-t">' + st.text + '</div><div class="hbc-l">' + rows + '</div>';
+    return '<button type="button" class="hbc-x" aria-label="Band karein">✕</button><div class="hbc-h">Step ' + (st.i + 1) + ' / ' + FLOW.length + ' • ' + FLOW[st.i] + '</div><div class="hbc-t">' + st.text + '</div>';
   }
   // the cloud only appears once the customer has pressed Help; it then stays until the order is placed (or the kiosk resets for the next customer)
   var activated = false;
@@ -106,8 +106,8 @@
     st0.textContent = '#hbCoach{position:absolute;z-index:56;width:250px;background:#2563eb;color:#fff;border-radius:16px;padding:10px 12px;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)}' +
       '#hbCoach{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#hbCoach:not(.hbc-k){position:fixed}#hbCoach.hbc-k{width:340px;font-size:17px;padding:14px 16px;border-radius:20px}' +
       '#hbCoach:after{content:"";position:absolute;right:22px;border:8px solid transparent}#hbCoach.hbc-dn:after{bottom:-15px;border-top-color:#2563eb}#hbCoach.hbc-up:after{top:-15px;border-bottom-color:#2563eb}' +
-      '.hbc-h{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.8}.hbc-k .hbc-h{font-size:13px}.hbc-t{font-size:13px;font-weight:700;margin:2px 0 6px;padding-right:16px}.hbc-k .hbc-t{font-size:19px}' +
-      '.hbc-l{font-size:11px;opacity:.9;border-top:1px solid rgba(255,255,255,.3);padding-top:5px}.hbc-k .hbc-l{font-size:15px}.hbc-d{opacity:.6}.hbc-c{font-weight:800;background:rgba(255,255,255,.2);border-radius:6px;padding:0 4px}' +
+      '.hbc-h{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.8}.hbc-k .hbc-h{font-size:13px}.hbc-t{font-size:14px;font-weight:700;margin:3px 0 0;padding-right:16px}.hbc-k .hbc-t{font-size:20px}' +
+      '' +
       '.hbc-x{position:absolute;top:4px;right:8px;background:none;border:0;color:#fff;font-size:15px;line-height:1}';
     document.head.appendChild(st0); host.appendChild(cloud);
     var bounds = function () { if (KIOSK) { var f = host.getBoundingClientRect(); return { w: f.width, h: f.height, l: f.left, t: f.top }; } return { w: document.documentElement.clientWidth, h: window.innerHeight, l: 0, t: 0 }; };
