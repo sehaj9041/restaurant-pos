@@ -1356,6 +1356,7 @@ app.post('/api/rider/:token/orders/:id/delivered', async (req, res) => {
         status = CASE WHEN UPPER(status) = 'KOT_DONE' THEN 'DISPATCHED' ELSE status END WHERE id = ?`,
       [wasSplit ? 'SPLIT' : mode, wasSplit ? Number(o.prev_cash) + ((mode === 'UPI' || mode === 'CARD') ? 0 : received) : received, change, wasSplit, splitJson, wasSplit, splitJson, id]);
     console.log(`[RIDER] Order #${id} delivered by ${rider.name}: ${mode} ₹${received} received, ₹${change} change, due was ₹${due}`);
+    if (app.locals.waBillAuto) app.locals.waBillAuto(id);   // COD / UPI taken at the door: now the order is paid, so the e-bill + Rate us goes out (once)
     res.json({ success: true, change });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

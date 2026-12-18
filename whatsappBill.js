@@ -84,7 +84,9 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
     try {
       const id = await idFromCode(req.params.code);
       if (!id) return res.status(404).send('Link sahi nahi hai');
-      res.redirect((await feedbackInfo(id)).url);
+      const fb = await feedbackInfo(id);
+      console.log(`[WA CLICK] Rate Us order #${id}${fb.done ? ' (feedback already given)' : ''}`);   // how many customers press the button (compare with the feedback list)
+      res.redirect(fb.url);
     } catch (e) { res.status(500).send('Dobara try karein'); }
   });
 
@@ -95,6 +97,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
       const o = (await dbAllAsync(`SELECT id, token_no, order_type, table_no, customer_name, subtotal, discount, gst, total, payment_mode, paid_amount, status, delivery_address, customer_phone, source,
         TO_CHAR(created_at, 'DD Mon YYYY, HH12:MI AM') AS at FROM orders WHERE id = ?`, [id]))[0];
       if (!o) return res.status(404).type('text').send('Order nahi mila');
+      console.log(`[WA CLICK] E-Bill order #${id}`);
       const items = await dbAllAsync("SELECT name, qty, price FROM order_items WHERE order_id = ? ORDER BY id", [id]);
       const st = (await dbAllAsync('SELECT restaurant_name, tagline, address, phone, gstin FROM settings WHERE id = 1', []))[0] || {};
       const delivery = items.filter(i => i.name === 'Delivery Charge').reduce((t, i) => t + Number(i.price) * Number(i.qty), 0);
