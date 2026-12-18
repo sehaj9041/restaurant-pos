@@ -159,6 +159,7 @@
   window.HelpBot = { reset: function () { if (list) list.innerHTML = ''; voiceMode = false; stopSpeak(); if (window.HelpSteps) window.HelpSteps.reset(); }, reply: reply, say: function (h) { addMsg(h, 'bot'); }, open: function () { open(); }, close: function () { close(); }, hide: function () { panel.classList.remove('hb-open'); bubble.style.display = ''; }, G: G, esc: esc };
   function open() {
     panel.classList.add('hb-open'); bubble.style.display = 'none';
+    if (window.HelpSteps && window.HelpSteps.activate) window.HelpSteps.activate(); // Help pressed: from now on the step-by-step cloud follows the order
     if (!list.children.length) reply((window.HelpOrder && window.HelpOrder.landing && window.HelpOrder.landing()) || A.greet());
     var hn = window.HelpSteps && window.HelpSteps.hint(); if (hn) reply(hn); // opened on a later step (checkout, payment...): say what to do there
     setTimeout(function () { if (!isKiosk) input.focus(); }, 50); // kiosk: no OS keyboard, the on-screen one is used
