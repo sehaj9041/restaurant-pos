@@ -136,12 +136,13 @@ td{padding:5px 0;vertical-align:top}.c{text-align:center;width:36px}.r{text-alig
 .tot{border-top:1px dashed #bbb;margin-top:6px;padding-top:6px}.line{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
 .grand{font-size:18px;font-weight:900;border-top:2px solid #292929;margin-top:6px;padding-top:8px}.pay{text-align:center;font-weight:700;margin:12px 0 4px}
 .btn{display:block;text-align:center;background:#FFBC0D;color:#292929;font-weight:800;text-decoration:none;border-radius:12px;padding:12px;margin-top:14px}
-.logo{display:block;max-width:150px;max-height:80px;margin:0 auto 8px;object-fit:contain}.stamp{border:1px dashed #bbb;border-radius:10px;padding:8px;margin-top:12px;text-align:center;font-size:13px}.dots{font-size:20px;letter-spacing:3px;margin:2px 0}.sm{font-size:11px;color:#555}
+.logo{display:block;max-width:150px;max-height:80px;margin:0 auto 8px;object-fit:contain}.stamp{border:1px dashed #bbb;border-radius:10px;padding:8px;margin:8px 0;text-align:center;font-size:13px}.dots{font-size:20px;letter-spacing:3px;margin:2px 0}.sm{font-size:11px;color:#555}
 .void{background:#fee2e2;color:#991b1b;text-align:center;font-weight:800;border-radius:8px;padding:6px;margin-bottom:8px}</style></head><body><div class="card">
 ${void_ ? '<div class="void">Ye order cancel ho chuka hai</div>' : ''}
 ${logo ? `<img class="logo" src="${esc(logo)}" alt="">` : ''}<h1>${esc(st.restaurant_name || 'Vishal Foodiez')}</h1><div class="sub">${esc(st.tagline || '')}</div>
 <div class="sub">${esc(st.address || '')}${st.phone ? ' • ' + esc(st.phone) : ''}${st.gstin ? '<br>GSTIN: ' + esc(st.gstin) : ''}</div>
 <div class="tok">Token ${esc(String(o.token_no || o.id).padStart(3, '0'))}</div>
+${stampHtml}
 <div class="meta"><span>Order #${esc(o.id)}</span><span>${esc(o.at || '')}</span></div>
 <div class="meta"><span>${esc(o.order_type || '')}${o.table_no && !/^(takeaway|delivery|WEB-)/i.test(o.table_no) ? ' • ' + esc(o.table_no) : ''}</span><span>${esc(o.customer_name || '')}</span></div>
 <table><thead><tr><th>Item</th><th class="c">Qty</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
@@ -151,7 +152,6 @@ ${delivery > 0 ? `<div class="line"><span>Delivery charge</span><span>${rs(deliv
 <div class="line"><span>GST</span><span>${rs(o.gst)}</span></div>
 <div class="line grand"><span>Total</span><span>${rs(o.total)}</span></div></div>
 <div class="pay">${esc(modeText)}</div>
-${stampHtml}
 <a class="btn" href="${feedback}">⭐ Hamein rate karein</a>
 <div class="sub" style="margin-top:12px">Dhanyavaad! Phir aaiyega 🙏</div></div></body></html>`);
     } catch (e) {
