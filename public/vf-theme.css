@@ -18,7 +18,7 @@ input:focus, textarea:focus, select:focus { outline: none !important; border-col
 #landing { background: var(--vf-bg) !important; }
 .vf-hero { background: var(--vf-yellow); padding: 40px 24px 64px; }
 .vf-hero-in { max-width: 28rem; margin: 0 auto; }
-.vf-hero img#landingLogo { margin: 0 0 14px !important; height: 56px !important; max-width: 70% !important; object-position: left; }
+.vf-hero img#landingLogo { margin: 0 0 14px !important; height: 72px !important; max-width: 70% !important; object-position: left; mix-blend-mode: multiply; } /* white logo background disappears on the yellow band (works for a dark logo) */
 .vf-hero h1 { font-size: 32px; line-height: 1.05; font-weight: 900; letter-spacing: -.6px; color: var(--vf-ink); }
 .vf-hero .vf-tag { font-size: 14px; font-weight: 600; color: rgba(41, 41, 41, .75); margin-top: 6px; }
 .vf-hero p#landingAbout:not(.hidden) { font-size: 13px; color: rgba(41, 41, 41, .8); margin-top: 8px; }
