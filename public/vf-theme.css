@@ -1,0 +1,173 @@
+/* Vishal Foodiez ordering look (website order.html + table-order.html): warm white, brand yellow, dark ink; flat rows instead of stacked cards.
+   Loaded after the Tailwind CDN, so most rules need !important to win over the utility classes the pages' JS puts on elements. */
+:root { --vf-bg: #FBFAF6; --vf-ink: #292929; --vf-yellow: #FFBC0D; --vf-yellow-dark: #E5A800; --vf-line: #ECE8DD; --vf-muted: #6B6B6B; --vf-soft: #FFF6D6; }
+
+html, body, button, input, select, textarea { font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important; }
+body { background: var(--vf-bg) !important; color: var(--vf-ink); -webkit-font-smoothing: antialiased; }
+.bg-gray-50 { background-color: var(--vf-bg) !important; }
+.font-mono { font-family: inherit !important; }
+
+/* ---------- form fields ---------- */
+input[type=text], input[type=tel], input[type=search], input[type=number], input[type=email], input:not([type]), textarea, select {
+  border: 1.5px solid var(--vf-line) !important; border-radius: 12px !important; background: #fff; }
+input:focus, textarea:focus, select:focus { outline: none !important; border-color: var(--vf-yellow-dark) !important; box-shadow: 0 0 0 3px rgba(255, 188, 13, .25) !important; }
+#menuSearch { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236B6B6B' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center !important; padding: 11px 14px 11px 42px !important; font-size: 14px !important; }
+#checkoutModal .text-emerald-600, #checkoutModal .text-emerald-700, #addressPage .text-emerald-600 { color: var(--vf-ink) !important; }
+
+/* ---------- landing (order type) ---------- */
+#landing { background: var(--vf-bg) !important; }
+.vf-hero { background: var(--vf-yellow); padding: 40px 24px 64px; }
+.vf-hero-in { max-width: 28rem; margin: 0 auto; }
+.vf-hero img#landingLogo { margin: 0 0 14px !important; height: 56px !important; max-width: 70% !important; object-position: left; }
+.vf-hero h1 { font-size: 32px; line-height: 1.05; font-weight: 900; letter-spacing: -.6px; color: var(--vf-ink); }
+.vf-hero .vf-tag { font-size: 14px; font-weight: 600; color: rgba(41, 41, 41, .75); margin-top: 6px; }
+.vf-hero p#landingAbout:not(.hidden) { font-size: 13px; color: rgba(41, 41, 41, .8); margin-top: 8px; }
+.vf-hero p#landingPrep:not(.hidden), .vf-hero p#landingContact:not(.hidden) { display: inline-block; background: rgba(255, 255, 255, .7); color: var(--vf-ink) !important; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; margin: 12px 8px 0 0; }
+.vf-hero p#landingHello:not(.hidden) { color: var(--vf-ink) !important; font-size: 15px; font-weight: 800; margin-top: 12px; }
+.vf-sheet { max-width: 28rem; margin: -32px auto 0; background: var(--vf-bg); border-radius: 28px 28px 0 0; padding: 26px 20px 28px; position: relative; }
+.vf-ask { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--vf-muted); margin-bottom: 12px; }
+.vf-opt { width: 100%; display: flex; align-items: center; gap: 16px; text-align: left; background: #fff; border: 1.5px solid var(--vf-line); border-radius: 18px; padding: 15px 16px; margin-bottom: 12px; transition: transform .12s, border-color .12s; }
+.vf-opt:active { transform: scale(.985); border-color: var(--vf-ink); }
+.vf-opt .vf-ic { flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--vf-yellow); color: var(--vf-ink); display: flex; align-items: center; justify-content: center; }
+.vf-opt .vf-ic svg { width: 26px; height: 26px; }
+.vf-opt .vf-t { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.2px; }
+.vf-opt .vf-s { display: block; font-size: 13px; font-weight: 500; color: var(--vf-muted); margin-top: 1px; line-height: 1.3; }
+.vf-opt .vf-go { margin-left: auto; flex: none; color: #b9b5a8; }
+.vf-opt .vf-go svg { width: 20px; height: 20px; }
+#landing .vf-btn2 { width: 100%; border-radius: 14px !important; font-size: 14px !important; padding: 13px !important; background: #fff !important; border: 1.5px solid var(--vf-line) !important; color: var(--vf-ink) !important; }
+#landing #viewMenuBtn { background: var(--vf-ink) !important; color: #fff !important; border: 0 !important; }
+#landing .vf-app-banner { background: transparent !important; border: 0 !important; padding: 0 !important; margin-top: 22px; }
+#landing .vf-app-banner p { font-size: 12px !important; color: var(--vf-muted) !important; font-weight: 600 !important; }
+
+/* ---------- menu screen ---------- */
+#app > .vf-app-banner { display: none !important; }
+#app header { background: #fff !important; border-bottom: 1px solid var(--vf-line) !important; box-shadow: none !important; padding: 10px 16px !important; }
+#app header h1 { font-size: 17px !important; font-weight: 900 !important; letter-spacing: -.3px !important; }
+#app header #modeChip { display: inline-block; background: var(--vf-soft); color: var(--vf-ink) !important; border-radius: 999px; padding: 3px 10px; font-size: 11px !important; font-weight: 800 !important; margin-top: 4px !important; }
+.vf-back { width: 36px; height: 36px; flex: none; border-radius: 12px; border: 1.5px solid var(--vf-line); background: #fff; display: flex; align-items: center; justify-content: center; color: var(--vf-ink); }
+.vf-back svg { width: 18px; height: 18px; }
+#app .sticky.top-\[57px\] { background: #fff !important; box-shadow: none !important; border-bottom: 1px solid var(--vf-line) !important; }
+#categoryBar { padding: 10px 14px 12px !important; gap: 8px !important; }
+#categoryBar button { border-radius: 10px !important; padding: 8px 14px !important; font-size: 13px !important; font-weight: 700 !important; border: 1.5px solid var(--vf-line) !important; background: #fff !important; color: var(--vf-ink) !important; box-shadow: none !important; }
+#categoryBar button.bg-indigo-600 { background: var(--vf-ink) !important; border-color: var(--vf-ink) !important; color: var(--vf-yellow) !important; }
+#offerBanner > *, #loginStrip > * { background: var(--vf-soft) !important; border: 1px solid #F3DB8A !important; border-radius: 14px !important; }
+#offerBanner *, #loginStrip * { color: var(--vf-ink) !important; }
+#offerBanner button, #loginStrip button { background: var(--vf-yellow) !important; }
+#offerBanner button[aria-label], #loginStrip button[aria-label] { background: transparent !important; font-size: 16px; }
+#offerBanner img, #loginStrip img { border-color: var(--vf-line) !important; }
+main { padding: 8px 16px 140px !important; }
+#menuGrid { margin: 0 !important; }
+#menuGrid > section + section { margin-top: 12px !important; }
+section[id^="cat-"] > h2 { font-size: 21px !important; font-weight: 900 !important; letter-spacing: -.4px !important; margin: 14px 0 0 !important; color: var(--vf-ink) !important; }
+section[id^="cat-"] > h2 > span { background: transparent !important; color: var(--vf-muted) !important; font-size: 13px !important; font-weight: 700 !important; padding: 0 !important; }
+section[id^="cat-"] > div { margin: 0 !important; }
+section[id^="cat-"] > div > * + * { margin-top: 0 !important; }
+
+/* ---------- item rows: text on the left, photo on the right with the ADD button sitting on its lower edge ---------- */
+.vf-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 0 26px; border-bottom: 1px solid var(--vf-line); background: transparent; }
+.vf-item-main { flex: 1; min-width: 0; padding-top: 2px; }
+.vf-item-name { font-size: 16px; font-weight: 800; line-height: 1.25; letter-spacing: -.15px; margin-top: 6px; }
+.vf-item-desc { font-size: 12.5px; color: var(--vf-muted); margin-top: 4px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vf-price { font-size: 15px; font-weight: 800; color: var(--vf-ink); margin-top: 6px; }
+.vf-item-main p.inline-block { margin-top: 6px; }
+.vf-item-media { position: relative; flex: none; width: 108px; }
+.vf-img { width: 108px; height: 108px; object-fit: cover; border-radius: 16px; display: block; background: var(--vf-soft); }
+.vf-act { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; }
+.vf-nomedia { width: 96px; padding-top: 8px; }
+.vf-nomedia .vf-act { position: static; transform: none; align-items: flex-end; }
+.vf-add { min-width: 88px; padding: 9px 18px !important; background: #fff !important; color: var(--vf-ink) !important; border: 1.5px solid var(--vf-yellow-dark) !important; border-radius: 12px !important; font-size: 13px !important; font-weight: 900 !important; letter-spacing: .04em; box-shadow: 0 4px 12px rgba(0, 0, 0, .12) !important; }
+.vf-add:active { background: var(--vf-yellow) !important; }
+.vf-step { display: flex; align-items: center; background: var(--vf-yellow); color: var(--vf-ink); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
+.vf-step button { padding: 8px 14px; font-size: 17px; font-weight: 900; line-height: 1; }
+.vf-step span { min-width: 22px; text-align: center; font-weight: 900; font-size: 14px; }
+.vf-incart { font-size: 10px; font-weight: 800; background: var(--vf-ink); color: var(--vf-yellow); border-radius: 999px; padding: 2px 8px; }
+.vf-na { font-size: 11px; font-weight: 800; color: #b42318; background: #fff; border: 1px solid #f3c2bd; border-radius: 10px; padding: 7px 12px; box-shadow: 0 3px 8px rgba(0, 0, 0, .08); }
+.vf-sold .vf-item-main, .vf-sold .vf-img { opacity: .5; }
+
+/* ---------- bottom bars ---------- */
+nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow: 0 -4px 16px rgba(0, 0, 0, .05) !important; }
+.nav-tab { font-size: 11px; font-weight: 700; color: #8d8a80; }
+.nav-tab.active { color: var(--vf-ink) !important; }
+.nav-tab.active::before { content: ''; position: absolute; top: 0; left: 32%; right: 32%; height: 3px; background: var(--vf-yellow); border-radius: 0 0 4px 4px; }
+#cartBar { background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 12px 10px !important; }
+#cartBar > div { background: var(--vf-ink); border-radius: 18px; padding: 10px 10px 10px 18px; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); }
+#cartBar #cartCount { background: var(--vf-yellow) !important; color: var(--vf-ink) !important; }
+#cartBar #cartTotal { color: #fff !important; font-size: 19px; }
+#cartBar > div > button { background: var(--vf-yellow) !important; color: var(--vf-ink) !important; border-radius: 13px !important; box-shadow: none !important; padding: 13px 20px !important; font-size: 13px !important; }
+#menuFab { background: var(--vf-ink) !important; color: var(--vf-yellow) !important; border-radius: 14px !important; padding: 11px 15px !important; }
+#toast { top: calc(env(safe-area-inset-top, 0px) + 10px) !important; bottom: auto !important; border-radius: 14px !important; background: var(--vf-ink) !important; }
+#toast.bg-rose-600 { background: #b42318 !important; }
+
+/* ---------- sheets / checkout ---------- */
+#checkoutModal > div, #addressPage, #catSheet > div { border-radius: 24px 24px 0 0; }
+#cartBar + * button { letter-spacing: 0; }
+.vf-hide-scroll::-webkit-scrollbar { display: none; }
+
+/* ---------- table order page (body.vf-table) ---------- */
+.vf-table #app > .vf-app-banner { display: none !important; }
+.vf-table header { background: #fff !important; box-shadow: none !important; border-bottom: 1px solid var(--vf-line) !important; }
+.vf-table #restName { font-size: 17px !important; font-weight: 900 !important; letter-spacing: -.3px; }
+.vf-table #hdrSub { color: var(--vf-muted) !important; font-weight: 600 !important; }
+.vf-table header button[onclick="pointsSheet()"], .vf-table header button[onclick="billSheet()"] { background: #fff !important; border: 1.5px solid var(--vf-line) !important; color: var(--vf-ink) !important; border-radius: 12px !important; font-weight: 800 !important; }
+.vf-table #tableBadge { background: var(--vf-ink) !important; color: var(--vf-yellow) !important; border-radius: 12px !important; }
+.vf-table header button[onclick="trackSheet()"] { background: var(--vf-soft) !important; border: 1px solid #F3DB8A !important; color: var(--vf-ink) !important; border-radius: 14px !important; }
+.vf-table #search { background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236B6B6B' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center !important; padding: 11px 14px 11px 42px !important; font-size: 14px !important; }
+.vf-table #chips { gap: 8px !important; padding-bottom: 12px !important; }
+.vf-table #chips button { border-radius: 10px !important; padding: 8px 14px !important; font-size: 13px !important; font-weight: 700 !important; border: 1.5px solid var(--vf-line) !important; background: #fff !important; color: var(--vf-ink) !important; }
+.vf-table #chips button.bg-indigo-600 { background: var(--vf-ink) !important; border-color: var(--vf-ink) !important; color: var(--vf-yellow) !important; }
+.vf-table #menuList { padding: 8px 16px 140px !important; }
+.vf-table #menuList > * + * { margin-top: 12px !important; }
+.vf-table #menuList > section > h2 { font-size: 21px !important; font-weight: 900 !important; letter-spacing: -.4px !important; text-transform: none !important; color: var(--vf-ink) !important; margin: 14px 0 0 !important; }
+.vf-table #menuList > section > div { margin: 0 !important; }
+.vf-table #menuList > section > div > * + * { margin-top: 0 !important; }
+.vf-table #cartBar { background: transparent !important; padding: 0 12px 12px !important; }
+.vf-table #cartBar > button { background: var(--vf-ink) !important; color: #fff !important; border-radius: 18px !important; padding: 14px 18px !important; box-shadow: 0 10px 28px rgba(0, 0, 0, .28) !important; }
+.vf-table #cartBar > button #cartCount { background: var(--vf-yellow); color: var(--vf-ink); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.vf-table #cartBar > button > span:last-child { color: var(--vf-yellow); }
+.vf-table #cartBar > button #cartTotal { color: var(--vf-yellow); }
+.vf-table #menuFab { background: var(--vf-ink) !important; color: var(--vf-yellow) !important; border-radius: 14px !important; }
+.vf-table header button[onclick="pointsSheet()"], .vf-table header button[onclick="billSheet()"], .vf-table #tableBadge { white-space: nowrap; padding: 7px 11px !important; font-size: 12px !important; }
+.vf-table #restName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vf-table #hdrSub { font-size: 11px !important; white-space: nowrap; }
+.vf-table header > div:first-child { gap: 8px; }
+#onlineVariationModal .text-emerald-600, #onlineAddonModal .text-emerald-600, #onlineMealModal .text-emerald-600, #sheetBody .text-emerald-700 { color: var(--vf-ink) !important; }
+
+/* ---------- checkout / address / profile / orders / success ---------- */
+.vf-i { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; flex: none; }
+.vf-hd { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--vf-ink); }
+#modeBtnTakeaway, #modeBtnDelivery, #payBtnCod2:not(.hidden), #payBtnOnline2:not(.hidden), #payBtnUpi2:not(.hidden), #payCodOnly { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; }
+#modeBtnTakeaway, #modeBtnDelivery { border-radius: 12px !important; font-size: 13px; }
+#modeBtnTakeaway.bg-indigo-600, #modeBtnDelivery.bg-indigo-600 { background: var(--vf-ink) !important; color: var(--vf-yellow) !important; }
+#addressPage > div > div:first-child, #ordersPage > div > div:first-child, #profilePage > div > div:first-child, #trackPage > div > div:first-child { background: #fff !important; border-bottom: 1px solid var(--vf-line) !important; }
+#addressPage h3, #ordersPage h3, #profilePage h3, #trackPage h3, #checkoutModal h3 { font-size: 18px !important; font-weight: 900 !important; letter-spacing: -.3px; }
+#addressPage .bg-white.border, #profilePage .bg-white.border, #ordersPage .bg-white.border, #trackPage .bg-white.border, #successPage .bg-white.border { border: 1.5px solid var(--vf-line) !important; border-radius: 18px !important; box-shadow: none !important; }
+#addressPage label { font-size: 12px !important; font-weight: 800 !important; color: var(--vf-ink) !important; }
+#addrSubmitBtn { background: var(--vf-yellow) !important; color: var(--vf-ink) !important; border-radius: 14px !important; padding: 14px 28px !important; font-size: 14px !important; box-shadow: none !important; }
+#addressPage .sticky.bottom-0, #addressPage .fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow: 0 -6px 18px rgba(0, 0, 0, .06) !important; background: #fff !important; }
+#checkoutModal button.bg-indigo-600, #checkoutModal button.bg-emerald-600 { border-radius: 14px !important; box-shadow: none !important; }
+#checkoutModal .bg-indigo-50 { background: var(--vf-soft) !important; border-color: #F3DB8A !important; }
+.vf-avatar { width: 72px; height: 72px; border-radius: 50%; background: var(--vf-soft); color: var(--vf-muted); display: flex; align-items: center; justify-content: center; margin: 0 auto 4px; }
+.vf-cta { display: block; width: 100%; background: var(--vf-yellow) !important; color: var(--vf-ink) !important; font-weight: 800; border-radius: 14px; padding: 14px; font-size: 14px; }
+.vf-cta2 { display: block; width: 100%; background: #fff !important; color: var(--vf-ink) !important; border: 1.5px solid var(--vf-line) !important; font-weight: 800; border-radius: 14px; padding: 13px; font-size: 14px; margin-top: 10px; }
+#profileBody > .bg-white:first-child .w-20 { background: var(--vf-yellow) !important; color: var(--vf-ink) !important; }
+#profileBody .border-rose-200 { border-radius: 14px !important; }
+.vf-badge-ic { display: inline-flex; width: 56px; height: 56px; border-radius: 50%; background: var(--vf-yellow); color: var(--vf-ink); align-items: center; justify-content: center; }
+.vf-badge-ic svg { width: 28px; height: 28px; }
+.vf-success-ic { width: 88px; height: 88px; border-radius: 50%; background: var(--vf-yellow); color: var(--vf-ink); display: flex; align-items: center; justify-content: center; margin: 0 auto 6px; }
+.vf-success-ic svg { width: 44px; height: 44px; stroke-width: 2.8; }
+#successPage { background: var(--vf-bg) !important; }
+#successPage h2 { font-size: 26px !important; font-weight: 900 !important; letter-spacing: -.5px; }
+#successToken { color: var(--vf-ink) !important; font-size: 46px !important; letter-spacing: -1px; }
+#successPage button { border-radius: 14px !important; box-shadow: none !important; padding: 14px !important; }
+#successPage button.border-indigo-200 { background: var(--vf-soft) !important; border-color: #F3DB8A !important; }
+#stampWelcomeModal > div, #stampShortModal > div, #stampCelebrate > div, #onlineMealModal > div, #onlineSuggestModal > div, #onlineVariationModal > div, #onlineAddonModal > div, #landingLoginModal > div { border-radius: 22px !important; }
+#onlineVariationModal button.border, #onlineAddonModal label { border-radius: 14px !important; border-width: 1.5px !important; }
+#ordersPage .text-emerald-600, #ordersPage .text-emerald-700, #profilePage .text-emerald-600, #trackPage .text-emerald-600 { color: var(--vf-ink) !important; }
+#ordersPage a.bg-amber-500 { background: var(--vf-ink) !important; color: var(--vf-yellow) !important; border-radius: 12px !important; }
+#ordersPage button.bg-indigo-600 { border-radius: 12px !important; }
+#profileBody .text-\[11px\].uppercase { letter-spacing: .06em; }
+.vf-table #orderPage { background: var(--vf-bg) !important; }
+.vf-table #sheetBody .vf-badge-ic { margin: 0 auto 6px; }
+.vf-table #sheetBack > div, .vf-table #catSheet > div { border-radius: 24px 24px 0 0 !important; }
+.vf-table #sheetBody button.bg-indigo-600, .vf-table #sheetBody button.bg-emerald-600 { border-radius: 14px !important; box-shadow: none !important; }
+.vf-table #sheetBody .text-emerald-600 { color: var(--vf-ink) !important; }

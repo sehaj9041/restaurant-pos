@@ -51,6 +51,9 @@
     #app.hidden ~ #menuFab { display: none; }
     #menuFab.above-cart { bottom: calc(9.25rem + env(safe-area-inset-bottom)); }
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/vf-theme.css?v=1">
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col font-sans pb-44">
 
@@ -59,44 +62,32 @@
   <div id="announceBar" class="hidden fixed top-0 left-0 right-0 z-[59] bg-amber-400 text-amber-950 text-xs font-black text-center px-3 py-2"></div>
 
   <!-- ================= LANDING: ORDER TYPE ================= -->
-  <div id="landing" class="fixed inset-0 z-[45] bg-gradient-to-b from-indigo-50 to-white overflow-y-auto">
-    <div class="max-w-md mx-auto min-h-full flex flex-col justify-center p-6 space-y-6">
-<div class="vf-app-banner bg-white border border-gray-200 rounded-2xl px-3 py-3">
+  <div id="landing" class="fixed inset-0 z-[45] overflow-y-auto">
+    <div class="vf-hero"><div class="vf-hero-in">
+      <img id="landingLogo" src="" alt="" class="hidden object-contain">
+      <h1>VISHAL FOODIEZ</h1>
+      <p class="vf-tag">Budhlada • Fresh &amp; Fast</p>
+      <p id="landingAbout" class="hidden"></p>
+      <div><p id="landingPrep" class="hidden"></p><p id="landingContact" class="hidden"></p></div>
+      <p id="landingHello" class="hidden"></p>
+    </div></div>
+    <div class="vf-sheet">
+      <div id="dineInResume" class="hidden"></div>
+      <div id="landingClosed" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black rounded-2xl px-4 py-3 text-center mb-3"></div>
+      <p class="vf-ask">Aap kaise order karna chahte hain?</p>
+      <button id="startDelivery" onclick="startOrder('Delivery')" class="vf-opt"><span class="vf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg></span><span><span class="vf-t">Delivery</span><span class="vf-s">Khana seedha aapke ghar tak</span></span><span class="vf-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
+      <button id="startTakeaway" onclick="startOrder('Takeaway')" class="vf-opt"><span class="vf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><span><span class="vf-t">Takeaway</span><span class="vf-s">Order karein, restaurant se khud le jayein</span></span><span class="vf-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
+      <button id="startDineIn" onclick="startDineIn()" class="vf-opt"><span class="vf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span><span class="vf-t">Dine-In</span><span class="vf-s">Restaurant me baith kar order karein</span></span><span class="vf-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
+      <button id="viewMenuBtn" onclick="viewMenuOnly()" class="hidden vf-btn2 font-black mb-3">View Menu</button>
+      <button id="landingOrdersBtn" onclick="openOrders()" class="hidden vf-btn2 font-black mb-3">My Orders &amp; Tracking</button>
+      <button id="landingLoginBtn" onclick="openLandingLogin()" class="hidden vf-btn2 font-black mb-3">Login (stamps, points &amp; offers dekhein)</button>
+      <div class="vf-app-banner bg-white border border-gray-200 rounded-2xl px-3 py-3">
   <p class="text-[11px] font-black text-gray-800 text-center leading-snug">Vishal Foodiez app is available on App Store and Play Store</p>
   <div class="flex justify-center items-center gap-2 mt-2">
     <a href="https://apps.apple.com/in/app/vishal-foodiez/id6822999854" aria-label="Download on the App Store"><img src="/img/badge-appstore.svg" alt="Download on the App Store" class="h-10 w-auto"></a>
     <a href="https://play.google.com/store/apps/details?id=in.vishalfoodiez.app&pcampaignid=web_share" aria-label="Get it on Google Play"><img src="/img/badge-googleplay.png" alt="Get it on Google Play" class="h-[58px] w-auto -my-[9px]"></a>
   </div>
 </div>
-      <div class="text-center space-y-1">
-        <img id="landingLogo" src="" alt="" class="hidden mx-auto h-24 max-w-[60%] object-contain mb-2">
-        <h1 class="text-3xl font-black text-gray-900 tracking-tight">VISHAL FOODIEZ</h1>
-        <p class="text-xs text-gray-500 font-semibold">Budhlada • Fresh &amp; Fast</p>
-        <p id="landingAbout" class="hidden text-[11px] text-gray-500 pt-1"></p>
-        <p id="landingPrep" class="hidden text-[11px] font-black text-emerald-700 pt-1"></p>
-        <p id="landingContact" class="hidden text-[11px] text-gray-500 pt-1"></p>
-        <p id="landingHello" class="hidden text-sm font-black text-indigo-700 pt-2"></p>
-      </div>
-      <div id="dineInResume" class="hidden"></div>
-      <div class="space-y-3">
-        <div id="landingClosed" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black rounded-2xl px-4 py-3 text-center"></div>
-        <p class="text-center text-[11px] font-black uppercase tracking-wider text-gray-400">Aap kaise order karna chahte hain?</p>
-        <button id="startDelivery" onclick="startOrder('Delivery')" class="w-full bg-white border-2 border-gray-100 hover:border-indigo-500 active:scale-[.98] rounded-3xl p-5 flex items-center gap-4 shadow-sm transition text-left">
-          <span class="text-4xl">🛵</span>
-          <span><span class="block font-black text-gray-900 text-lg">Delivery</span><span class="block text-xs text-gray-500 font-semibold">Khana seedha aapke ghar tak</span></span>
-        </button>
-        <button id="startTakeaway" onclick="startOrder('Takeaway')" class="w-full bg-white border-2 border-gray-100 hover:border-indigo-500 active:scale-[.98] rounded-3xl p-5 flex items-center gap-4 shadow-sm transition text-left">
-          <span class="text-4xl">🛍</span>
-          <span><span class="block font-black text-gray-900 text-lg">Takeaway</span><span class="block text-xs text-gray-500 font-semibold">Order karein, restaurant se khud le jayein</span></span>
-        </button>
-        <button id="startDineIn" onclick="startDineIn()" class="w-full bg-white border-2 border-gray-100 hover:border-indigo-500 active:scale-[.98] rounded-3xl p-5 flex items-center gap-4 shadow-sm transition text-left">
-          <span class="text-4xl">🍽</span>
-          <span><span class="block font-black text-gray-900 text-lg">Dine-In</span><span class="block text-xs text-gray-500 font-semibold">Restaurant me baith kar order karein</span></span>
-        </button>
-      </div>
-      <button id="viewMenuBtn" onclick="viewMenuOnly()" class="hidden w-full bg-indigo-600 text-white font-black py-3.5 rounded-2xl text-sm shadow-sm">📖 View Menu</button>
-      <button id="landingOrdersBtn" onclick="openOrders()" class="hidden w-full border border-gray-300 bg-white text-gray-700 font-black py-3 rounded-2xl text-sm">📦 My Orders &amp; Tracking</button>
-      <button id="landingLoginBtn" onclick="openLandingLogin()" class="hidden w-full border border-emerald-300 bg-emerald-50 text-emerald-800 font-black py-3 rounded-2xl text-sm">🔐 Login (stamps, points &amp; offers dekhein)</button>
     </div>
   </div>
 
@@ -122,7 +113,7 @@
     <!-- Top Header -->
     <header class="bg-white sticky top-0 z-30 shadow-xs border-b px-4 py-3 flex justify-between items-center">
       <div class="flex items-center gap-3">
-        <button onclick="backToLanding()" aria-label="Change order type" class="text-lg font-black text-gray-600">←</button>
+        <button onclick="backToLanding()" aria-label="Change order type" class="vf-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
         <img id="headerLogo" src="" alt="" class="hidden h-8 w-auto max-w-[56px] object-contain">
         <div>
           <h1 class="text-lg font-black text-gray-900 tracking-tight leading-none">VISHAL FOODIEZ</h1>
@@ -130,14 +121,14 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <button id="profileBtn" onclick="openOrders()" class="hidden bg-indigo-600 text-white px-3 py-1.5 rounded-full text-[11px] font-black">👤 My Orders</button>
+        <button id="profileBtn" onclick="openOrders()" class="hidden bg-indigo-600 text-white px-3 py-1.5 rounded-full text-[11px] font-black">My Orders</button>
       </div>
     </header>
 
     <!-- Search + category navigation -->
     <div class="bg-white sticky top-[57px] z-20 border-b shadow-xs">
       <div class="px-3 pt-3">
-        <input type="search" id="menuSearch" oninput="onSearch(this.value)" placeholder="🔍 Search menu..." aria-label="Search menu" class="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none bg-gray-50 font-medium focus:bg-white focus:border-indigo-500 transition">
+        <input type="search" id="menuSearch" oninput="onSearch(this.value)" placeholder="Search for dishes" aria-label="Search menu" class="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none bg-gray-50 font-medium focus:bg-white focus:border-indigo-500 transition">
       </div>
       <div id="categoryBar" class="p-3 flex gap-2 overflow-x-auto no-scrollbar"></div>
     </div>
@@ -171,7 +162,7 @@
   <div id="ordersPage" class="hidden fixed inset-0 bg-gray-50 z-[57] overflow-y-auto">
     <div class="max-w-md mx-auto min-h-full flex flex-col">
       <div class="bg-white border-b px-4 py-3 flex items-center gap-3 sticky top-0 z-10">
-        <button onclick="closeOrders()" aria-label="Back" class="text-lg font-black text-gray-600">←</button>
+        <button onclick="closeOrders()" aria-label="Back" class="vf-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
         <h3 class="font-black text-gray-900 text-base">My Orders</h3>
       </div>
       <div class="p-4 space-y-3">
@@ -185,7 +176,7 @@
   <div id="profilePage" class="hidden fixed inset-x-0 top-0 bg-gray-50 z-[57] overflow-y-auto" style="bottom: calc(4rem + env(safe-area-inset-bottom))">
     <div class="max-w-md mx-auto min-h-full flex flex-col">
       <div class="bg-white border-b px-4 py-3 flex items-center gap-3 sticky top-0 z-10">
-        <button onclick="navTab('menu')" aria-label="Back" class="text-lg font-black text-gray-600">←</button>
+        <button onclick="navTab('menu')" aria-label="Back" class="vf-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
         <h3 class="font-black text-gray-900 text-base">Profile</h3>
       </div>
       <div id="profileBody" class="p-4 space-y-4"></div>
@@ -246,7 +237,7 @@
             <button type="button" onclick="ckVerifyOtp()" class="bg-amber-500 text-white font-black px-4 rounded-xl text-xs">Verify</button></div>
         </div>
         <div id="ckVerified" class="hidden flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5">
-          <span class="text-xs font-black text-emerald-800">✅ <span id="ckVerifiedNum"></span> verified</span>
+          <span class="text-xs font-black text-emerald-800"><span id="ckVerifiedNum"></span> verified</span>
           <button type="button" onclick="ckChangeNumber()" title="Number change karein" aria-label="Number change karein" class="w-7 h-7 flex items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.768-6.768a2.5 2.5 0 113.536 3.536L12.536 16.5 8 18l1-4.5z"/></svg></button>
         </div>
       </div>
@@ -263,7 +254,7 @@
         <span id="cPtsText" class="text-xs font-black text-amber-900"></span>
       </label>
       <div id="cStampBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 space-y-1.5">
-        <div class="text-xs font-black text-emerald-900">🍽 Stamp card: apna FREE item chunein</div>
+        <div class="text-xs font-black text-emerald-900">Stamp card: apna FREE item chunein</div>
         <div id="cStampSel" class="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto p-0.5"></div>
         <div id="cStampNote" class="text-[11px] font-bold text-emerald-700"></div>
       </div>
@@ -273,7 +264,7 @@
           <span id="cTotal" class="text-xl font-black text-emerald-600">₹0</span>
         </div>
         <button id="submitBtn" onclick="checkoutNext()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-6 py-3 rounded-xl text-xs shadow-lg transition flex items-center gap-2">
-          <span id="submitLabel">🚀 Place Order</span>
+          <span id="submitLabel">Place Order</span>
         </button>
       </div>
     </div>
@@ -283,7 +274,7 @@
   <div id="addressPage" class="hidden fixed inset-0 bg-gray-50 z-[52] overflow-y-auto">
     <div class="max-w-md mx-auto min-h-full flex flex-col">
       <div class="bg-white border-b px-4 py-3 flex items-center gap-3 sticky top-0">
-        <button onclick="closeAddressPage()" aria-label="Back" class="text-lg font-black text-gray-600">←</button>
+        <button onclick="closeAddressPage()" aria-label="Back" class="vf-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
         <div>
           <h3 class="font-black text-gray-900 text-base">Checkout</h3>
           <p class="text-[11px] text-gray-500 font-semibold">Takeaway ya Delivery chunein</p>
@@ -291,8 +282,8 @@
       </div>
       <div class="p-4 space-y-3 flex-1">
         <div class="bg-white border rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 text-xs font-black">
-          <button type="button" id="modeBtnTakeaway" onclick="pageSetMode('Takeaway')" class="rounded-xl py-2.5 transition">🛍 Takeaway</button>
-          <button type="button" id="modeBtnDelivery" onclick="pageSetMode('Delivery')" class="rounded-xl py-2.5 transition">🛵 Delivery</button>
+          <button type="button" id="modeBtnTakeaway" onclick="pageSetMode('Takeaway')" class="rounded-xl py-2.5 transition"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg> Takeaway</button>
+          <button type="button" id="modeBtnDelivery" onclick="pageSetMode('Delivery')" class="rounded-xl py-2.5 transition"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg> Delivery</button>
         </div>
         <div id="takeawayBlock" class="hidden bg-white border rounded-2xl p-3.5 space-y-2">
           <label class="block text-[11px] font-black text-gray-600">Pickup note (optional)</label>
@@ -300,13 +291,13 @@
         </div>
         <div id="deliveryBlocks" class="space-y-3">
         <div id="savedAddrBox" class="hidden bg-white border rounded-2xl p-3.5 space-y-2">
-          <div class="text-xs font-black text-gray-800">🏠 Saved addresses</div>
+          <div class="text-xs font-black text-gray-800"><span class="vf-hd"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg> Saved addresses</span></div>
           <div id="savedAddrList" class="space-y-2"></div>
         </div>
         <div id="locBox" class="bg-white border rounded-2xl p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-xs font-black text-gray-800">📍 Aapki location</div>
+              <div class="text-xs font-black text-gray-800"><span class="vf-hd"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> Delivery location</span></div>
               <div id="locStatus" class="text-[11px] text-gray-500 font-medium">Location permission allow karein taaki rider aap tak asaani se pahunch sake.</div>
             </div>
             <button id="locBtn" onclick="requestLocation()" class="shrink-0 bg-indigo-600 text-white font-black text-[11px] px-3 py-2 rounded-xl">Use my location</button>
@@ -331,11 +322,11 @@
         <div class="bg-white border rounded-2xl p-3.5">
           <p class="text-[10px] text-gray-400 uppercase font-black tracking-wider mb-1.5">Payment</p>
           <div id="payChoice2" class="hidden grid grid-cols-2 gap-2 text-xs font-bold">
-            <button type="button" id="payBtnCod2" onclick="setPayMode('COD')" class="border-2 rounded-xl py-2.5 px-2 transition">💵 Cash on Delivery</button>
-            <button type="button" id="payBtnOnline2" onclick="setPayMode('ONLINE')" class="border-2 rounded-xl py-2.5 px-2 transition">💳 Pay Online (UPI / Card)</button>
-            <button type="button" id="payBtnUpi2" onclick="setPayMode('UPI')" class="hidden col-span-2 border-2 rounded-xl py-2.5 px-2 transition">📲 Paytm UPI QR (scan from another phone)</button>
+            <button type="button" id="payBtnCod2" onclick="setPayMode('COD')" class="border-2 rounded-xl py-2.5 px-2 transition"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg> Cash on Delivery</button>
+            <button type="button" id="payBtnOnline2" onclick="setPayMode('ONLINE')" class="border-2 rounded-xl py-2.5 px-2 transition"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> Pay Online (UPI / Card)</button>
+            <button type="button" id="payBtnUpi2" onclick="setPayMode('UPI')" class="hidden col-span-2 border-2 rounded-xl py-2.5 px-2 transition"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/></svg> Paytm UPI QR (scan from another phone)</button>
           </div>
-          <div id="payCodOnly" class="border-2 border-emerald-600 bg-emerald-50 text-emerald-700 rounded-xl py-2.5 px-3 text-xs font-bold">💵 Cash on Delivery</div>
+          <div id="payCodOnly" class="border-2 border-emerald-600 bg-emerald-50 text-emerald-700 rounded-xl py-2.5 px-3 text-xs font-bold"><svg class="vf-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg> Cash on Delivery</div>
         </div>
         <!-- Bill summary -->
         <div class="bg-white border rounded-2xl p-3.5 text-xs text-gray-600 space-y-1">
@@ -352,7 +343,7 @@
           <p class="text-[10px] text-gray-400 uppercase font-black tracking-wider">Total Payable</p>
           <span id="addrTotal" class="text-xl font-black text-emerald-600">₹0</span>
         </div>
-        <button id="addrSubmitBtn" onclick="placeOrder()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-6 py-3 rounded-xl text-xs shadow-lg transition">🚀 Place Order</button>
+        <button id="addrSubmitBtn" onclick="placeOrder()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-6 py-3 rounded-xl text-xs shadow-lg transition">Place Order</button>
       </div>
     </div>
   </div>
@@ -371,7 +362,7 @@
 
   <div id="successPage" class="hidden fixed inset-0 bg-gray-50 z-[56] overflow-y-auto">
     <div class="max-w-md mx-auto min-h-full flex flex-col items-center justify-center p-6 text-center space-y-3">
-      <div class="text-6xl">✅</div>
+      <div class="vf-success-ic"><svg  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
       <h2 class="font-black text-gray-900 text-xl">Order Placed!</h2>
       <p class="text-xs text-gray-500">Aapka order restaurant tak pahunch gaya hai. Restaurant accept karega to status update ho jayega.</p>
       <div class="bg-white border rounded-2xl px-8 py-4 w-full">
@@ -379,8 +370,8 @@
         <div id="successToken" class="text-4xl font-black text-emerald-600"></div>
         <div id="successSummary" class="text-xs text-gray-500 font-semibold mt-1"></div>
       </div>
-      <button onclick="openTrack(lastPlaced.id, lastPlaced.phone)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 rounded-2xl text-sm shadow-lg">📍 Track Order</button>
-      <button onclick="closeSuccess(); openOrders()" class="w-full border border-indigo-200 text-indigo-700 font-black py-3 rounded-2xl text-sm bg-indigo-50">📦 My Orders</button>
+      <button onclick="openTrack(lastPlaced.id, lastPlaced.phone)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 rounded-2xl text-sm shadow-lg">Track Order</button>
+      <button onclick="closeSuccess(); openOrders()" class="w-full border border-indigo-200 text-indigo-700 font-black py-3 rounded-2xl text-sm bg-indigo-50">My Orders</button>
       <button onclick="closeSuccess()" class="w-full border border-gray-300 text-gray-700 font-black py-3 rounded-2xl text-sm bg-white">Back to Menu</button>
     </div>
   </div>
@@ -389,7 +380,7 @@
   <div id="trackPage" class="hidden fixed inset-0 bg-gray-50 z-[58] overflow-y-auto">
     <div class="max-w-md mx-auto min-h-full flex flex-col">
       <div class="bg-white border-b px-4 py-3 flex items-center gap-3 sticky top-0">
-        <button onclick="closeTrack()" aria-label="Back" class="text-lg font-black text-gray-600">←</button>
+        <button onclick="closeTrack()" aria-label="Back" class="vf-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
         <div>
           <h3 class="font-black text-gray-900 text-base">Track Order <span id="trackId" class="text-emerald-600"></span></h3>
           <p id="trackType" class="text-[11px] text-gray-500 font-semibold"></p>
@@ -397,7 +388,7 @@
       </div>
       <div class="p-4 space-y-3">
         <div id="trackBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-center">
-          <div class="font-black text-emerald-700 text-sm">✅ Order Placed!</div>
+          <div class="font-black text-emerald-700 text-sm">Order Placed!</div>
           <div class="text-[11px] text-gray-600 mt-0.5">Restaurant accept karega to yahin turant dikhega. Is page ko khula rakhein.</div>
           <div class="text-[10px] font-black uppercase tracking-wider text-gray-400 mt-2">Token</div>
           <div id="trackBannerToken" class="text-3xl font-black text-emerald-600 leading-none"></div>
@@ -438,19 +429,19 @@
     <div class="relative bg-white rounded-3xl p-5 pt-7 max-w-sm w-full shadow-2xl max-h-[88vh] overflow-y-auto">
       <button onclick="closeStampCelebration()" aria-label="Close" class="absolute top-2 right-3 w-9 h-9 rounded-full bg-gray-100 text-gray-600 text-xl font-black leading-none">&times;</button>
       <div id="stampCelebrateBody"></div>
-      <button onclick="closeStampCelebration()" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 rounded-2xl text-sm">Theek hai 👍</button>
+      <button onclick="closeStampCelebration()" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 rounded-2xl text-sm">Theek hai</button>
     </div>
   </div>
   <div id="stampWelcomeModal" class="hidden fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" onclick="if (event.target === this) closeStampWelcome()">
     <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-3 max-h-[85vh] flex flex-col">
-      <div class="shrink-0 text-center"><div class="text-4xl">🎁</div><h3 class="font-black text-gray-900 text-base mt-1">Aapka Stamp Card</h3></div>
+      <div class="shrink-0 text-center"><span class="vf-badge-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9M7.5 8a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 1 1 0 5"/></svg></span><h3 class="font-black text-gray-900 text-base mt-1">Aapka Stamp Card</h3></div>
       <div id="stampWelcomeBody" class="overflow-y-auto min-h-0"></div>
       <button onclick="closeStampWelcome()" class="shrink-0 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-2.5 rounded-xl text-sm">Menu dekhein</button>
     </div>
   </div>
   <div id="stampShortModal" class="hidden fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-3 max-h-[85vh] flex flex-col">
-      <div class="shrink-0 text-center"><div class="text-4xl">🎁</div><h3 id="stampShortTitle" class="font-black text-gray-900 text-base mt-1"></h3><p id="stampShortInfo" class="text-xs font-bold text-gray-600 mt-1"></p></div>
+      <div class="shrink-0 text-center"><span class="vf-badge-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9M7.5 8a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 1 1 0 5"/></svg></span><h3 id="stampShortTitle" class="font-black text-gray-900 text-base mt-1"></h3><p id="stampShortInfo" class="text-xs font-bold text-gray-600 mt-1"></p></div>
       <div id="stampShortGrid" class="grid grid-cols-3 gap-2 overflow-y-auto min-h-0 max-h-60 text-xs"></div>
       <div id="stampShortHint" class="hidden shrink-0 text-center text-[11px] font-black text-gray-500 animate-pulse">↓ Scroll for more FREE items ↓</div>
       <div class="shrink-0 flex gap-2">
@@ -1012,27 +1003,27 @@
         if (vs.length) { hasVars = true; startPrice = Math.min(...vs.map(v => Number(v.price) || 0)); }
       } catch (e) {}
       return `
-        <div data-iid="${Number(item.id)}" class="bg-white p-3.5 rounded-2xl border border-gray-100 flex justify-between items-center gap-3 shadow-xs ${soldOut ? 'bg-gray-50' : ''}">
-          <div class="flex items-center gap-3 min-w-0 ${soldOut ? 'opacity-50' : ''}">
-            ${src ? `<img src="${esc(src)}" loading="lazy" alt="" onerror="this.remove()" class="w-16 h-16 rounded-xl object-cover shrink-0 ${soldOut ? 'grayscale opacity-60' : ''}">` : ''}
-            <div class="space-y-0.5 min-w-0">
-              <h3 class="font-bold text-gray-900 text-sm flex items-center gap-1.5">${vegIcon(item.food_type)}<span>${esc(item.name)}</span></h3>
-              ${(() => { const o = offerFor(item.id); return o ? `<p class="inline-block ${offerUsedUp(o) ? 'bg-gray-100 text-gray-500 border-gray-200' : 'bg-rose-50 text-rose-600 border-rose-200'} border rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 ${offerUsedUp(o) ? offerUsedText(o) : `Buy ${o.buy} Get ${o.free} FREE${offerNote(o)}`}</p>` : ''; })()}
-              <p class="text-emerald-600 font-black text-sm">${hasVars ? 'From ' : ''}₹${esc(startPrice)}</p>
-              ${includedOf(item) ? `<p class="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 Includes ${esc(includedOf(item))}</p>` : ''}
-            </div>
+        <div data-iid="${Number(item.id)}" class="vf-item ${soldOut ? 'vf-sold' : ''}">
+          <div class="vf-item-main">
+            <div>${vegIcon(item.food_type)}</div>
+            <h3 class="vf-item-name">${esc(item.name)}</h3>
+            ${(() => { const o = offerFor(item.id); return o ? `<p class="inline-block ${offerUsedUp(o) ? 'bg-gray-100 text-gray-500 border-gray-200' : 'bg-rose-50 text-rose-600 border-rose-200'} border rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 ${offerUsedUp(o) ? offerUsedText(o) : `Buy ${o.buy} Get ${o.free} FREE${offerNote(o)}`}</p>` : ''; })()}
+            <p class="vf-price">${hasVars ? 'From ' : ''}₹${esc(startPrice)}</p>
+            ${item.description ? `<p class="vf-item-desc">${esc(item.description)}</p>` : ''}
+            ${includedOf(item) ? `<p class="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md px-1.5 py-0.5 text-[10px] font-black">🎁 Includes ${esc(includedOf(item))}</p>` : ''}
           </div>
-          <div class="shrink-0 flex flex-col items-end gap-1">
-            ${inCart > 0 && !viewOnly && plainIdx < 0 ? `<span class="font-black text-[10px] text-indigo-800 bg-indigo-100 rounded-full px-2 py-0.5">${inCart} in cart</span>` : ''}
-            ${viewOnly ? '' : soldOut ? `<span class="text-rose-600 font-black text-[11px] bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 whitespace-nowrap">Not Available</span>` : plainIdx >= 0 ? `
-              <div class="flex items-center bg-indigo-600 text-white rounded-xl overflow-hidden shadow-xs">
-                <button onclick="changeQty(${plainIdx}, -1)" aria-label="Decrease" class="px-3.5 py-2 font-black text-base active:bg-indigo-800">−</button>
-                <span class="px-1.5 font-black text-sm min-w-[1.5rem] text-center">${cart[plainIdx].qty}</span>
-                <button onclick="changeQty(${plainIdx}, 1)" aria-label="Increase" class="px-3.5 py-2 font-black text-base active:bg-indigo-800">+</button>
-              </div>` : `
-              <button onclick="addItemCheckAddons(${Number(item.id)})" class="bg-indigo-50 hover:bg-indigo-100 active:scale-95 border border-indigo-200 text-indigo-700 font-black text-xs px-4 py-1.5 rounded-xl transition">
-                + ADD
-              </button>`}
+          <div class="vf-item-media ${src ? '' : 'vf-nomedia'}">
+            ${src ? `<img src="${esc(src)}" loading="lazy" alt="" onerror="this.remove()" class="vf-img ${soldOut ? 'grayscale' : ''}">` : ''}
+            <div class="vf-act">
+              ${inCart > 0 && !viewOnly && plainIdx < 0 ? `<span class="vf-incart">${inCart} in cart</span>` : ''}
+              ${viewOnly ? '' : soldOut ? `<span class="vf-na">Not Available</span>` : plainIdx >= 0 ? `
+                <div class="vf-step">
+                  <button onclick="changeQty(${plainIdx}, -1)" aria-label="Decrease">−</button>
+                  <span>${cart[plainIdx].qty}</span>
+                  <button onclick="changeQty(${plainIdx}, 1)" aria-label="Increase">+</button>
+                </div>` : `
+                <button onclick="addItemCheckAddons(${Number(item.id)})" class="vf-add">ADD</button>`}
+            </div>
           </div>
         </div>`;
     }
@@ -1883,9 +1874,9 @@
 
     function btnState(btn, busy) {
       btn.disabled = busy;
-      btn.innerText = busy ? 'Sending...' : (btn.id === 'submitBtn' ? 'Place Order' : '🚀 Place Order');
+      btn.innerText = busy ? 'Sending...' : (btn.id === 'submitBtn' ? 'Place Order' : 'Place Order');
       if (btn.id === 'submitBtn') {
-        btn.innerHTML = '<span id="submitLabel">' + (mode === 'Delivery' ? 'Next: Address →' : '🚀 Place Order') + '</span>';
+        btn.innerHTML = '<span id="submitLabel">' + (mode === 'Delivery' ? 'Next: Address →' : 'Place Order') + '</span>';
       }
     }
 
@@ -2181,11 +2172,11 @@
       const p = getProfile(), body = document.getElementById('profileBody');
       if (!p) {
         body.innerHTML = `<div class="bg-white border rounded-2xl p-6 text-center space-y-2">
-          <div class="w-16 h-16 mx-auto rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-3xl">👤</div>
+          <div class="vf-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="34" height="34"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
           <div class="font-black text-gray-900">Aap login nahi hain</div>
           <div class="text-xs text-gray-500 font-semibold">Login karke apne stamps, points, free item aur orders dekhein. Naye customer ka profile pehla order karte hi ban jayega.</div>
-          <button onclick="openLandingLogin()" class="mt-2 bg-emerald-600 text-white font-black px-5 py-2.5 rounded-xl text-xs">🔐 Login (WhatsApp OTP)</button>
-          <button onclick="navTab('menu')" class="mt-2 ml-2 bg-indigo-600 text-white font-black px-5 py-2.5 rounded-xl text-xs">Browse Menu</button></div>`;
+          <button onclick="openLandingLogin()" class="vf-cta mt-3">Login with WhatsApp OTP</button>
+          <button onclick="navTab('menu')" class="vf-cta2">Browse Menu</button></div>`;
         return;
       }
       const n = localOrderIds().length;
@@ -2205,7 +2196,7 @@
         </div>
         <div id="loyaltyBox" class="hidden bg-white border rounded-2xl p-4 space-y-2"></div>
         <button onclick="openOrders()" class="w-full bg-white border rounded-2xl p-4 flex items-center justify-between text-left">
-          <span><span class="block font-black text-gray-900 text-sm">📦 My Orders &amp; Tracking</span><span class="block text-[11px] text-gray-500 font-semibold">${n ? `${n} recent order${n === 1 ? '' : 's'} on this device` : 'Past orders and live tracking'}</span></span>
+          <span><span class="block font-black text-gray-900 text-sm">My Orders &amp; Tracking</span><span class="block text-[11px] text-gray-500 font-semibold">${n ? `${n} recent order${n === 1 ? '' : 's'} on this device` : 'Past orders and live tracking'}</span></span>
           <span class="text-gray-400 font-black">›</span>
         </button>
         <button onclick="logoutProfile()" class="w-full border border-rose-200 text-rose-600 bg-white font-black py-3 rounded-2xl text-sm">Logout</button>`;
@@ -2219,12 +2210,12 @@
       if (!(min > 0) || !(val > 0) || (d.earn_stopped && bal < min)) return '';
       var rs = function (n) { return '₹' + (Math.round(n * 100) / 100).toLocaleString('en-IN'); };
       if (bal >= min) {
-        return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-800">✅ Aapke ' + bal + ' points = ' + rs(bal * val) + ' ka discount</div>' +
+        return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-800">Aapke ' + bal + ' points = ' + rs(bal * val) + ' ka discount</div>' +
           '<div class="mt-1.5 h-2 rounded-full bg-emerald-200"><div class="h-2 rounded-full bg-emerald-500" style="width:100%"></div></div>' +
           '<div class="text-[11px] font-bold text-emerald-700 mt-1">Agle order par "Redeem code" dikha kar use karein' + (d.max_redeem_pct ? ' (ek bill par bill ka max ' + d.max_redeem_pct + '% tak)' : '') + '.</div></div>';
       }
       var need = min - bal, spend = earn > 0 ? Math.ceil(need / earn * 100 / 10) * 10 : 0, pct = Math.max(4, Math.round(bal * 100 / min));
-      return '<div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-left"><div class="text-xs font-black text-amber-900">🎯 Bas ' + need + (need === 1 ? ' point' : ' points') + ' aur → ' + rs(min * val) + ' off!</div>' +
+      return '<div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-left"><div class="text-xs font-black text-amber-900">Bas ' + need + (need === 1 ? ' point' : ' points') + ' aur → ' + rs(min * val) + ' off!</div>' +
         '<div class="mt-1.5 h-2 rounded-full bg-amber-200"><div class="h-2 rounded-full bg-amber-500" style="width:' + pct + '%"></div></div>' +
         '<div class="flex justify-between text-[11px] font-bold text-amber-800 mt-1"><span>' + bal + ' / ' + min + ' points</span>' + (spend ? '<span>≈ ' + rs(spend) + ' ka order aur</span>' : '') + '</div></div>';
     }
@@ -2233,14 +2224,14 @@
     function stampCard(st) {
       if (!st || !st.enabled) return '';
       var prem = st.premium && st.premium.enabled ? st.premium : null;
-      return stampCardOne(st.normal || st) + (prem ? '<div class="mt-2"></div>' + stampCardOne(prem).split('🍽 Stamps:').join('👑 Premium stamps:').split('🍽 Aapke paas').join('👑 Premium: aapke paas') : '');
+      return stampCardOne(st.normal || st) + (prem ? '<div class="mt-2"></div>' + stampCardOne(prem).split('Stamps:').join('Premium stamps:').split('Aapke paas').join('Premium: aapke paas') : '');
     }
     function stampCardOne(st) {
       if (!st || !st.enabled) return '';
       var n = st.orders_needed, left = n - st.progress, pct = Math.max(4, Math.round(st.progress * 100 / n));
-      if (st.available > 0) return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-800">🍽 Aapke paas ' + st.available + ' FREE item hai!</div>' +
+      if (st.available > 0) return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-800">Aapke paas ' + st.available + ' FREE item hai!</div>' +
         '<div class="text-[11px] font-bold text-emerald-700 mt-1">' + (st.redeem_min > 0 ? '₹' + st.redeem_min + ' ya zyada ke order par ' : 'Agle order par ') + 'free item list me se apna item chunein: website par checkout me, kiosk / counter par "Show redeem code" dikhayein.</div></div>';
-      return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-900">🍽 Stamps: ' + st.progress + ' / ' + n + '</div>' +
+      return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-900">Stamps: ' + st.progress + ' / ' + n + '</div>' +
         '<div class="mt-1.5 h-2 rounded-full bg-emerald-200"><div class="h-2 rounded-full bg-emerald-500" style="width:' + pct + '%"></div></div>' +
         '<div class="text-[11px] font-bold text-emerald-800 mt-1">Bas ' + left + ' order aur' + (st.all_day ? '' : ' (' + t12(st.start) + ' – ' + t12(st.end) + ')') + ' → 1 FREE item!</div></div>';
     }
@@ -2252,7 +2243,7 @@
     function offerLines(d) {
       var out = [];
       if (d.expiring) out.push('<span class="text-rose-600">⚠ ' + d.expiring.points + ' points ' + fmtLoyD(d.expiring.on) + ' ko expire honge. Jaldi use karein!</span>');
-      if (d.bonus) out.push('⚡ ' + d.bonus.multiplier + '× points ' + t12(d.bonus.start) + ' – ' + t12(d.bonus.end) + (d.bonus.days && d.bonus.days.length ? ' (' + d.bonus.days.map(function (x) { return DAYN[x]; }).join(', ') + ')' : ' (roz)'));
+      if (d.bonus) out.push('' + d.bonus.multiplier + '× points ' + t12(d.bonus.start) + ' – ' + t12(d.bonus.end) + (d.bonus.days && d.bonus.days.length ? ' (' + d.bonus.days.map(function (x) { return DAYN[x]; }).join(', ') + ')' : ' (roz)'));
       if (d.expiry_days > 0) out.push('Points kamane ke ' + d.expiry_days + ' din baad expire hote hain.');
       return out;
     }
@@ -2266,7 +2257,7 @@
     function showOtpCard() {
       const box = document.getElementById('loyaltyBox'); if (!box) return;
       box.classList.remove('hidden');
-      box.innerHTML = `<div class="text-[11px] font-black text-gray-500 uppercase tracking-wide">⭐ My Points</div>
+      box.innerHTML = `<div class="text-[11px] font-black text-gray-500 uppercase tracking-wide">My Points</div>
         <div class="text-xs font-semibold text-gray-600">Points dekhne ke liye apna number WhatsApp OTP se verify karein.</div>
         <button id="otpSendBtn" onclick="sendOtp()" class="w-full bg-emerald-600 text-white font-black py-2.5 rounded-xl text-xs">WhatsApp par OTP bhejein</button>
         <div id="otpStep" class="hidden space-y-2">
@@ -2304,15 +2295,15 @@
           const stOn = !!(d && d.stamp && d.stamp.enabled);
           if (!d || (!d.enabled && !stOn)) return;
           box.classList.remove('hidden');
-          if (!d.enabled) { box.innerHTML = `<div class="flex items-center justify-between"><div class="text-[11px] font-black text-gray-500 uppercase tracking-wide">🍽 My Stamps</div>
+          if (!d.enabled) { box.innerHTML = `<div class="flex items-center justify-between"><div class="text-[11px] font-black text-gray-500 uppercase tracking-wide">My Stamps</div>
             <button onclick="showRedeemCode()" class="bg-amber-500 text-white font-black px-4 py-2.5 rounded-xl text-xs">Show redeem code</button></div>${stampCard(d.stamp)}<div id="loyCode"></div>`; return; }
-          box.innerHTML = `<div class="flex items-center justify-between"><div><div class="text-[11px] font-black text-gray-500 uppercase tracking-wide">⭐ My Points</div>
+          box.innerHTML = `<div class="flex items-center justify-between"><div><div class="text-[11px] font-black text-gray-500 uppercase tracking-wide">My Points</div>
             <div class="text-3xl font-black text-amber-600">${d.balance}</div><div class="text-[11px] font-semibold text-gray-500">1 point = ₹${d.point_value} • min ${d.min_redeem} points</div></div>
             <button onclick="showRedeemCode()" class="bg-amber-500 text-white font-black px-4 py-2.5 rounded-xl text-xs">Show redeem code</button></div>
             ${loyaltyProgress(d)}
             ${stampCard(d.stamp)}
             ${offerLines(d).map(l => `<div class="text-[11px] font-bold text-gray-600">${l}</div>`).join('')}<div id="loyCode"></div>
-            <button onclick="togglePointsStatement()" id="loyStmtBtn" class="w-full mt-2 border border-amber-300 text-amber-700 font-black text-xs py-2 rounded-xl">📜 Points history dekhein</button>
+            <button onclick="togglePointsStatement()" id="loyStmtBtn" class="w-full mt-2 border border-amber-300 text-amber-700 font-black text-xs py-2 rounded-xl">Points history dekhein</button>
             <div id="loyStmt" class="hidden"></div>`;
         }).catch(() => {});
     }
@@ -2321,7 +2312,7 @@
     function togglePointsStatement() {
       const out = document.getElementById('loyStmt'), btn = document.getElementById('loyStmtBtn'), p = getProfile();
       if (!out || !p) return;
-      if (!out.classList.contains('hidden')) { out.classList.add('hidden'); btn.textContent = '📜 Points history dekhein'; return; }
+      if (!out.classList.contains('hidden')) { out.classList.add('hidden'); btn.textContent = 'Points history dekhein'; return; }
       out.classList.remove('hidden'); out.innerHTML = '<p class="text-xs text-gray-400 py-2 text-center">Loading...</p>'; btn.textContent = 'Points history chhupayein';
       fetch('/api/loyalty/statement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: p.phone, token: p.token }) })
         .then(r => r.json().then(d => { if (!r.ok) throw new Error(d.error || 'Load nahi hua'); return d; }))
@@ -2411,7 +2402,7 @@
             <div class="text-xs text-gray-700">${esc(summary)}</div>
             <div class="flex justify-between items-center pt-1"><span class="font-black text-emerald-600">₹${esc(o.total)}</span>
               <span class="flex items-center gap-2">${o.feedback_url ? (o.feedback_done ? '<span class="text-[11px] font-black text-emerald-600">✓ Rated</span>' : `<a href="${esc(o.feedback_url)}&back=1" class="bg-amber-500 text-white font-black text-[11px] px-3.5 py-1.5 rounded-xl">⭐ Rate</a>`) : ''}
-              <button onclick="openTrack(${Number(o.id)}, '${esc(p.phone)}')" class="bg-indigo-600 text-white font-black text-[11px] px-3.5 py-1.5 rounded-xl">📍 Track</button></span></div>
+              <button onclick="openTrack(${Number(o.id)}, '${esc(p.phone)}')" class="bg-indigo-600 text-white font-black text-[11px] px-3.5 py-1.5 rounded-xl">Track</button></span></div>
           </div>`;
         }).join('');
       }).catch(() => { list.innerHTML = '<div class="text-center py-10 text-rose-500 text-xs font-bold">Orders load nahi ho paaye. Dobara try karein.</div>'; });
@@ -2426,7 +2417,7 @@
       if (bill < minO) msg = `Stamp ke liye ₹${minO} ya zyada ka order chahiye (is order par stamp nahi judega).`;
       else if (st.premium && st.premium.enabled && st.max_order && bill >= st.max_order) msg = 'Is order ka stamp Premium card me judega, payment / delivery complete hone ke baad.';
       else msg = `Is order ka stamp payment / delivery complete hone ke baad judega (${Math.min(n, c.progress + 1)}/${n}).`;
-      return `<div class="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800">🎟 ${msg}</div>`;
+      return `<div class="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800">${msg}</div>`;
     }
     // Order finished: where the customer stands on the stamp card now (fresh from the server, so this order is counted)
     function loadTrackStamp(card) {
