@@ -135,7 +135,7 @@ nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow
 /* ---------- checkout / address / profile / orders / success ---------- */
 .vf-i { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; flex: none; }
 .vf-hd { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--vf-ink); }
-#modeBtnTakeaway, #modeBtnDelivery, #payBtnCod2:not(.hidden), #payBtnOnline2:not(.hidden), #payBtnUpi2:not(.hidden), #payCodOnly { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; }
+#modeBtnTakeaway, #modeBtnDelivery, #payBtnCod2:not(.hidden), #payBtnOnline2:not(.hidden), #payBtnUpi2:not(.hidden), #payCodOnly:not(.hidden) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; }
 #modeBtnTakeaway, #modeBtnDelivery { border-radius: 12px !important; font-size: 13px; }
 #modeBtnTakeaway.bg-indigo-600, #modeBtnDelivery.bg-indigo-600 { background: var(--vf-ink) !important; color: var(--vf-yellow) !important; }
 #addressPage > div > div:first-child, #ordersPage > div > div:first-child, #profilePage > div > div:first-child, #trackPage > div > div:first-child { background: #fff !important; border-bottom: 1px solid var(--vf-line) !important; }
@@ -171,3 +171,8 @@ nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow
 .vf-table #sheetBack > div, .vf-table #catSheet > div { border-radius: 24px 24px 0 0 !important; }
 .vf-table #sheetBody button.bg-indigo-600, .vf-table #sheetBody button.bg-emerald-600 { border-radius: 14px !important; box-shadow: none !important; }
 .vf-table #sheetBody .text-emerald-600 { color: var(--vf-ink) !important; }
+/* cart lines: name / stepper / price on top, the meal tiles and add-on rows full width underneath */
+.vf-cartline { border-bottom: 1px solid var(--vf-line); }
+.vf-cartline:last-child { border-bottom: 0; }
+.vf-cartextra:empty { display: none; }
+.vf-cartextra > div > div > div { min-width: 0; }

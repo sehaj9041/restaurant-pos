@@ -222,7 +222,7 @@
       </div>
 
       <!-- Item Cart Items List -->
-      <div id="cartList" class="space-y-2 max-h-56 overflow-y-auto divide-y divide-gray-100 pr-1"></div>
+      <div id="cartList" class="max-h-[52vh] overflow-y-auto pr-1"></div>
       <div id="cFreeAdded" class="hidden flex items-center gap-3 bg-emerald-50 border-2 border-emerald-300 rounded-xl px-3 py-2.5"></div>
 
       <!-- Customer Details Input -->
@@ -1318,7 +1318,7 @@
         return '<div class="flex-1 min-w-0 p-2 rounded-xl border bg-gray-50 flex flex-col items-center text-center">' +
           '<span class="text-[9px] font-bold uppercase tracking-widest text-gray-500 truncate w-full">' + wizEsc(t.label) + '</span>' +
           '<div class="' + (edit ? 'h-20' : 'h-12') + ' flex items-center justify-center">' + (t.img ? '<img src="' + wizEsc(t.img) + '" class="max-h-full max-w-full object-contain" onerror="this.style.display=\'none\'">' : '<span class="text-3xl">🍽️</span>') + '</div>' +
-          '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1">' + (t.veg || '') + '<span class="line-clamp-2">' + wizEsc(t.name) + '</span></span>' +
+          '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1 min-w-0 w-full">' + (t.veg || '') + '<span class="line-clamp-2 min-w-0 break-words">' + wizEsc(t.name) + '</span></span>' +
           (t.note ? '<span class="text-[10px] text-gray-500 leading-tight line-clamp-2">+ ' + wizEsc(t.note) + '</span>' : '') +
           (edit && t.step >= 0 ? '<button onclick="wizEdit(' + t.step + ')" class="border px-3 py-1 rounded-lg font-bold text-[11px] hover:bg-white mt-2 w-full">Edit</button>' : '') + '</div>';
       }).join('') + '</div>';
@@ -1589,22 +1589,26 @@
 
     function renderCartList() {
       document.getElementById('cartList').innerHTML = cart.map((i, idx) => `
-        <div class="flex justify-between items-center py-2 text-xs gap-2">
-          <div class="min-w-0 flex-1">
-            <div class="font-bold text-gray-800">${esc(i.tiles && i.baseName ? i.baseName : i.name)}</div>
-            ${includedLineHtml(i.id)}
-            ${i.tiles ? `<div class="my-1.5">${wizTilesHtml(i.tiles, false)}</div>` : ''}
-            ${(i.addonRows || []).map(r => `<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">${r.images.slice(0, 3).map(im => `<img src="${esc(imgSrc(im))}" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display='none'">`).join('')}</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">${esc(r.label)}</span><span class="block font-bold text-gray-800 text-[11px] leading-tight">${esc(r.value)}</span></span></div>`).join('')}
-            ${(i.mealRows || []).map(r => `<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">${esc(r.label)}</div><div class="font-bold text-gray-800 text-[11px] leading-tight">${esc(r.value)}</div></div>`).join('')}
-            <div class="text-gray-400">₹${i.price} each</div>
-          </div>
+        <div class="py-3 text-xs vf-cartline">
+          <div class="flex justify-between items-start gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-gray-800">${esc(i.tiles && i.baseName ? i.baseName : i.name)}</div>
+              ${includedLineHtml(i.id)}
+              <div class="text-gray-400">₹${i.price} each</div>
+            </div>
           <div class="flex items-center bg-indigo-50 border border-indigo-200 rounded-lg overflow-hidden shrink-0">
             <button onclick="changeQty(${idx}, -1)" aria-label="Decrease" class="px-2.5 py-1 font-black text-indigo-700">−</button>
             <span class="px-1.5 font-black text-indigo-900">${i.qty}</span>
             <button onclick="changeQty(${idx}, 1)" aria-label="Increase" class="px-2.5 py-1 font-black text-indigo-700">+</button>
           </div>
-          <span class="font-black text-gray-900 w-14 text-right shrink-0">₹${i.price * i.qty}</span>
-          <button onclick="removeLine(${idx})" aria-label="Remove" class="text-rose-500 font-black px-1 shrink-0">🗑</button>
+            <span class="font-black text-gray-900 w-14 text-right shrink-0">₹${i.price * i.qty}</span>
+            <button onclick="removeLine(${idx})" aria-label="Remove" class="text-rose-500 px-1 shrink-0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg></button>
+          </div>
+          <div class="vf-cartextra">
+            ${i.tiles ? `<div class="mt-2">${wizTilesHtml(i.tiles, false)}</div>` : ''}
+            ${(i.addonRows || []).map(r => `<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">${r.images.slice(0, 3).map(im => `<img src="${esc(imgSrc(im))}" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display='none'">`).join('')}</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">${esc(r.label)}</span><span class="block font-bold text-gray-800 text-[11px] leading-tight">${esc(r.value)}</span></span></div>`).join('')}
+            ${(i.mealRows || []).map(r => `<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">${esc(r.label)}</div><div class="font-bold text-gray-800 text-[11px] leading-tight">${esc(r.value)}</div></div>`).join('')}
+          </div>
         </div>
       `).join('') + freeUnitsHtml();
     }

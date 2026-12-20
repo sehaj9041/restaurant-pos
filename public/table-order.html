@@ -510,7 +510,7 @@
       return '<div class="flex-1 min-w-0 p-2 rounded-xl border bg-gray-50 flex flex-col items-center text-center">' +
         '<span class="text-[9px] font-bold uppercase tracking-widest text-gray-500 truncate w-full">' + esc(t.label) + '</span>' +
         '<div class="' + (edit ? 'h-20' : 'h-12') + ' flex items-center justify-center">' + (t.img ? '<img src="' + esc(t.img) + '" class="max-h-full max-w-full object-contain" onerror="this.style.display=\'none\'">' : '<span class="text-3xl">🍽️</span>') + '</div>' +
-        '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1">' + (t.veg || '') + '<span class="line-clamp-2">' + esc(t.name) + '</span></span>' +
+        '<span class="flex items-start justify-center gap-1 text-[11px] font-bold leading-tight mt-1 min-w-0 w-full">' + (t.veg || '') + '<span class="line-clamp-2 min-w-0 break-words">' + esc(t.name) + '</span></span>' +
         (t.note ? '<span class="text-[10px] text-gray-500 leading-tight line-clamp-2">+ ' + esc(t.note) + '</span>' : '') +
         (edit && t.step >= 0 ? '<button onclick="editStep(' + t.step + ')" class="border px-3 py-1 rounded-lg font-bold text-[11px] mt-2 w-full">Edit</button>' : '') + '</div>';
     }).join('') + '</div>';
@@ -625,13 +625,14 @@
     ['gName', 'gPhone', 'gNote'].forEach(function (id) { if ($(id)) keep[id] = $(id).value; });
     openSheet(sheetHead('Your order • Table ' + esc(T)) + '<div class="space-y-2 mb-4">' +
       cart.map(function (c, i) {
-        return '<div class="flex items-center gap-2 border-b pb-2"><div class="flex-1 min-w-0"><div class="text-sm font-bold leading-tight">' + esc(c.tiles && c.baseName ? c.baseName : c.name) + '</div>' + includedLineHtml(c.id) +
-          (c.tiles ? '<div class="my-1.5">' + mealTilesHtml(c.tiles, false) + '</div>' : '') +
-          (c.addonRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">' + r.images.slice(0, 3).map(function (im) { return '<img src="' + esc(imgSrc(im)) + '" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display=\'none\'">'; }).join('') + '</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</span><span class="block text-[11px] font-bold leading-tight">' + esc(r.value) + '</span></span></div>'; }).join('') +
-          (c.mealRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div><div class="text-[11px] font-bold text-gray-800 leading-tight">' + (r.html || esc(r.value)) + '</div></div>'; }).join('') +
+        return '<div class="border-b py-2.5"><div class="flex items-start gap-2"><div class="flex-1 min-w-0"><div class="text-sm font-bold leading-tight">' + esc(c.tiles && c.baseName ? c.baseName : c.name) + '</div>' + includedLineHtml(c.id) +
           '<div class="text-xs text-gray-500">' + rs(c.price) + ' each</div></div>' +
           '<div class="flex items-center gap-2"><button onclick="chg(' + i + ',-1)" class="w-8 h-8 rounded-lg border font-black">−</button><span class="w-5 text-center font-black text-sm">' + c.qty + '</span><button onclick="chg(' + i + ',1)" class="w-8 h-8 rounded-lg border font-black">+</button></div>' +
-          '<div class="w-16 text-right font-black text-sm">' + rs(c.price * c.qty) + '</div></div>';
+          '<div class="w-16 text-right font-black text-sm">' + rs(c.price * c.qty) + '</div></div>' +
+          '<div class="vf-cartextra">' +
+          (c.tiles ? '<div class="mt-2">' + mealTilesHtml(c.tiles, false) + '</div>' : '') +
+          (c.addonRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">' + r.images.slice(0, 3).map(function (im) { return '<img src="' + esc(imgSrc(im)) + '" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display=\'none\'">'; }).join('') + '</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</span><span class="block text-[11px] font-bold leading-tight">' + esc(r.value) + '</span></span></div>'; }).join('') +
+          (c.mealRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div><div class="text-[11px] font-bold text-gray-800 leading-tight">' + (r.html || esc(r.value)) + '</div></div>'; }).join('') + '</div></div>';
       }).join('') + offerFreeHtml() + '</div>' +
       '<div id="freeAdded" class="hidden mb-3"></div>' +
       '<div class="space-y-2 mb-3"><input id="gName" placeholder="Your name *" maxlength="40" class="w-full border rounded-xl px-3 py-2.5 text-sm"><input id="gPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number (10 digit) *" class="w-full border rounded-xl px-3 py-2.5 text-sm"><div id="tqOtp" class="space-y-2"></div><input id="gNote" placeholder="Any note for the kitchen? (optional)" maxlength="150" class="w-full border rounded-xl px-3 py-2.5 text-sm"></div>' +
