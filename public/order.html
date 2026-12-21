@@ -63,24 +63,31 @@
 
   <!-- ================= LANDING: ORDER TYPE ================= -->
   <div id="landing" class="fixed inset-0 z-[45] overflow-y-auto">
-    <div class="vf-hero"><div class="vf-hero-in">
-      <img id="landingLogo" src="" alt="" class="hidden object-contain">
-      <h1>VISHAL FOODIEZ</h1>
-      <p class="vf-tag">Budhlada • Fresh &amp; Fast</p>
+    <div class="vf-hero">
+      <div class="vf-brandrow">
+        <img id="landingLogo" src="" alt="" class="hidden object-contain">
+        <div class="vf-brandname">Vishal Foodiez<small>Budhlada</small></div>
+      </div>
+      <h1 class="vf-headline">We are first choice<br><span>of food lovers.</span></h1>
       <p id="landingAbout" class="hidden"></p>
-      <div><p id="landingPrep" class="hidden"></p><p id="landingContact" class="hidden"></p></div>
       <p id="landingHello" class="hidden"></p>
-    </div></div>
+      <div id="landingStrip" class="vf-strip hidden"></div>
+    </div>
     <div class="vf-sheet">
       <div id="dineInResume" class="hidden"></div>
       <div id="landingClosed" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black rounded-2xl px-4 py-3 text-center mb-3"></div>
-      <p class="vf-ask">Aap kaise order karna chahte hain?</p>
-      <button id="startDelivery" onclick="startOrder('Delivery')" class="vf-opt"><span class="vf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg></span><span><span class="vf-t">Delivery</span><span class="vf-s">Khana seedha aapke ghar tak</span></span><span class="vf-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
-      <button id="startTakeaway" onclick="startOrder('Takeaway')" class="vf-opt"><span class="vf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><span><span class="vf-t">Takeaway</span><span class="vf-s">Order karein, restaurant se khud le jayein</span></span><span class="vf-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
-      <button id="startDineIn" onclick="startDineIn()" class="vf-opt"><span class="vf-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span><span class="vf-t">Dine-In</span><span class="vf-s">Restaurant me baith kar order karein</span></span><span class="vf-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
+      <p class="vf-ask">Order kaise karna hai?</p>
+      <button id="startDelivery" onclick="startOrder('Delivery')" class="vf-opt vf-opt-main"><span class="vf-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg></span><span class="vf-tx"><span class="vf-t">Delivery</span><span class="vf-s">Khana seedha aapke ghar tak</span></span><span class="vf-go"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span></button>
+      <div class="vf-duo">
+        <button id="startTakeaway" onclick="startOrder('Takeaway')" class="vf-opt vf-opt-sm"><span class="vf-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><span class="vf-t">Takeaway</span><span class="vf-s">Khud le jayein</span></button>
+        <button id="startDineIn" onclick="startDineIn()" class="vf-opt vf-opt-sm"><span class="vf-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span class="vf-t">Dine-In</span><span class="vf-s">Yahin baith kar</span></button>
+      </div>
+      <div class="vf-facts"><span id="landingPrep" class="hidden"></span><span id="landingContact" class="hidden"></span></div>
       <button id="viewMenuBtn" onclick="viewMenuOnly()" class="hidden vf-btn2 font-black mb-3">View Menu</button>
-      <button id="landingOrdersBtn" onclick="openOrders()" class="hidden vf-btn2 font-black mb-3">My Orders &amp; Tracking</button>
-      <button id="landingLoginBtn" onclick="openLandingLogin()" class="hidden vf-btn2 font-black mb-3">Login (stamps, points &amp; offers dekhein)</button>
+      <div class="vf-links">
+        <button id="landingOrdersBtn" onclick="openOrders()" class="hidden">My Orders &amp; Tracking</button>
+        <button id="landingLoginBtn" onclick="openLandingLogin()" class="hidden">Login for stamps &amp; offers</button>
+      </div>
       <div class="vf-app-banner bg-white border border-gray-200 rounded-2xl px-3 py-3">
   <p class="text-[11px] font-black text-gray-800 text-center leading-snug">Vishal Foodiez app is available on App Store and Play Store</p>
   <div class="flex justify-center items-center gap-2 mt-2">
@@ -662,9 +669,9 @@
       if (logo) { const hl = document.getElementById('headerLogo'); hl.onerror = () => hl.classList.add('hidden'); hl.onload = () => hl.classList.remove('hidden'); hl.src = logo; }
       if (logo) { const li = document.getElementById('landingLogo'); li.onerror = () => li.classList.add('hidden'); li.onload = () => li.classList.remove('hidden'); li.src = logo; }
       setTxt('landingAbout', b.tagline || '');
-      if (r.show_prep_time) setTxt('landingPrep', `⏱ Ready in ~${Number(r.prep_time_min) || 30} min`);
+      if (r.show_prep_time) setTxt('landingPrep', `Ready in ~${Number(r.prep_time_min) || 30} min`);
       const phone = b.contact_phone, wa = b.contact_whatsapp;
-      setTxt('landingContact', [phone && '📞 ' + phone, wa && '💬 ' + wa].filter(Boolean).join('  •  '));
+      setTxt('landingContact', [phone && 'Call ' + phone, wa && 'WhatsApp ' + wa].filter(Boolean).join('  ·  '));
     }).catch(() => {});
     function minOrderValue() { return Number((storeCfg.ordering_rules || {}).min_order_value) || 0; }
 
@@ -689,7 +696,8 @@
       document.getElementById('landingLoginBtn').classList.toggle('hidden', !!(p && p.token)); // login from the home page, before choosing Delivery / Takeaway
       const hello = document.getElementById('landingHello');
       hello.classList.toggle('hidden', !p);
-      if (p) hello.innerText = `Namaste${p.name ? ', ' + p.name : ''} 👋`;
+      const nm = p && p.name && !/^(online|guest|customer|walk|self|kiosk|table)/i.test(String(p.name).trim()) ? String(p.name).trim().split(/\s+/)[0] : '';
+      if (p) hello.innerText = nm ? `Namaste, ${nm}` : 'Namaste';
     }
 
     // ---------- Order type (Delivery / Takeaway) ----------
@@ -823,6 +831,17 @@
     let onlineUpsells = [];
     fetch('/api/upsells').then(r => r.json()).then(u => { onlineUpsells = (u || []).filter(x => Number(x.is_active) !== 0); }).catch(() => {});
 
+    // Landing page: a strip of real dishes (one per category, with a photo) under the headline
+    function paintLandingStrip() {
+      const box = document.getElementById('landingStrip'); if (!box) return;
+      const seen = {}, picks = [];
+      menu.filter(i => isShown(i) && !isSoldOut(i) && (i.image || i.image_url)).forEach(i => { const c = i.category || 'General'; if (!seen[c] && picks.length < 8) { seen[c] = 1; picks.push(i); } });
+      if (picks.length < 3) { box.classList.add('hidden'); return; }
+      box.innerHTML = picks.map(i => `<div class="vf-sitem" onclick="nudgeChoose()"><img src="${esc(imgSrc(i.image || i.image_url))}" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="n">${esc(String(i.name).replace(/\s*\(.*\)\s*$/, ''))}</span><span class="p">₹${esc(i.price)}</span></div>`).join('');
+      box.classList.remove('hidden');
+    }
+    function nudgeChoose() { const b = document.getElementById('startDelivery'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Pehle order type chuniye'); }
+
     // Load Menu from POS Backend
     fetch('/api/menu')
       .then(r => { if (!r.ok) throw new Error('menu'); return r.json(); })
@@ -833,6 +852,7 @@
         saveCart(); updateCartUI();
         renderCategories();
         renderMenu();
+        try { paintLandingStrip(); } catch (e) {}
       })
       .catch(err => {
         document.getElementById('menuGrid').innerHTML = `
