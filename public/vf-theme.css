@@ -189,3 +189,17 @@ nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow
 
 /* item photos with a white background blend into whatever is behind them (the white turns into the card colour); photos with a real background are not changed on a white card */
 .vf-img, img.object-contain, .vf-item-media img { mix-blend-mode: multiply; }
+
+/* Single / Meal choice: two big cards side by side with large photos */
+.vf-mc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vf-mc { display: flex; flex-direction: column; align-items: center; text-align: center; background: #fff; border: 1.5px solid var(--vf-line); border-radius: 20px; padding: 12px 10px 14px; transition: transform .12s, border-color .12s; }
+.vf-mc:active { transform: scale(.98); border-color: var(--vf-ink); }
+.vf-mc.meal { border-color: var(--vf-yellow-dark); background: #FFFBEA; }
+.vf-mc .tag { font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; background: #ece8dd; color: var(--vf-ink); border-radius: 999px; padding: 4px 12px; }
+.vf-mc.meal .tag { background: var(--vf-yellow); }
+.vf-mc .ph { width: 100%; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; margin: 10px 0 8px; }
+.vf-mc .ph img { max-width: 100%; max-height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.vf-mc-none { width: 56%; aspect-ratio: 1 / 1; border-radius: 50%; background: var(--vf-soft); }
+.vf-mc .nm { display: flex; align-items: flex-start; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; line-height: 1.25; color: var(--vf-ink); }
+.vf-mc .pr { font-size: 15px; font-weight: 900; margin-top: 6px; color: var(--vf-ink); }
+.vf-table #sheetBody .vf-mc-grid { margin-bottom: 6px; }

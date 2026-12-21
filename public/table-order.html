@@ -396,11 +396,12 @@
   function mealChoice(item, meals) {
     var row = function (t, badge, hide) {
       var vars = variationsOf(t), price = vars.length ? 'From ' + rs(Math.min.apply(null, vars.map(function (v) { return Number(v.price) || 0; }))) : rs(t.price);
-      return '<button onclick="chooseMeal(' + t.id + ',' + (hide ? 1 : 0) + ')" class="w-full text-left p-3 rounded-xl border-2 border-gray-200 active:border-indigo-500 flex justify-between items-center gap-3">' +
-        '<span class="flex items-center gap-3 min-w-0">' + thumb(t.image || t.image_url, 56) + '<span class="min-w-0"><span class="block font-black text-sm leading-tight">' + esc(t.name) + '</span><span class="block text-[11px] font-black text-indigo-600 uppercase">' + esc(badge) + '</span></span></span>' +
-        (hide ? '' : '<span class="font-black text-sm text-emerald-700 shrink-0">' + price + '</span>') + '</button>';
+      var src = t.image || t.image_url;
+      return '<button onclick="chooseMeal(' + t.id + ',' + (hide ? 1 : 0) + ')" class="vf-mc ' + (hide ? 'meal' : '') + '"><span class="tag">' + esc(badge) + '</span>' +
+        '<span class="ph">' + (src ? '<img src="' + esc(imgSrc(src)) + '" alt="" onerror="this.remove()">' : '<span class="vf-mc-none"></span>') + '</span>' +
+        '<span class="nm">' + vegIcon(t.food_type) + '<span>' + esc(t.name) + '</span></span>' + (hide ? '' : '<span class="pr">' + price + '</span>') + '</button>';
     };
-    openSheet(sheetHead(esc(item.name), 'Single ya meal choose karein') + '<div class="space-y-2">' + row(item, 'Single', false) + meals.map(function (o) { return row(o.t, o.u.label || 'Meal', true); }).join('') + '</div>');
+    openSheet(sheetHead(esc(item.name), 'Single ya meal choose karein') + '<div class="vf-mc-grid">' + row(item, 'Single', false) + meals.map(function (o) { return row(o.t, o.u.label || 'Meal', true); }).join('') + '</div>');
   }
   function chooseMeal(id, hide) { var t = menu.filter(function (m) { return m.id === id; })[0]; closeSheet(); if (t) startItem(t, !!hide); }
 
