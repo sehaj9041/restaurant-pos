@@ -16,7 +16,7 @@ input:focus, textarea:focus, select:focus { outline: none !important; border-col
 
 /* ---------- landing (order type) ---------- */
 #landing { background: var(--vf-bg) !important; }
-.vf-hero { background: var(--vf-yellow); padding: 26px 0 30px; }
+.vf-hero { background: var(--vf-yellow); padding: 26px 0 34px; }
 .vf-brandrow { display: flex; align-items: center; gap: 12px; padding: 0 24px; max-width: 30rem; margin: 0 auto; }
 .vf-brandrow img#landingLogo { height: 52px !important; width: auto; max-width: 96px; mix-blend-mode: multiply; margin: 0 !important; } /* white logo background disappears on the yellow */
 .vf-brandname { font-size: 13px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; line-height: 1.25; color: var(--vf-ink); }
@@ -25,14 +25,6 @@ input:focus, textarea:focus, select:focus { outline: none !important; border-col
 .vf-headline span { display: inline-block; background: var(--vf-ink); color: var(--vf-yellow); padding: 2px 12px 4px; margin-top: 8px; transform: rotate(-1.5deg); letter-spacing: -1px; }
 .vf-hero p#landingAbout:not(.hidden), .vf-hero p#landingHello:not(.hidden) { max-width: 30rem; margin: 14px auto 0; padding: 0 24px; font-size: 14px; font-weight: 600; color: rgba(41, 41, 41, .78); }
 .vf-hero p#landingHello:not(.hidden) { font-weight: 800; color: var(--vf-ink); margin-top: 10px; }
-.vf-strip { display: flex; gap: 12px; overflow-x: auto; padding: 24px 24px 2px; -ms-overflow-style: none; scrollbar-width: none; max-width: 30rem; margin: 0 auto; }
-.vf-strip::-webkit-scrollbar { display: none; }
-.vf-strip:not(.hidden) { display: flex; }
-.vf-sitem { flex: none; width: 108px; }
-.vf-sitem img { width: 108px; height: 108px; object-fit: cover; border-radius: 22px 22px 22px 6px; display: block; background: rgba(255, 255, 255, .45); }
-.vf-sitem:nth-child(even) img { border-radius: 22px 22px 6px 22px; }
-.vf-sitem .n { display: block; margin-top: 7px; font-size: 12.5px; font-weight: 800; line-height: 1.2; color: var(--vf-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vf-sitem .p { display: block; font-size: 12px; font-weight: 600; color: rgba(41, 41, 41, .7); }
 .vf-sheet { max-width: 30rem; margin: 0 auto; padding: 26px 20px 30px; }
 .vf-ask { font-size: 22px; font-weight: 900; letter-spacing: -.5px; color: var(--vf-ink); margin: 0 0 14px; text-transform: none; }
 .vf-opt { display: flex; align-items: center; text-align: left; border: 1.5px solid var(--vf-line); background: #fff; color: var(--vf-ink); border-radius: 20px; transition: transform .12s; }
@@ -49,8 +41,9 @@ input:focus, textarea:focus, select:focus { outline: none !important; border-col
 .vf-opt-sm .vf-ic { width: 44px; height: 44px; border-radius: 14px; margin-bottom: 8px; }
 .vf-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 20px 2px 0; font-size: 13px; font-weight: 600; color: var(--vf-muted); }
 .vf-facts span:not(.hidden) { display: inline; }
-.vf-links { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 0; }
-.vf-links button:not(.hidden) { display: block; text-align: left; padding: 12px 2px; font-size: 14px; font-weight: 800; color: var(--vf-ink); border-bottom: 1px solid var(--vf-line); }
+.vf-links { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 0; }
+.vf-links button:not(.hidden) { display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 15px 16px; font-size: 15px; font-weight: 800; color: var(--vf-ink); background: #fff; border: 1.5px solid var(--vf-line); border-radius: 16px; }
+.vf-links button:not(.hidden)::after { content: ''; width: 9px; height: 9px; border-top: 2.4px solid var(--vf-ink); border-right: 2.4px solid var(--vf-ink); transform: rotate(45deg); margin-right: 4px; flex: none; }
 #landing .vf-btn2 { width: 100%; border-radius: 14px !important; font-size: 14px !important; padding: 13px !important; background: var(--vf-ink) !important; border: 0 !important; color: #fff !important; margin-top: 14px; }
 #landing .vf-app-banner { background: transparent !important; border: 0 !important; padding: 0 !important; margin-top: 26px; }
 #landing .vf-app-banner p { font-size: 12px !important; color: var(--vf-muted) !important; font-weight: 600 !important; text-align: left !important; }
