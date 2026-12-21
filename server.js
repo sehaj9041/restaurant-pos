@@ -194,7 +194,7 @@ app.get('/table-order.html', (req, res, next) => {
   if (!t || /^WEB-\d{10}$/i.test(t) || req.query.web === '1' || OUR_APP_UA.test(req.get('user-agent') || '')) return next();
   res.redirect(302, '/app');
 });
-app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, p) => { if (/\.html$/i.test(p)) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate'); } }));
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, p) => { if (/\.html$/i.test(p)) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate'); else if (/\.(css|js)$/i.test(p)) res.setHeader('Cache-Control', 'no-cache'); } })); // css / js: the browser asks again every time (304 when unchanged), so a new theme or bot file never stays stale in Safari
 // Hot images RAM mein (DB BYTEA har baar na padhna pade); ~60 MB se upar jaye toh sabse purani nikal do
 const uploadCache = new Map();
 let uploadCacheBytes = 0;
