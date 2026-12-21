@@ -29,8 +29,30 @@
     .tile:active { transform: scale(.97); }
     .tile.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgba(217,83,30,.3); }
     .screen { position: absolute; inset: 0; animation: screenIn .24s ease-out; }
-    @keyframes stampPulse { 0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 50% { transform: scale(1.025); box-shadow: 0 0 0 12px rgba(52,211,153,0); } }
+    @keyframes stampPulse { 0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,188,13,.6); } 50% { transform: scale(1.025); box-shadow: 0 0 0 12px rgba(255,188,13,0); } }
     .stamp-pulse { animation: stampPulse 2.2s ease-in-out infinite; }
+    /* Eat In / Pack: flat brand-colour buttons with line icons */
+    /* Eat In | Pack switch on the menu screen: both options always visible, the active one is dark with yellow */
+    .kb-seg { display: flex; gap: 4px; padding: 4px; background: #ece8dd; border-radius: 18px; }
+    .kb-seg button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: transparent; color: #5c5a52; font-size: 15px; font-weight: 800; transition: background .15s, color .15s; }
+    .kb-seg button.on { background: var(--ink); color: var(--yellow); box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+    /* item photos with a white background blend into the screen colour */
+    #itemsGrid img, #customizerModal img.object-contain, #mealChoiceModal img, #upsellModal img, #trayReviewModal img.object-contain, #addedModal img { mix-blend-mode: multiply; }
+    .kb-btn, .kb-card { display: flex; text-align: left; transition: transform .1s; }
+    .kb-btn:active, .kb-card:active { transform: scale(.97); }
+    .kb-primary { background: var(--yellow); color: var(--ink); }
+    .kb-dark { background: var(--ink); color: #fff; }
+    .kb-dark .kb-ic { color: var(--yellow); }
+    .kb-tx b { display: block; font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+    .kb-tx small { display: block; font-weight: 600; opacity: .72; }
+    .kb-btn { align-items: center; gap: 16px; padding: 20px 22px; border-radius: 22px; box-shadow: 0 14px 30px rgba(0,0,0,.28); }
+    .kb-btn .kb-ic { flex: none; width: clamp(48px, 9vw, 72px); height: clamp(48px, 9vw, 72px); }
+    .kb-btn .kb-tx b { font-size: clamp(2rem, 6.2vw, 3.3rem); }
+    .kb-btn .kb-tx small { font-size: clamp(.85rem, 2.3vw, 1.1rem); margin-top: 6px; }
+    .kb-card { flex-direction: column; justify-content: space-between; min-height: 22rem; padding: 28px; border-radius: 26px; box-shadow: 0 10px 26px rgba(0,0,0,.14); }
+    .kb-card .kb-ic { width: 96px; height: 96px; }
+    .kb-card .kb-tx b { font-size: 3rem; }
+    .kb-card .kb-tx small { font-size: 1.15rem; margin-top: 10px; }
     @keyframes vfFall { 0% { transform: translateY(-12vh) rotate(0); opacity: 1; } 100% { transform: translateY(108vh) rotate(720deg); opacity: .9; } }
     .vf-confetti { position: fixed; top: 0; width: 12px; height: 16px; z-index: 95; pointer-events: none; animation: vfFall linear forwards; }
     @keyframes vfPop { 0% { transform: scale(0); } 60% { transform: scale(1.6); } 100% { transform: scale(1); } }
@@ -77,9 +99,10 @@
             <div class="brand-badge brand-side w-9 h-9 rounded-full bg-[var(--yellow)] flex items-center justify-center font-black text-lg">V</div>
           </div>
         </div>
-        <button onclick="toggleOrderMode()" class="tile flex items-center gap-2 px-2 py-3 mb-3 text-left">
-          <span id="modeBtnIcon" class="text-xl">🍽️</span><span id="modeBtnText" class="text-[15px]">Eat In</span>
-        </button>
+        <div id="modeSeg" class="kb-seg mb-3" role="group" aria-label="Order type">
+          <button type="button" data-m="Dine-In" onclick="setOrderMode('Dine-In')"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span>Eat In</span></button>
+          <button type="button" data-m="Takeaway" onclick="setOrderMode('Takeaway')"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span>Pack</span></button>
+        </div>
         <div id="categorySidebar" class="bg-white border border-[var(--line)] shadow-sm flex flex-col"></div>
       </aside>
 
@@ -128,9 +151,8 @@
       <div id="idleMedia" class="hidden absolute inset-0 bg-black"></div>
       <div class="absolute inset-x-0 bottom-0 pb-8 px-6 grid grid-cols-2 gap-4">
         <div id="welcomeStamp" class="hidden col-span-2"></div>
-        <button onclick="startKioskOrderWithMode('Dine-In')" class="bg-white text-[var(--ink)] font-black rounded-3xl py-1 px-3 text-[clamp(2rem,6.5vw,3.75rem)] leading-none shadow-2xl pop active:scale-95 transition-transform flex flex-row items-center justify-center gap-2"><svg class="-my-4" style="width:clamp(70px,13vw,130px);height:auto" viewBox="0 0 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="95" cy="150" rx="78" ry="9" fill="#000" opacity=".08"/><ellipse cx="95" cy="136" rx="82" ry="12" fill="#cbd5e1"/><ellipse cx="95" cy="132" rx="82" ry="12" fill="#e5e7eb"/><path d="M28 128C28 70 58 40 95 40s67 30 67 88z" fill="#f59e0b"/><path d="M44 118C46 80 64 58 88 52" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".55"/><path d="M140 70c10 14 14 32 14 56h8c0-26-6-44-22-56z" fill="#d97706" opacity=".6"/><rect x="26" y="124" width="138" height="9" rx="4.5" fill="#d97706"/><circle cx="95" cy="34" r="9" fill="#b45309"/><rect x="91" y="38" width="8" height="8" fill="#b45309"/><path d="M70 22c-4-6 4-8 0-14M95 18c-4-6 4-8 0-14M120 22c-4-6 4-8 0-14" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" fill="none"/></svg>Eat In</button>
-        <button onclick="startKioskOrderWithMode('Takeaway')" class="bg-white text-[var(--ink)] font-black rounded-3xl py-1 px-3 text-[clamp(2rem,6.5vw,3.75rem)] leading-none shadow-2xl pop active:scale-95 transition-transform flex flex-row items-center justify-center gap-2"><svg class="-my-4" style="width:clamp(90px,17vw,170px);height:auto" viewBox="0 10 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="95" cy="152" rx="66" ry="9" fill="#000" opacity=".08"/><path d="M68 52c0-26 54-26 54 0" stroke="#92400e" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M42 52h106l10 94a6 6 0 0 1-6 7H38a6 6 0 0 1-6-7z" fill="#d6a15c"/><path d="M42 52h106l3 28H39z" fill="#e4b676"/><path d="M148 52l10 94a6 6 0 0 1-6 7h-22l8-101z" fill="#b9853f" opacity=".55"/><rect class="pack-label" x="58" y="84" width="74" height="52" rx="8" fill="#fff" opacity=".95"/><image class="pack-logo" display="none" x="38" y="68" width="114" height="80" preserveAspectRatio="xMidYMid meet" href=""/><text class="pack-text" x="95" y="115" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="18" fill="#b45309">PACK</text>
-          </svg>Pack</button>
+        <button onclick="startKioskOrderWithMode('Dine-In')" class="kb-btn kb-primary"><span class="kb-ic"><svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span class="kb-tx"><b>Eat In</b><small>Enjoy it here</small></span></button>
+        <button onclick="startKioskOrderWithMode('Takeaway')" class="kb-btn kb-dark"><span class="kb-ic"><svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><span class="kb-tx"><b>Pack</b><small>Take it with you</small></span></button>
       </div>
       <!-- staff only: invisible corner (top-left); tap 5 times quickly to open Printer Setup, works even over welcome photo/video -->
       <div id="staffTapZone" class="absolute top-0 left-0 w-24 h-24 z-10"></div>
@@ -141,37 +163,8 @@
       <div class="brand-badge w-12 h-12 mt-14 rounded-full bg-[var(--yellow)] flex items-center justify-center font-black text-2xl">V</div>
       <h2 class="text-5xl font-black text-center leading-tight mt-16">Where would you<br>like to eat?</h2>
       <div class="grid grid-cols-2 gap-5 w-full mt-14">
-        <button onclick="startKioskOrderWithMode('Dine-In')" class="tile pt-6 pb-0 flex flex-col items-center">
-          <span class="text-2xl">Eat In</span>
-          <svg class="my-6" width="190" height="170" viewBox="0 0 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <ellipse cx="95" cy="150" rx="70" ry="9" fill="#000" opacity=".08"/>
-            <path d="M22 40v34a6 6 0 0 0 12 0V40M28 40v100" stroke="#6b7280" stroke-width="5" stroke-linecap="round" fill="none"/>
-            <path d="M160 40c-10 6-14 22-14 44h14zM160 84v56" stroke="#6b7280" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="#9ca3af"/>
-            <circle cx="92" cy="86" r="52" fill="#f3f4f6" stroke="#d1d5db" stroke-width="3"/>
-            <circle cx="92" cy="86" r="38" fill="#fff" stroke="#e5e7eb" stroke-width="2"/>
-            <path d="M62 92a30 14 0 0 1 60 0z" fill="#d97706"/>
-            <rect x="60" y="91" width="64" height="7" rx="3.5" fill="#7c2d12"/>
-            <path d="M58 98h68l-6 4h-56z" fill="#84cc16"/>
-            <path d="M63 99a29 12 0 0 0 58 0z" fill="#f59e0b"/>
-            <circle cx="80" cy="84" r="2" fill="#fef3c7"/><circle cx="92" cy="80" r="2" fill="#fef3c7"/><circle cx="104" cy="84" r="2" fill="#fef3c7"/>
-            <path d="M78 52c-5-6 5-9 0-16M96 50c-5-6 5-9 0-16M114 52c-5-6 5-9 0-16" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" fill="none"/>
-          </svg>
-          <span class="w-full h-12 bg-neutral-200"></span>
-        </button>
-        <button onclick="startKioskOrderWithMode('Takeaway')" class="tile pt-6 pb-0 flex flex-col items-center">
-          <span class="text-2xl">Pack</span>
-          <svg class="my-6" width="190" height="170" viewBox="0 0 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <ellipse cx="95" cy="152" rx="66" ry="9" fill="#000" opacity=".08"/>
-            <path d="M68 52c0-26 54-26 54 0" stroke="#92400e" stroke-width="6" stroke-linecap="round" fill="none"/>
-            <path d="M42 52h106l10 94a6 6 0 0 1-6 7H38a6 6 0 0 1-6-7z" fill="#d6a15c"/>
-            <path d="M42 52h106l3 28H39z" fill="#e4b676"/>
-            <path d="M148 52l10 94a6 6 0 0 1-6 7h-22l8-101z" fill="#b9853f" opacity=".55"/>
-            <rect class="pack-label" x="58" y="84" width="74" height="52" rx="8" fill="#fff" opacity=".95"/>
-            <image class="pack-logo" display="none" x="38" y="68" width="114" height="80" preserveAspectRatio="xMidYMid meet" href=""/>
-            <text class="pack-text" x="95" y="115" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="18" fill="#b45309">PACK</text>
-          </svg>
-          <span class="w-full h-12 bg-neutral-200"></span>
-        </button>
+        <button onclick="startKioskOrderWithMode('Dine-In')" class="kb-card kb-primary"><span class="kb-ic"><svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span class="kb-tx"><b>Eat In</b><small>Enjoy it here</small></span></button>
+        <button onclick="startKioskOrderWithMode('Takeaway')" class="kb-card kb-dark"><span class="kb-ic"><svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><span class="kb-tx"><b>Pack</b><small>Take it with you</small></span></button>
       </div>
       <div id="stampBannerMode" class="hidden w-full mt-8"></div>
       <div class="mt-auto w-full pb-6 flex gap-3">
@@ -366,8 +359,7 @@
             <text class="pack-text" x="95" y="115" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="18" fill="#b45309">PACK</text>
           </svg></div>
       <h3 class="text-4xl font-black mt-8">Item added to Bag!</h3>
-      <p class="text-sm text-neutral-600 mt-3">Your total has been updated</p>
-      <p id="addedTotal" class="text-2xl font-black mt-6">₹0.00</p>
+      <p class="text-sm text-neutral-600 mt-3">Keep adding, or tap View My Order when you are done</p>
     </div>
 
     <!-- ============ STILL THINKING ============ -->
@@ -1147,7 +1139,6 @@
     }
 
     function showAddedConfirmation() {
-      $('addedTotal').innerText = money(trayTotal());
       const ci = $('cartIconBox'); ci.classList.remove('bump'); void ci.offsetWidth; ci.classList.add('bump'); // cart icon bounces when an item is added
       $('addedModal').classList.remove('hidden');
       setTimeout(() => $('addedModal').classList.add('hidden'), 1400);
@@ -1325,17 +1316,17 @@
       if (!el) return;
       if (!o || !kioskShowStampWelcome) { el.classList.add('hidden'); return; }
       el.classList.remove('hidden');
-      const box = (inner) => '<div class="stamp-pulse rounded-2xl px-4 py-3 text-center" style="background:#ecfdf5;border:3px solid #34d399;color:#064e3b">' + inner + '</div>';
+      const box = (inner) => '<div class="stamp-pulse rounded-2xl px-4 py-3 text-center" style="background:#fff;border:3px solid #FFBC0D;color:#292929">' + inner + '</div>';
       const ws = welcomeStamp && welcomeStamp.enabled ? (welcomeStamp.normal || welcomeStamp) : null;
       if (ws) {
         const n = ws.orders_needed, left = n - ws.progress, names = welcomeNames(ws), tail = '<div class="text-xs font-bold opacity-70 mt-1">Number ending ' + String(kioskPhone).slice(-4) + ' &bull; <span onclick="changeWelcomePhone()" style="text-decoration:underline">Not you?</span></div>';
-        if (welcomeStamp.available > 0) { el.innerHTML = box('<div class="text-2xl font-black">&#127873; You have a FREE item waiting!</div><div class="text-sm font-bold mt-0.5">Choose it at checkout' + (names ? ': ' + names : '') + '</div>' + tail); return; }
-        el.innerHTML = box('<div class="text-sm font-black tracking-wide">YOUR STAMP CARD</div><div class="text-3xl font-black leading-tight">' + ws.progress + ' / ' + n + ' </div><div class="mt-1">' + Array.from({ length: n }, (_, i) => '<span style="display:inline-block;width:20px;height:20px;border-radius:50%;margin:0 3px;vertical-align:middle;' + (i < ws.progress ? 'background:#059669' : 'background:#fff;border:3px solid #6ee7b7') + '"></span>').join('') + '</div><div class="text-sm font-bold mt-0.5">' + left + ' more order' + (left > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item') + '</div>' + tail);
+        if (welcomeStamp.available > 0) { el.innerHTML = box('<div class="text-2xl font-black">You have a FREE item waiting!</div><div class="text-sm font-bold mt-0.5">Choose it at checkout' + (names ? ': ' + names : '') + '</div>' + tail); return; }
+        el.innerHTML = box('<div class="text-sm font-black tracking-wide">YOUR STAMP CARD</div><div class="text-3xl font-black leading-tight">' + ws.progress + ' / ' + n + ' </div><div class="mt-1">' + Array.from({ length: n }, (_, i) => '<span style="display:inline-block;width:20px;height:20px;border-radius:50%;margin:0 3px;vertical-align:middle;' + (i < ws.progress ? 'background:#292929' : 'background:#fff;border:3px solid #6ee7b7') + '"></span>').join('') + '</div><div class="text-sm font-bold mt-0.5">' + left + ' more order' + (left > 1 ? 's' : '') + ' = FREE' + (names ? ': ' + names : ' item') + '</div>' + tail);
         return;
       }
       const names = welcomeNames(o);
-      el.innerHTML = box('<div class="text-2xl font-black leading-tight">&#127873; ' + o.orders_needed + ' ORDERS = 1 FREE ITEM</div>' + (names ? '<div class="text-sm font-bold mt-0.5">Choose from: ' + names + '</div>' : '') + stampThumbs(o, 4) +
-        '<button onclick="openWelcomePhone()" class="mt-2 rounded-xl px-5 py-2 text-base font-black" style="background:#059669;color:#fff">Check my stamps &rsaquo;</button>');
+      el.innerHTML = box('<div class="text-2xl font-black leading-tight">' + o.orders_needed + ' ORDERS = 1 FREE ITEM</div>' + (names ? '<div class="text-sm font-bold mt-0.5">Choose from: ' + names + '</div>' : '') + stampThumbs(o, 4) +
+        '<button onclick="openWelcomePhone()" class="mt-2 rounded-xl px-5 py-2 text-base font-black" style="background:#292929;color:#FFBC0D">Check my stamps &rsaquo;</button>');
     }
     function phoneKey(k) {
       $('phoneErr').innerText = '';
@@ -1521,7 +1512,7 @@
     // Row of free-item photos + names (preview of what the stamp card gives)
     function stampThumbs(st, max) {
       const l = (st && st.free_items) || []; if (!l.length) return '';
-      return '<div class="text-sm font-black mt-2">&#127873; Your FREE item can be:</div><div class="flex gap-2 justify-center flex-wrap mt-1">' + l.slice(0, max).map(i =>
+      return '<div class="text-sm font-black mt-2">Your FREE item can be:</div><div class="flex gap-2 justify-center flex-wrap mt-1">' + l.slice(0, max).map(i =>
         '<div class="w-[72px] text-center"><div class="w-[72px] h-[72px] rounded-xl bg-white/70 overflow-hidden flex items-center justify-center">' + (i.image ? '<img src="' + resolveImgPath(i.image) + '" class="w-full h-full object-cover" onerror="this.outerHTML=\'&#127869;\'">' : '<span class="text-2xl">&#127869;</span>') + '</div><div class="text-sm font-bold leading-tight mt-0.5">' + i.name.replace(/</g, '&lt;') + '</div></div>').join('') + '</div>' +
         (l.length > max ? '<div class="text-sm font-bold opacity-70 mt-1">+' + (l.length - max) + ' more</div>' : '');
     }
@@ -2332,12 +2323,12 @@
         (i.image ? '<img src="' + resolveImgPath(i.image) + '" class="w-full h-full object-cover" onerror="this.outerHTML=\'&#127869;\'">' : '<span class="text-xl">&#127869;</span>') + '</div>' +
         (big ? '<div class="text-[13px] font-bold leading-tight mt-0.5">' + i.name.replace(/</g, '&lt;') + '</div>' : '') + '</div>').join('');
       const more = l.length > (big ? 5 : 4) ? '<div class="shrink-0 self-center text-sm font-black opacity-70">+' + (l.length - (big ? 5 : 4)) + '</div>' : '';
-      const title = (prem ? '&#128081; PREMIUM STAMP CARD: ' : '&#127869; CLASSIC STAMP CARD: ') + n + ' ORDERS = 1 FREE ITEM';
+      const title = (prem ? 'PREMIUM STAMP CARD: ' : 'CLASSIC STAMP CARD: ') + n + ' ORDERS = 1 FREE ITEM';
       const sub = (minO > 0 ? 'Every paid order of ' + money(minO) + '+ earns ' + (prem ? 'a premium stamp. ' : (st.max_order ? 'a stamp (' + money(st.max_order) + '+ orders go to the Premium card). ' : 'a stamp. ')) : 'Every paid order earns a stamp. ') + 'Enter your phone number at checkout.';
       return big
-        ? '<div class="rounded-2xl px-4 py-4 text-center" style="background:#ecfdf5;border:2px solid #a7f3d0"><div class="text-xl font-black">' + title + '</div><div class="text-sm font-bold opacity-80 mt-1">' + sub + '</div>' +
-          (thumbs ? '<div class="text-sm font-black mt-3">&#127873; Pick your free item from:</div><div class="flex gap-3 justify-center mt-2">' + thumbs + more + '</div>' : '') + '</div>'
-        : '<div class="rounded-xl px-3 py-2 flex items-center gap-3" style="background:#ecfdf5;border:1px solid #a7f3d0"><div class="flex-1 min-w-0"><div class="text-[15px] font-black leading-tight">' + title + '</div><div class="text-[13px] font-bold opacity-75 leading-tight mt-0.5">' + sub + '</div></div>' +
+        ? '<div class="rounded-2xl px-4 py-4 text-center" style="background:#FFF6D6;border:2px solid #F3DB8A"><div class="text-xl font-black">' + title + '</div><div class="text-sm font-bold opacity-80 mt-1">' + sub + '</div>' +
+          (thumbs ? '<div class="text-sm font-black mt-3">Pick your free item from:</div><div class="flex gap-3 justify-center mt-2">' + thumbs + more + '</div>' : '') + '</div>'
+        : '<div class="rounded-xl px-3 py-2 flex items-center gap-3" style="background:#FFF6D6;border:1px solid #F3DB8A"><div class="flex-1 min-w-0"><div class="text-[15px] font-black leading-tight">' + title + '</div><div class="text-[13px] font-bold opacity-75 leading-tight mt-0.5">' + sub + '</div></div>' +
           (thumbs ? '<div class="flex gap-1.5 shrink-0">' + thumbs + more + '</div>' : '') + '</div>';
     }
     let kioskShowStampWelcome = true; // Settings > Kiosk Stamp Card Banner (welcome screen)
@@ -2371,11 +2362,10 @@
     }
 
     function syncModeBtn() {
-      const dine = kioskOrderType === 'Dine-In';
-      $('modeBtnIcon').innerText = dine ? '🍽️' : '🛍️';
-      $('modeBtnText').innerText = dine ? 'Eat In' : 'Pack';
+      document.querySelectorAll('#modeSeg button').forEach(b => { const on = b.getAttribute('data-m') === kioskOrderType; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     }
-    function toggleOrderMode() { kioskOrderType = kioskOrderType === 'Dine-In' ? 'Takeaway' : 'Dine-In'; syncModeBtn(); }
+    function setOrderMode(m) { kioskOrderType = m; syncModeBtn(); }
+    function toggleOrderMode() { setOrderMode(kioskOrderType === 'Dine-In' ? 'Takeaway' : 'Dine-In'); }
 
     async function startOver() {
       const msg = kioskTray.length ? 'Start over? Your bag will be cleared.' : 'Start over and go back to the welcome screen?';

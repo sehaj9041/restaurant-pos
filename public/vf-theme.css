@@ -74,20 +74,20 @@ section[id^="cat-"] > div { margin: 0 !important; }
 section[id^="cat-"] > div > * + * { margin-top: 0 !important; }
 
 /* ---------- item rows: text on the left, photo on the right with the ADD button sitting on its lower edge ---------- */
-.vf-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 0 26px; border-bottom: 1px solid var(--vf-line); background: transparent; }
+.vf-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 0 18px; border-bottom: 1px solid var(--vf-line); background: transparent; }
 .vf-item-main { flex: 1; min-width: 0; padding-top: 2px; }
 .vf-item-name { font-size: 16px; font-weight: 800; line-height: 1.25; letter-spacing: -.15px; margin-top: 6px; }
 .vf-item-desc { font-size: 12.5px; color: var(--vf-muted); margin-top: 4px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vf-price { font-size: 15px; font-weight: 800; color: var(--vf-ink); margin-top: 6px; }
 .vf-item-main p.inline-block { margin-top: 6px; }
 .vf-item-media { position: relative; flex: none; width: 108px; }
-.vf-img { width: 108px; height: 108px; object-fit: cover; border-radius: 16px; display: block; background: var(--vf-soft); }
-.vf-act { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; }
+.vf-img { width: 108px; height: 108px; object-fit: cover; border-radius: 16px; display: block; background: transparent; }
+.vf-act { position: static; margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; } /* below the photo, never on top of it */
 .vf-nomedia { width: 96px; padding-top: 8px; }
-.vf-nomedia .vf-act { position: static; transform: none; align-items: flex-end; }
-.vf-add { min-width: 88px; padding: 9px 18px !important; background: #fff !important; color: var(--vf-ink) !important; border: 1.5px solid var(--vf-yellow-dark) !important; border-radius: 12px !important; font-size: 13px !important; font-weight: 900 !important; letter-spacing: .04em; box-shadow: 0 4px 12px rgba(0, 0, 0, .12) !important; }
+.vf-nomedia .vf-act { margin-top: 0; align-items: flex-end; }
+.vf-add { width: 108px; min-width: 88px; padding: 9px 18px !important; background: #fff !important; color: var(--vf-ink) !important; border: 1.5px solid var(--vf-yellow-dark) !important; border-radius: 12px !important; font-size: 13px !important; font-weight: 900 !important; letter-spacing: .04em; box-shadow: 0 4px 12px rgba(0, 0, 0, .12) !important; }
 .vf-add:active { background: var(--vf-yellow) !important; }
-.vf-step { display: flex; align-items: center; background: var(--vf-yellow); color: var(--vf-ink); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
+.vf-step { width: 108px; justify-content: space-between; display: flex; align-items: center; background: var(--vf-yellow); color: var(--vf-ink); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
 .vf-step button { padding: 8px 14px; font-size: 17px; font-weight: 900; line-height: 1; }
 .vf-step span { min-width: 22px; text-align: center; font-weight: 900; font-size: 14px; }
 .vf-incart { font-size: 10px; font-weight: 800; background: var(--vf-ink); color: var(--vf-yellow); border-radius: 999px; padding: 2px 8px; }
@@ -186,3 +186,6 @@ nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow
 .vf-cartline:last-child { border-bottom: 0; }
 .vf-cartextra:empty { display: none; }
 .vf-cartextra > div > div > div { min-width: 0; }
+
+/* item photos with a white background blend into whatever is behind them (the white turns into the card colour); photos with a real background are not changed on a white card */
+.vf-img, img.object-contain, .vf-item-media img { mix-blend-mode: multiply; }
