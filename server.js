@@ -1236,13 +1236,31 @@ app.post('/api/riders', (req, res) => {
   const name = String((req.body || {}).name || '').trim().slice(0, 60);
   const phone = String((req.body || {}).phone || '').trim().slice(0, 20);
   if (!name) return res.status(400).json({ error: 'Rider ka naam daalein' });
-  db.get("SELECT id FROM riders WHERE active = TRUE AND LOWER(name) = ?", [name.toLowerCase()], (e0, dup) => {
-    if (dup) return res.json({ success: true, id: dup.id });
-    db.run("INSERT INTO riders (name, phone, token) VALUES (?, ?, ?)", [name, phone, crypto.randomBytes(12).toString('hex')], function (err) {
+  db.get("SELECT id, token FROM riders WHERE active = TRUE AND LOWER(name) = ?", [name.toLowerCase()], (e0, dup) => {
+    if (dup) {
+      const keep = async () => { // same name again: keep that rider, fill in the number if it was missing, hand back the link token
+        let tk = dup.token;
+        if (!tk) { tk = crypto.randomBytes(12).toString('hex'); await dbAllAsync('UPDATE riders SET token = ? WHERE id = ? RETURNING id', [tk, dup.id]).catch(() => {}); }
+        if (phone) await dbAllAsync("UPDATE riders SET phone = ? WHERE id = ? AND COALESCE(phone, '') = '' RETURNING id", [phone, dup.id]).catch(() => {});
+        res.json({ success: true, id: dup.id, token: tk });
+      };
+      return keep();
+    }
+    const token = crypto.randomBytes(12).toString('hex');
+    db.run("INSERT INTO riders (name, phone, token) VALUES (?, ?, ?)", [name, phone, token], function (err) {
       if (err) return res.status(500).json({ error: err.message });
-      res.json({ success: true });
+      db.get("SELECT id FROM riders WHERE token = ?", [token], (e2, row) => res.json({ success: true, id: row ? row.id : undefined, token }));
     });
   });
+});
+// Save / change a rider's WhatsApp number (the POS asks for it once when it sends the rider link)
+app.put('/api/riders/:id', async (req, res) => {
+  try {
+    const phone = String((req.body || {}).phone || '').replace(/[^0-9]/g, '').slice(-10);
+    if (phone.length !== 10) return res.status(400).json({ error: 'Number 10 digit ka hona chahiye' });
+    await dbAllAsync('UPDATE riders SET phone = ? WHERE id = ? RETURNING id', [phone, Number(req.params.id)]);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.delete('/api/riders/:id', (req, res) => {
   db.run("UPDATE riders SET active = FALSE WHERE id = ?", [req.params.id], (err) => err ? res.status(500).json({ error: err.message }) : res.json({ success: true }));

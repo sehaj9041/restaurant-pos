@@ -508,7 +508,8 @@
       </div>
       <div id="riderModalList" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
       <div class="flex gap-1.5 pt-2 border-t">
-        <input id="riderNewName" type="text" placeholder="Naya rider ka naam" class="flex-1 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs">
+        <input id="riderNewName" type="text" placeholder="Naya rider ka naam" class="flex-1 min-w-0 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs">
+        <input id="riderNewPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="WhatsApp no." class="w-28 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs">
         <button onclick="addAndAssignRider()" class="bg-orange-500 hover:bg-orange-600 text-white px-3 py-1.5 rounded-lg text-xs font-black">+ Add & Assign</button>
       </div>
       <div class="text-right">
@@ -2488,6 +2489,7 @@
       var ord = allActiveOrders.find(function(o) { return o.id === orderId; }) || {};
       document.getElementById('riderModalOrderLabel').innerText = 'ORD-' + orderId + (ord.rider_name ? ' • Abhi: ' + ord.rider_name : '');
       document.getElementById('riderNewName').value = '';
+      document.getElementById('riderNewPhone').value = '';
       document.getElementById('modalAssignRider').classList.remove('hidden');
       fetch('/api/riders').then(function(r) { return r.json(); }).then(function(riders) {
         var list = document.getElementById('riderModalList');
@@ -2498,7 +2500,7 @@
             var cur = r.name === ord.rider_name;
             return `<div class="flex gap-1.5">
               <button onclick="assignRider(${JSON.stringify(r.name).replace(/"/g, '&quot;')})" class="flex-1 text-left px-3 py-2 rounded-xl border-2 text-xs font-black ${cur ? 'bg-emerald-500 text-white border-emerald-600' : 'bg-sky-50 border-sky-200 hover:bg-sky-500 hover:text-white text-sky-900'} transition">🛵 ${escCartText(r.name)}${cur ? ' ✓' : ''}</button>
-              <button onclick="shareRiderLink('${r.token}', ${JSON.stringify(r.name).replace(/"/g, '&quot;')}, '${(r.phone || '').replace(/[^0-9]/g, '')}')" title="Rider ka phone link bhejein (WhatsApp)" class="px-2 text-xs">📲</button>
+              <button onclick="shareRiderLink('${r.token}', ${JSON.stringify(r.name).replace(/"/g, '&quot;')}, '${(r.phone || '').replace(/[^0-9]/g, '')}', ${Number(r.id)})" title="Rider ka phone link bhejein (WhatsApp)" class="px-2 text-xs">📲</button>
               <button onclick="removeRider(${r.id})" title="Rider list se hatayein" class="px-2 text-gray-300 hover:text-red-600 text-xs">🗑</button>
             </div>`;
           }).join('');
@@ -2507,12 +2509,15 @@
       }).catch(function() {});
     }
 
-    function shareRiderLink(token, name, phone) {
+    // Opens WhatsApp with the rider's private link. A rider saved without a number is asked for it once (the app's own dialog: the desktop POS has no native prompt()) and the number is remembered.
+    async function shareRiderLink(token, name, phone, id) {
       var url = location.origin + '/rider.html?t=' + token;
       var text = encodeURIComponent('Namaste ' + name + ', aapke delivery orders yahan dikhenge: ' + url);
-      if (!phone) {
-        phone = (prompt(name + ' ka WhatsApp number (10-digit):', '') || '').replace(/[^0-9]/g, '');
+      phone = String(phone || '').replace(/[^0-9]/g, '');
+      if (phone.length < 10) {
+        phone = String((await uiPrompt(name + ' ka WhatsApp number (10-digit):', '', { title: 'Rider ka number', type: 'tel', okText: 'Link bhejein' })) || '').replace(/[^0-9]/g, '');
         if (phone.length < 10) return;
+        if (id) fetch('/api/riders/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: phone.slice(-10) }) }).catch(function() {});
       }
       window.open('https://wa.me/91' + phone.slice(-10) + '?text=' + text, '_blank');
     }
@@ -2569,14 +2574,19 @@
 
     function addAndAssignRider() {
       var name = document.getElementById('riderNewName').value.trim();
+      var phone = document.getElementById('riderNewPhone').value.replace(/[^0-9]/g, '');
       if (!name) return alert('Rider ka naam daalein');
+      if (phone && phone.length !== 10) return alert('WhatsApp number 10 digit ka hona chahiye (ya khaali chhod dein)');
       fetch('/api/riders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name })
+        body: JSON.stringify({ name: name, phone: phone })
       })
-      .then(function(res) { return res.json().then(function(d) { if (!res.ok) throw new Error(d.error || 'Rider add failed'); }); })
-      .then(function() { assignRider(name); })
+      .then(function(res) { return res.json().then(function(d) { if (!res.ok) throw new Error(d.error || 'Rider add failed'); return d; }); })
+      .then(function(d) {
+        assignRider(name);
+        if (phone && d.token) shareRiderLink(d.token, name, phone, d.id); // new rider with a number: the link goes to their WhatsApp right away
+      })
       .catch(function(err) { alert(err.message); });
     }
 
