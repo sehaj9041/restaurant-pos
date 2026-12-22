@@ -1492,7 +1492,9 @@ app.get('/api/orders/active', (req, res) => {
               let tot = Number(order.total) || 0;
               let mode = (order.payment_mode || '').toUpperCase();
               
-              let isPaid = (paid >= tot && tot > 0) || (mode === 'CASH' || mode === 'UPI' || mode === 'CARD' || mode === 'PAID');
+              // Paid = the money received covers the order. A paid-mode label alone counts only for old records that saved paid_amount as 0;
+              // otherwise items added after the payment (total > paid_amount) must show the balance on the tile, not 0.
+              let isPaid = (paid >= tot && tot > 0) || (paid <= 0 && (mode === 'CASH' || mode === 'UPI' || mode === 'CARD' || mode === 'PAID'));
 
               // FIX: 
               // 1. Agar paid hai, toh bahar tile ke liye effectiveTotal ko 0 rakho.
@@ -1519,7 +1521,7 @@ app.get('/api/orders/active', (req, res) => {
         let paid = Number(o.paid_amount) || 0;
         let tot = Number(o.total) || 0;
         let mode = (o.payment_mode || '').toUpperCase();
-        let isPaid = (paid >= tot && tot > 0) || (mode === 'CASH' || mode === 'UPI' || mode === 'CARD' || mode === 'PAID');
+        let isPaid = (paid >= tot && tot > 0) || (paid <= 0 && (mode === 'CASH' || mode === 'UPI' || mode === 'CARD' || mode === 'PAID'));
 
         return { 
           ...o, 
@@ -1732,13 +1734,14 @@ app.get('/api/orders/history', (req, res) => {
   });
 });
 
-app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(req, res, next), async (req, res) => {
+const putOrderHandler = async (req, res) => {
   const orderId = req.params.id;
+  const origItems = Array.isArray(req.body.items) ? JSON.parse(JSON.stringify(req.body.items)) : req.body.items; // kept as sent (before the included lines are added) for a deferred edit
   if (Array.isArray(req.body.items)) { try { req.body.items = await withIncludedLines(req.body.items); } catch (e) { console.error('included items:', e.message); } }
   const { order_type, table_no, customer_name, customer_phone, items, subtotal, discount, gst, total, payment_mode, paid_amount } = req.body;
 
   db.get("SELECT total, paid_amount, payment_mode, status, discount, is_complimentary, customer_phone FROM orders WHERE id = ?", [orderId], (errGet, currentOrder) => {
-   db.all("SELECT name, qty, price, user_note, pack_flip, COALESCE(done_qty, 0) AS done_qty FROM order_items WHERE order_id = ?", [orderId], (errItems, existingItems) => {
+   db.all("SELECT name, qty, price, user_note, pack_flip, COALESCE(done_qty, 0) AS done_qty FROM order_items WHERE order_id = ?", [orderId], async (errItems, existingItems) => {
     // Discount badhane ya complimentary lagane ke liye password chahiye (hatane ke liye nahi)
     const putComp = !!req.body.is_complimentary;
     const putDiscount = Math.max(0, Number(discount) || 0);
@@ -1785,6 +1788,21 @@ app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(
       }
     }
 
+    // POS edit whose UPI QR is not paid yet: nothing changes on the order (the KDS keeps showing what it showed) until the money is in. The edit is kept and applied by paytmUpi.js.
+    const editUpiDue = Math.max(0, Math.round((Number(req.body.upi_pending_amount) || 0) * 100) / 100);
+    if (!req.replayEdit && editUpiDue > 0 && currentOrder && !['VOID', 'CANCELLED', 'COMPLETED', 'MERGED', 'HOLD'].includes(String(currentOrder.status || '').toUpperCase())) {
+      const stored = Object.assign({}, req.body, { items: origItems });
+      delete stored.auth_password; delete stored.upi_pending_amount;
+      try {
+        await dbAllAsync('UPDATE orders SET pending_edit = ?, pending_edit_due = ?, pending_edit_got = 0, pending_edit_at = CURRENT_TIMESTAMP WHERE id = ? RETURNING id', [JSON.stringify(stored), editUpiDue, orderId]);
+      } catch (eStore) { return res.status(500).json({ error: eStore.message }); }
+      const tk = await dbAllAsync('SELECT token_no FROM orders WHERE id = ?', [orderId]).catch(() => []);
+      return res.json({ success: true, deferred: true, orderId, token_no: tk[0] ? tk[0].token_no : null, paid_amount: Number(currentOrder.paid_amount) || 0, payable_now: editUpiDue, status: currentOrder.status });
+    }
+
+    // a normal save replaces any older edit that was still waiting for a UPI payment that never came
+    if (!req.replayEdit) await dbAllAsync('UPDATE orders SET pending_edit = NULL, pending_edit_due = 0, pending_edit_got = 0 WHERE id = ? AND pending_edit IS NOT NULL RETURNING id', [orderId]).catch(() => {});
+
     // The POS changed the order type to Dine-In but the order still carries the old "Takeaway" / "Delivery" label as its table: that is not a table, and such an order is shown nowhere on the POS. Clear it so it lands in "Dine-in - needs a table".
     const putTableNo = (/dine/i.test(String(order_type || '')) && /^(takeaway|delivery|pickup)$/i.test(String(table_no || '').trim())) ? '' : (table_no || '');
     db.run(
@@ -1824,6 +1842,12 @@ app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(
     );
    });
   });
+};
+app.put('/api/orders/:id', (req, res, next) => engagement.applyPromoToOrderEdit(req, res, next), putOrderHandler);
+// A deferred edit is applied by paytmUpi.js once its UPI payment is in: same handler, already validated when it was saved (no password / promo step again)
+app.locals.replayOrderEdit = (orderId, body) => new Promise((resolve, reject) => {
+  const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { return this.statusCode >= 400 ? reject(new Error((b && b.error) || 'edit failed')) : resolve(b); } };
+  Promise.resolve(putOrderHandler({ params: { id: orderId }, body, promoApproved: true, replayEdit: true, headers: {} }, res)).catch(reject);
 });
 // ---------- Server-side price validation (online orders) ----------
 // The customer page is public, so prices/totals coming from it cannot be trusted. Every line is rebuilt
@@ -1955,6 +1979,14 @@ app.get('/api/track/:id', (req, res) => {
     const o = rows && rows[0];
     if (err || !o || o.customer_phone !== phone) return res.status(404).json({ error: 'Order nahi mila' });
     db.all('SELECT name, qty, price FROM order_items WHERE order_id = ? ORDER BY id', [id], async (e2, items) => res.json(await withFeedbackLink(shapeTrackOrder(o, items))));
+  });
+});
+
+// POS: the token of an order. A POS order that waited for its UPI QR gets its token only when it is paid, so the screen asks for it before printing the bill.
+app.get('/api/orders/:id/token', (req, res) => {
+  db.all('SELECT token_no, status FROM orders WHERE id = ?', [Number(req.params.id)], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ token_no: (rows && rows[0] && rows[0].token_no) || null, status: (rows && rows[0] && rows[0].status) || '' });
   });
 });
 
@@ -2253,6 +2285,8 @@ const createOrderHandler = async (req, res) => {
   }
 
   let status = 'RUNNING_TABLE';
+  // POS only: the UPI amount (QR) still to be paid for this new order; website / table QR / kiosk orders have their own payment flows
+  const posUpiDue = (!req.tableQr && !req.autoAccept && !isOnlineOrder && !is_kiosk) ? Math.max(0, Math.round((Number(req.body.upi_pending_amount) || 0) * 100) / 100) : 0;
   const isKioskOrOnline = is_kiosk || upperType.includes('KIOSK') || upperType.includes('ONLINE') || upperType.includes('SWIGGY') || upperType.includes('ZOMATO');
   
   if (req.tableQr) {
@@ -2261,6 +2295,8 @@ const createOrderHandler = async (req, res) => {
     status = 'HOLD'; // hidden until Razorpay payment is verified (see razorpayPay.js)
   } else if (req.autoAccept) {
     status = 'RUNNING_TABLE'; // kiosk order already paid by UPI (set only by paytmUpi.js, never from a request): goes straight to the kitchen, no staff accept needed
+  } else if (posUpiDue > 0) {
+    status = 'HOLD'; // POS order whose UPI QR is not paid yet: hidden from the KDS until the money is in (paytmUpi.js applyCollect releases it)
   } else if (isKioskOrOnline && !is_hold) {
     status = 'NEEDS_APPROVAL';
   } else {
@@ -2313,6 +2349,11 @@ const createOrderHandler = async (req, res) => {
       return res.status(500).json({ error: 'Failed to retrieve order id' });
     }
     if (req.autoAccept) await dbAllAsync('UPDATE orders SET accepted_at = COALESCE(accepted_at, CURRENT_TIMESTAMP) WHERE id = ? RETURNING id', [orderId]).catch(() => {});
+    if (status === 'HOLD' && posUpiDue > 0) {
+      await dbAllAsync('UPDATE orders SET upi_due = ? WHERE id = ? RETURNING id', [posUpiDue, orderId]).catch(() => {});
+      // a QR that was never paid leaves a hidden order behind: drop the ones older than 12 hours (a payment can no longer arrive for them)
+      dbAllAsync("UPDATE orders SET status = 'VOID', cancel_reason = 'UPI payment aaya nahi' WHERE UPPER(status) = 'HOLD' AND COALESCE(upi_due, 0) > 0 AND created_at < NOW() - INTERVAL '12 hours' RETURNING id", []).catch(() => {});
+    }
 
     try {
       if (Array.isArray(items) && items.length > 0) {

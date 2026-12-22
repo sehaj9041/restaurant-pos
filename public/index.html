@@ -1338,10 +1338,22 @@
       return (total > 0 && Number(o.paid_amount) >= total) ? 'Paid via ' + m : '';
     }
     // Payment text for approval cards and bills: unpaid -> UNPAID, online paid -> "✓ PAID" / "✓ Paid via UPI"
-    function payModeText(o, fallback) {
+    // "Cash ₹300 • UPI ₹200" from an order's split_details (JSON text from the server, or the array the POS just built); '' when there is none
+    function splitBreakdownText(o) {
+      var list = o && o.split_details;
+      if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = null; } }
+      if (!Array.isArray(list)) return '';
+      var names = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card', DUE: 'Due', RAZORPAY: 'Online' };
+      return list.filter(function(r) { return r && Number(r.amount) > 0; }).map(function(r) {
+        return (names[String(r.mode || '').toUpperCase()] || String(r.mode || '')) + ' ₹' + (Math.round(Number(r.amount) * 100) / 100);
+      }).join(' • ');
+    }
+    // plain = true: just the mode name (the printed bill lists the split rows on their own lines)
+    function payModeText(o, fallback, plain) {
       var m = String((o && o.payment_mode) || '').toUpperCase();
       if (m === 'ONLINE_PENDING') return 'UNPAID';
       if (m === 'RAZORPAY') return '✓ PAID';
+      if (!plain && (m === 'SPLIT' || m === 'DUE')) { var sb = splitBreakdownText(o); if (sb && (m === 'SPLIT' || sb.indexOf(' • ') >= 0)) return m + ' • ' + sb; } // split: how much came by which mode
       var via = paidViaLabel(o);
       return via ? '✓ ' + via : ((o && o.payment_mode) || fallback);
     }
@@ -2914,7 +2926,7 @@
 
         var modeBadge = (o.status === 'VOID')
           ? '<span class="bg-rose-50 text-rose-800 font-bold px-1.5 py-0.5 rounded text-[10px]">VOID / REJECTED</span>'
-          : `<span class="bg-emerald-50 text-emerald-800 font-bold px-1.5 py-0.5 rounded text-[10px]">${paidViaLabel(o) ? paidViaLabel(o).toUpperCase() : 'PAID • ' + (String(o.payment_mode).toUpperCase() === 'RAZORPAY' ? 'Online' : (o.payment_mode || 'Cash'))}</span>`;
+          : `<span class="bg-emerald-50 text-emerald-800 font-bold px-1.5 py-0.5 rounded text-[10px]">${paidViaLabel(o) ? paidViaLabel(o).toUpperCase() : 'PAID • ' + (String(o.payment_mode).toUpperCase() === 'RAZORPAY' ? 'Online' : (String(o.payment_mode).toUpperCase() === 'SPLIT' && splitBreakdownText(o) ? 'Split: ' + splitBreakdownText(o) : (o.payment_mode || 'Cash')))}</span>`;
 
         var d = new Date(o.created_at);
         var timeFormatted = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' • ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }).toLowerCase();
@@ -2991,7 +3003,7 @@
       cpOrder = settledHistoryOrders.find(function(o) { return o.id === orderId; });
       if (!cpOrder) return;
       cpMode = ['CASH', 'UPI', 'CARD', 'DUE', 'SPLIT'].indexOf(String(cpOrder.payment_mode).toUpperCase()) >= 0 ? String(cpOrder.payment_mode).toUpperCase() : 'CASH';
-      document.getElementById('cpInfo').innerText = 'Token ' + tokenLabel(cpOrder) + ' • ₹' + cpOrder.total + ' • abhi: ' + (cpOrder.payment_mode || '');
+      document.getElementById('cpInfo').innerText = 'Token ' + tokenLabel(cpOrder) + ' • ₹' + cpOrder.total + ' • abhi: ' + payModeText(cpOrder, '');
       document.getElementById('cpPass').value = ''; document.getElementById('cpErr').innerText = '';
       renderChangePay();
       document.getElementById('changePayModal').classList.remove('hidden');
@@ -4430,7 +4442,9 @@
         is_hold: isHoldOrder,
         cash_received: splitCashReceived !== null ? splitCashReceived : currentCashReceived,
         cash_change: splitCashReceived !== null ? splitCashChangeTotal : currentCashChange,
-        split_details: splitDetails
+        split_details: splitDetails,
+        // a UPI QR still to pay: a NEW order stays hidden from the KDS, and an EDIT (new items on a running order) is kept aside, until that amount is paid
+        upi_pending_amount: upiHook ? upiHook.parts.reduce(function(t, p) { return t + (Number(p.amount) || 0); }, 0) : 0
       };
 
       if (editingActiveOrderId) {
@@ -4453,7 +4467,7 @@
             body: JSON.stringify({ table_no: mergeTable })
           }).then(function(r) { return r.json().then(function(x) { if (!r.ok) throw new Error(x.error || 'Table merge failed'); }); });
         }).catch(function(err) { alert('Table assign nahi hua: ' + err.message); })
-        .then(function() { return collectDeferredUpi(upiHook, saveOrderId, payload, calc, printBill); })
+        .then(function() { return collectDeferredUpi(upiHook, saveOrderId, payload, calc, printBill, true); })
         .then(function() { fetchActiveOrders(); closePOSOrderView(); });
       } else {
         fetch('/api/orders', {
@@ -4467,7 +4481,7 @@
           saveSplitBreakdown(data.orderId, upiHook ? upiHook.full : null, payload);
           if (paymentCollectedNow || finalPaymentMode === 'DUE') showOrderDonePopup(data.orderId, payload, calc, { printBill: printBill });
           if (paymentCollectedNow && (printBill || ebillOn())) dispatchDirectPrintReceipt(data.orderId, payload, calc, !printBill);
-          return collectDeferredUpi(upiHook, data.orderId, payload, calc, printBill);
+          return collectDeferredUpi(upiHook, data.orderId, payload, calc, printBill, true);
         })
         .then(function() { fetchActiveOrders(); closePOSOrderView(); });
       }
@@ -4479,14 +4493,21 @@
       if (!orderId || !Array.isArray(split) || !split.length) return;
       fetch('/api/orders/' + orderId + '/split-details', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ split: split }) }).catch(function() {});
     }
-    async function collectDeferredUpi(hook, orderId, payload, calc, printBill) {
+    // A new order that waited for its UPI payment has no token until it is paid: ask the server for it (the bill and the done popup show it)
+    async function refreshTokenNo(orderId, payload) {
+      try { var r = await fetch('/api/orders/' + orderId + '/token'); var d = await r.json(); if (d && d.token_no) payload.token_no = d.token_no; } catch (e) {}
+    }
+    async function collectDeferredUpi(hook, orderId, payload, calc, printBill, isNew) {
       if (!hook || !orderId) return;
       var allPaid = true;
       for (var i = 0; i < hook.parts.length; i++) {
         // if the cashier parks this QR ("Next customer"), the bill prints when it is paid later (only when this was the order's single UPI part)
-        var later = ((printBill || ebillOn()) && hook.parts.length === 1) ? function() { dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill); } : null;
+        var later = ((printBill || ebillOn()) && hook.parts.length === 1) ? async function() { if (isNew) await refreshTokenNo(orderId, payload); dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill); } : null;
         if (!(await collectUpi(hook.parts[i].amount, hook.parts[i].label + ' • #' + orderId, { order_id: orderId }, later))) { allPaid = false; break; }
       }
+      var wasParked = parkedUpi.some(function(q) { return String(q.label || '').indexOf('#' + orderId) >= 0; });   // "Next customer" keeps the QR running: no warning for that
+      if (!allPaid && isNew && !wasParked) { Promise.resolve(uiAlert('UPI payment abhi nahi aaya, isliye ' + (editingActiveOrderId ? 'naye items kitchen (KDS) me nahi gaye.' : 'order kitchen (KDS) me nahi gaya.') + '\nPayment aate hi ' + (editingActiveOrderId ? 'wo items apne aap order me judkar kitchen me chale jayenge.' : 'order apne aap kitchen me chala jayega.') + ' Customer ne pay nahi kiya to kuch karna nahi.')).catch(function() {}); }
+      if (allPaid && isNew) await refreshTokenNo(orderId, payload);
       if (allPaid) showOrderDonePopup(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split || payload.split_details }), calc, { printBill: printBill });   // the QR part is paid now
       if (allPaid && (printBill || ebillOn())) {
         dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill);
@@ -4740,7 +4761,7 @@
           ${cashSection}
           ${splitSection}
           <div class="divider"></div>
-          <div class="center" style="font-size:11px;">Payment Mode: <b>${payModeText(payload, '')}</b></div>
+          <div class="center" style="font-size:11px;">Payment Mode: <b>${payModeText(payload, '', true)}</b></div>
           <div class="center" style="font-size:11px; margin-top:4px;">${billEsc(billCfg.c.thank_you || 'Thanks For Visiting Us!')}</div>
           ${billCfg.c.footer ? `<div class="center" style="font-size:10px; margin-top:2px;">${billEsc(billCfg.c.footer)}</div>` : ''}
           ${bOn('show_app_qr') ? `<div style="display:flex; justify-content:center; margin-top:6px; text-align:center;"><div><img src="/api/app/qr" style="width:26mm;height:26mm;"><div style="font-size:12px;">Scan to get our app</div></div></div>` : ''}

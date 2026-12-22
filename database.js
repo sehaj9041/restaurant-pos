@@ -183,6 +183,13 @@ pool.query(`
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS accepted_at TIMESTAMP;`).catch(() => {});
   // KDS timer start: set when the order reaches the KDS (accepted) and again whenever new items are added to a running KOT
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS kds_at TIMESTAMP;`).catch(() => {});
+  // POS order waiting for its UPI QR payment: it is saved hidden (status HOLD) with the UPI amount still to come in upi_due, and goes to the KDS only when that is paid (paytmUpi.js applyCollect)
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS upi_due NUMERIC DEFAULT 0;`).catch(() => {});
+  // a POS edit (new items on a running order) waiting for its UPI QR payment: the whole edit is kept here and applied when the money is in (paytmUpi.js applyCollect)
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS pending_edit TEXT;`).catch(() => {});
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS pending_edit_due NUMERIC DEFAULT 0;`).catch(() => {});
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS pending_edit_got NUMERIC DEFAULT 0;`).catch(() => {});
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS pending_edit_at TIMESTAMP;`).catch(() => {});
   // kds_seq_at = when the order first reached the KDS (status became RUNNING_TABLE): it decides the order of the KOTs on the KDS.
   // A trigger stamps it (and kds_at) on every move INTO RUNNING_TABLE, whatever route did it (accept, held order placed, assign table, recall...),
   // so an order created earlier but reaching the KDS later no longer jumps ahead of one that arrived before it.

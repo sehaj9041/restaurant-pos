@@ -108,12 +108,35 @@ function register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, comp
   // server itself, so it still lands on the right order even if the screen that showed the QR was closed before the payment came in.
   async function applyCollect(parked, amount) {
     if (parked.order_id) {
+      // A POS edit (new items on a running order) was saved but not applied while its QR was unpaid: count this payment up, and when the whole QR amount is in, apply the edit first
+      // (so the order total is the new one) and then add all the money. Until then the order and the KDS stay exactly as they were.
+      const pe = (await dbAllAsync("SELECT pending_edit, pending_edit_due, pending_edit_got FROM orders WHERE id = ? AND pending_edit IS NOT NULL AND pending_edit_at > CURRENT_TIMESTAMP - INTERVAL '12 hours'", [parked.order_id]).catch(() => []))[0];
+      if (pe) {
+        const got = Math.round((Number(pe.pending_edit_got || 0) + amount) * 100) / 100;
+        if (got < Number(pe.pending_edit_due || 0) - 0.009) {
+          await dbAllAsync('UPDATE orders SET pending_edit_got = ? WHERE id = ? RETURNING id', [got, parked.order_id]);
+          return;
+        }
+        let body = null; try { body = JSON.parse(pe.pending_edit); } catch (e) { /* below */ }
+        const claimed = await dbAllAsync('UPDATE orders SET pending_edit = NULL, pending_edit_due = 0, pending_edit_got = 0 WHERE id = ? AND pending_edit IS NOT NULL RETURNING id', [parked.order_id]);
+        if (claimed.length && body && app.locals.replayOrderEdit) {
+          try { await app.locals.replayOrderEdit(parked.order_id, body); }
+          catch (e) { console.error(`[UPI] deferred edit of order #${parked.order_id} could not be applied (the money is still recorded):`, e.message); }
+        }
+        amount = got; // all that was paid for this edit is added below
+      }
       await dbAllAsync(`UPDATE orders SET paid_amount = LEAST(total, COALESCE(paid_amount, 0) + ?::numeric),
           payment_mode = CASE WHEN COALESCE(paid_amount, 0) > 0 AND UPPER(COALESCE(payment_mode, '')) <> 'UPI' THEN 'SPLIT' ELSE 'UPI' END,
           status = CASE WHEN UPPER(status) = 'KOT_DONE' AND COALESCE(paid_amount, 0) + ?::numeric >= total THEN 'DISPATCHED'
                         WHEN UPPER(status) = 'DUE_PENDING' AND COALESCE(paid_amount, 0) + ?::numeric >= total THEN 'COMPLETED'   -- a khata (Due) order paid in full leaves the Due list, like "settle customer"
                         ELSE status END
         WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ('VOID', 'CANCELLED', 'COMPLETED') RETURNING id`, [amount, amount, amount, parked.order_id]);
+    // A new POS order that was saved hidden (HOLD) while its QR was unpaid: this payment counts down what is still due, and when nothing is left the order reaches
+    // the kitchen (token handed out now; the DB trigger stamps the KDS arrival time on the move into RUNNING_TABLE). One statement, so two parts paying together cannot both miss it.
+    await dbAllAsync(`UPDATE orders SET upi_due = GREATEST(0, COALESCE(upi_due, 0) - ?::numeric),
+        status = CASE WHEN GREATEST(0, COALESCE(upi_due, 0) - ?::numeric) <= 0.009 THEN 'RUNNING_TABLE' ELSE status END,
+        token_no = CASE WHEN GREATEST(0, COALESCE(upi_due, 0) - ?::numeric) <= 0.009 THEN COALESCE(token_no, next_token_no()) ELSE token_no END
+      WHERE id = ? AND UPPER(COALESCE(status, '')) = 'HOLD' AND COALESCE(upi_due, 0) > 0 RETURNING id`, [amount, amount, amount, parked.order_id]).catch(e => console.error('[UPI] release held order:', e.message));
     } else if (parked.settle_customer) {
       await settleCustomerDue(parked.settle_customer, amount, 'UPI'); // the QR amount: all of the khata, or only the part the customer paid (oldest bills first)
     }
