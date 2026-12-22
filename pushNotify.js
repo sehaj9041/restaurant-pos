@@ -101,7 +101,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
   }
 
   // ---------- Promotional pushes (daily offer, personal nudges, owner's manual send) ----------
-  // Config lives in settings config as push_promo. At most one promo per phone per ~12 h (push_log); personal nudges also have a per-phone cooldown.
+  // Config lives in settings config as push_promo. No per-phone time limit on daily / manual pushes; personal nudges keep their own cooldown (days) per phone.
   dbAllAsync(`CREATE TABLE IF NOT EXISTS push_log (phone TEXT NOT NULL, kind TEXT NOT NULL, sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`, [])
     .then(() => dbAllAsync('CREATE INDEX IF NOT EXISTS push_log_phone ON push_log (phone, sent_at)', []))
     .catch(e => console.error('push_log table error:', e.message));
@@ -130,10 +130,10 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
     return new Set(rows.map(r => r.phone));
   }
 
-  // The same message to every registered phone (skips phones that already got a promo in the last 12 h)
+  // The same message to every registered phone (or just one, for a test). No 12 hour limit: every send goes to every phone.
   async function sendBroadcast(msg, kind, onlyPhone) {
-    const map = await tokenMap(), skip = onlyPhone ? new Set() : await recentPhones(null, "INTERVAL '12 hours'");
-    const phones = Object.keys(map).filter(ph => (!onlyPhone || ph === onlyPhone) && !skip.has(ph));
+    const map = await tokenMap();
+    const phones = Object.keys(map).filter(ph => !onlyPhone || ph === onlyPhone);
     const tokens = phones.reduce((a, ph) => a.concat(map[ph]), []);
     if (!tokens.length) return { phones: 0, ok: 0, fail: 0 };
     const r = await pushTokens(tokens, msg, { type: 'promo' });
@@ -148,9 +148,9 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
     const last = {};
     (await dbAllAsync(`SELECT pt.phone, EXTRACT(EPOCH FROM (NOW() - MAX(o.created_at))) / 86400 AS days FROM (SELECT DISTINCT phone FROM push_tokens) pt
       JOIN orders o ON RIGHT(o.customer_phone, 10) = pt.phone AND UPPER(COALESCE(o.status, '')) NOT IN ('VOID', 'CANCELLED', 'HOLD') GROUP BY pt.phone`, [])).forEach(r => { last[r.phone] = Number(r.days); });
-    const cool = await recentPhones(['personal'], "INTERVAL '1 day' * ?", P.cooldown_days), today = await recentPhones(null, "INTERVAL '12 hours'");
+    const cool = await recentPhones(['personal'], "INTERVAL '1 day' * ?", P.cooldown_days);
     for (const ph of phones) {
-      if (cool.has(ph) || today.has(ph) || !(ph in last) || last[ph] > 120) continue;
+      if (cool.has(ph) || !(ph in last) || last[ph] > 120) continue;
       let st = null; try { st = stampStatus ? await stampStatus(ph) : null; } catch (e) { st = null; }
       const n = st ? Number(st.orders_needed) || 0 : 0;
       let msg = null, key = '';
@@ -184,7 +184,7 @@ function register(app, { dbAllAsync, profileTokenOk, shapeTrackOrder, stampStatu
       const c = promoCache || (promoCache = await promoConfig());
       if (!c.daily.enabled && !c.personal.enabled) return;
       const { hm, dow, d } = localClock(), now = mins(hm);
-      for (const kind of ['personal', 'daily']) { // personal first: those phones are then skipped by the daily broadcast
+      for (const kind of ['personal', 'daily']) {
         const k = c[kind]; if (!k.enabled) continue;
         if (kind === 'daily' && k.days.length && !k.days.includes(dow)) continue;
         const at = mins(k.time); if (now < at || now > at + 120) continue; // a late restart must not send in the middle of the night
