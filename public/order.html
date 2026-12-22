@@ -782,18 +782,25 @@
     }
     function celebrateHtml(res) {
       const st = res && res.stamp; if (!res || !res.enabled || !st) return null;
-      const prem = res.earned_card === 2, c = prem ? (st.premium || st) : (st.normal || st);
-      const n = Number(c.orders_needed) || 0, p = Math.min(n, Number(c.progress) || 0), earned = res.earned_card > 0, done = c.available > 0;
-      if (!n) return null;
-      const who = prem ? 'Premium ' : '';
+      // Classic and Premium side by side (only the cards that are switched on): where the customer stands now, and which card got this order's stamp
+      const cards = (st.normal ? [{ c: st.normal, prem: false }, st.premium && st.premium.enabled ? { c: st.premium, prem: true } : null] : [{ c: st, prem: st.card === 2 }]).filter(x => x && Number(x.c.orders_needed) > 0);
+      if (!cards.length) return null;
+      const earnedCard = res.earned_card > 0, ec = cards.find(x => (x.prem ? 2 : 1) === res.earned_card) || cards[0];
+      const c0 = ec.c, n0 = Number(c0.orders_needed) || 0, p0 = Math.min(n0, Number(c0.progress) || 0), done0 = c0.available > 0, who = ec.prem ? 'Premium ' : '';
       let icon = '🎉', title = 'Congratulations!', sub = `Aapko is order par 1 ${who}stamp mila!`;
-      if (!earned) { icon = '🎟'; title = 'Stamp card'; sub = Number(c.min_order) > 0 ? `Stamp ₹${c.min_order} ya zyada ke order par milta hai.` : 'Har paid order par 1 stamp milta hai.'; }
-      else if (done) { icon = '🎁'; title = 'FREE item unlock ho gaya!'; sub = 'Agle order me in me se ek chuniye.'; }
-      else if (n - p === 1) { icon = '🔥'; title = 'Bas 1 order aur!'; sub = `Aapko is order par 1 ${who}stamp mila.`; }
-      const dots = Array.from({ length: n }, (_, i) => `<span class="inline-block w-7 h-7 rounded-full border-2 ${i < p ? 'bg-emerald-500 border-emerald-600' : 'bg-white border-gray-300'} ${earned && i === p - 1 ? 'vf-pop' : ''}"></span>`).join('');
-      const rest = done ? '' : `<p class="text-xs font-bold text-gray-600 mt-2">${n - p} order aur → ${stampNames(c)}.</p>`;
-      return { earned, html: `<div class="text-center"><div class="text-5xl ${earned ? 'vf-bounce' : ''}">${icon}</div><h3 class="font-black text-xl text-gray-900 mt-1">${title}</h3><p class="text-sm font-bold text-emerald-700 mt-1">${sub}</p>` +
-        `<div class="flex justify-center flex-wrap gap-2 mt-3">${dots}</div><div class="text-lg font-black text-gray-900 mt-1">${p} / ${n}</div>${rest}${stampFreeChips(c)}</div>` };
+      if (!earnedCard) { icon = '🎟'; title = 'Stamp card'; sub = Number(c0.min_order) > 0 ? `Stamp ₹${c0.min_order} ya zyada ke order par milta hai.` : 'Har paid order par 1 stamp milta hai.'; }
+      else if (done0) { icon = '🎁'; title = 'FREE item unlock ho gaya!'; sub = 'Agle order me in me se ek chuniye.'; }
+      else if (n0 - p0 === 1) { icon = '🔥'; title = 'Bas 1 order aur!'; sub = `Aapko is order par 1 ${who}stamp mila.`; }
+      const card = (x) => {
+        const c = x.c, n = Number(c.orders_needed) || 0, p = Math.min(n, Number(c.progress) || 0), done = c.available > 0, got = earnedCard && (x.prem ? 2 : 1) === res.earned_card;
+        const dots = Array.from({ length: n }, (_, i) => `<span class="inline-block w-5 h-5 rounded-full border-2 ${i < p ? 'bg-indigo-500 border-indigo-600' : 'bg-white border-gray-300'} ${got && i === p - 1 ? 'vf-pop' : ''}"></span>`).join('');
+        return `<div class="rounded-2xl border-2 ${x.prem ? 'border-indigo-500 bg-indigo-50' : 'border-gray-200 bg-white'} p-2.5 text-center min-w-0"><div class="text-[10px] font-black uppercase tracking-wide text-gray-500">${x.prem ? 'Premium' : 'Classic'} stamp card</div>` +
+          (got ? '<div class="inline-block mt-1 text-[10px] font-black bg-indigo-500 text-gray-900 rounded-full px-2 py-0.5">+1 stamp</div>' : '') +
+          `<div class="flex justify-center flex-wrap gap-1 mt-2">${dots}</div><div class="text-base font-black text-gray-900 mt-1">${p} / ${n}</div><div class="text-[11px] font-bold text-gray-600 mt-0.5 leading-tight">${done ? 'FREE item ready!' : (n - p) + ' order aur'}</div></div>`;
+      };
+      const chips = cards.filter(x => x.c.available > 0).map(x => stampFreeChips(x.c)).join('');
+      return { earned: earnedCard, html: `<div class="text-center"><div class="text-5xl ${earnedCard ? 'vf-bounce' : ''}">${icon}</div><h3 class="font-black text-xl text-gray-900 mt-1">${title}</h3><p class="text-sm font-bold text-gray-700 mt-1">${sub}</p>` +
+        `<div class="grid ${cards.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2 mt-3">${cards.map(card).join('')}</div>${chips}</div>` };
     }
     function showStampCelebration(orderId) {
       const pf = getProfile(); if (!pf || !pf.token || !orderId) return;
