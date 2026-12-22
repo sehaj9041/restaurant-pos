@@ -1656,26 +1656,30 @@
     }
     function kioskCelebrateHtml(res) {
       if (!res || !res.enabled) return null;
-      const prem = res.earned_card === 2, c = prem ? (res.premium || res) : (res.normal || res);
-      const n = Number(c.orders_needed) || 0, p = Math.min(n, Number(c.progress) || 0), earned = res.earned_card > 0, done = c.available > 0;
-      if (!n) return null;
-      const who = prem ? 'PREMIUM ' : '', names = (c.free_items || []).map(i => String(i.name || '').replace(/</g, '&lt;')).filter(Boolean).slice(0, 4).join(', ') + ((c.free_items || []).length > 4 ? ' +' + ((c.free_items || []).length - 4) + ' more' : '');
-      const left = n - p, title = 'Your FREE item is waiting for you!';
-      const sub = done ? 'Choose one of these on your next order.'
-        : (earned ? 'You earned a ' + who + 'STAMP on this order! ' : (Number(c.min_order) > 0 ? 'Orders of ' + money(c.min_order) + ' or more earn a stamp. ' : '')) + (left === 1 ? 'Just 1 more order to unlock it!' : 'Complete ' + left + ' more orders to unlock it!');
-      const icon = '&#127873;';
-      let dots = '';
-      for (let i = 0; i < n; i++) dots += '<span class="inline-block w-7 h-7 rounded-full ' + (i < p ? 'bg-emerald-500' : 'bg-white') + ' border-2 ' + (i < p ? 'border-emerald-600' : 'border-neutral-300') + (earned && i === p - 1 ? ' vf-pop' : '') + '"></span>';
-      const rest = stampThumbs(c, done ? 6 : 4);
-      return { earned, html: '<div class="' + (earned ? 'vf-bounce' : '') + '" style="font-size:44px;line-height:1.1">' + icon + '</div><div class="text-3xl font-black leading-tight mt-1">' + title + '</div><div class="text-sm font-bold mt-1" style="color:#047857">' + sub + '</div>' +
-        '<div class="flex justify-center flex-wrap gap-1.5 mt-3">' + dots + '</div><div class="text-xl font-black mt-1">' + p + ' / ' + n + '</div>' + rest };
+      // Classic and Premium side by side (only the cards that are switched on); the headline follows the card that got this order's stamp
+      const cards = (res.normal ? [{ c: res.normal, prem: false }, res.premium && res.premium.enabled ? { c: res.premium, prem: true } : null] : [{ c: res, prem: res.card === 2 }]).filter(x => x && Number(x.c.orders_needed) > 0);
+      if (!cards.length) return null;
+      const earned = res.earned_card > 0, ec = cards.find(x => (x.prem ? 2 : 1) === res.earned_card) || cards[0];
+      const c0 = ec.c, n0 = Number(c0.orders_needed) || 0, p0 = Math.min(n0, Number(c0.progress) || 0), done0 = c0.available > 0, left0 = n0 - p0, who = ec.prem ? 'PREMIUM ' : '';
+      const title = 'Your FREE item is waiting for you!';
+      const sub = done0 ? 'Choose one of these on your next order.'
+        : (earned ? 'You earned a ' + who + 'STAMP on this order! ' : (Number(c0.min_order) > 0 ? 'Orders of ' + money(c0.min_order) + ' or more earn a stamp. ' : '')) + (left0 === 1 ? 'Just 1 more order to unlock it!' : 'Complete ' + left0 + ' more orders to unlock it!');
+      const card = (x) => {
+        const c = x.c, n = Number(c.orders_needed) || 0, p = Math.min(n, Number(c.progress) || 0), done = c.available > 0, got = earned && (x.prem ? 2 : 1) === res.earned_card;
+        const dots = Array.from({ length: n }, (_, i) => '<span class="kb-dot' + (i < p ? ' on' : '') + (got && i === p - 1 ? ' vf-pop' : '') + '"></span>').join('');
+        return '<div class="kb-sc' + (x.prem ? ' prem' : '') + '"><div class="kb-sct">' + (x.prem ? 'Premium' : 'Classic') + ' stamp card</div>' + (got ? '<div class="kb-scg">+1 stamp with this order</div>' : '') +
+          '<div class="kb-dots">' + dots + '</div><div class="kb-scb">' + p + ' / ' + n + '</div>' +
+          '<div class="kb-scs">' + (done ? 'FREE item ready!' : (n - p) + ' order' + (n - p === 1 ? '' : 's') + ' to go') + '</div>' + stampThumbs(c, 3) + '</div>';
+      };
+      return { earned, both: cards.length > 1, html: '<div class="' + (earned ? 'vf-bounce' : '') + '" style="font-size:44px;line-height:1.1">&#127873;</div><div class="text-3xl font-black leading-tight mt-1">' + title + '</div><div class="text-sm font-bold mt-1 mb-3" style="color:#047857">' + sub + '</div>' +
+        '<div class="kb-scgrid' + (cards.length > 1 ? ' two' : '') + '">' + cards.map(card).join('') + '</div>' };
     }
     function showKioskCelebration(orderId, afterMs) {
       if (!orderId) return;
       fetch('/api/orders/' + encodeURIComponent(orderId) + '/stamp-bill?paying=1').then(r => r.ok ? r.json() : null).then(res => {
         const h = kioskCelebrateHtml(res); if (!h) return;
         if ($('tokenSuccessModal').classList.contains('hidden')) return; // the customer already started a new order
-        const sd = $('kioskStampDone'); sd.innerHTML = h.html; sd.classList.remove('hidden');
+        const sd = $('kioskStampDone'); sd.style.maxWidth = h.both ? '640px' : '320px'; sd.innerHTML = h.html; sd.classList.remove('hidden');
         if (h.earned) vfConfetti();
         clearTimeout(doneResetTimer); doneResetTimer = setTimeout(resetKioskSession, Math.max(afterMs, 12000)); // let the animation play (~10 s), or press New Order
       }).catch(() => {});

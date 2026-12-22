@@ -41,6 +41,8 @@
       background-size: 24px 24px;
       background-image: radial-gradient(circle, #e2e8f0 1.2px, transparent 1.2px);
     }
+    /* Order History and Due (the bar buttons and the menu entries) stay hidden until the cashier double-taps "Active Orders" (script at the end of the page) */
+    body:not(.vf-secret-on) button[onclick*="showOrderHistoryView"], body:not(.vf-secret-on) button[onclick*="showDueOrdersView"] { display: none !important; }
   </style>
   <style>
     #splitPaymentPanel:not(.hidden) {
@@ -5869,5 +5871,27 @@
       </div>
     </div>
   </div>
+<script>
+  // Tap "Active Orders" with two fingers at the same time, 5 times in a row (each tap within 1.5 s of the one before), to show Order History and Due.
+  // They hide again 45 s later (they stay while one of those screens is open).
+  (function () {
+    var btn = document.getElementById('btnNavActiveOrders'), count = 0, lastTap = 0, shownAt = 0, on = function () { return document.body.classList.contains('vf-secret-on'); };
+    if (!btn) return;
+    function reveal() { document.body.classList.add('vf-secret-on'); shownAt = Date.now(); }
+    btn.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 2) return;           // exactly two fingers
+      var now = Date.now();
+      if (now - lastTap < 250) return;                            // the same two-finger tap (the second finger landing a moment later)
+      count = (now - lastTap < 1500) ? count + 1 : 1;
+      lastTap = now;
+      if (count >= 5) { count = 0; reveal(); }
+    }, { passive: true });
+    setInterval(function () {
+      var inside = typeof currentViewMode !== 'undefined' && (currentViewMode === 'HISTORY' || currentViewMode === 'DUE');
+      if (inside && !on()) reveal();
+      else if (on() && !inside && Date.now() - shownAt > 45000) document.body.classList.remove('vf-secret-on');
+    }, 3000);
+  })();
+</script>
 </body>
 </html>
