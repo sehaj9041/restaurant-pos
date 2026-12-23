@@ -1146,7 +1146,8 @@ app.post('/api/orders/:id/change-payment', async (req, res) => {
       // khata needs the customer's phone, and a payment confirmed by the Paytm gateway cannot be turned into due
       if (!hasValidPhone(o.customer_phone)) return res.status(400).json({ error: DUE_PHONE_ERROR });
       if ((await dbAllAsync("SELECT 1 FROM upi_payments WHERE status = 'PAID' AND (pos_order_id = ? OR payload LIKE ? OR payload LIKE ?) LIMIT 1", [orderId, `%"order_id":${orderId},%`, `%"order_id":${orderId}}%`]).catch(() => [])).length) return res.status(403).json({ error: 'Gateway se confirm hue UPI payment ko Due nahi bana sakte' });
-      newStatus = 'DUE_PENDING';
+      // an order the kitchen is still cooking (RUNNING_TABLE) must stay on the KDS: only the payment mode changes now, and it becomes DUE_PENDING when the kitchen marks it done
+      newStatus = st === 'RUNNING_TABLE' ? null : 'DUE_PENDING';
     }
     await dbAllAsync('UPDATE orders SET payment_mode = ?, split_details = ?, paid_amount = ?, status = COALESCE(?, status) WHERE id = ? RETURNING id', [newMode, split ? JSON.stringify(split) : null, paidNow, newStatus, orderId]);
     await dbAllAsync('INSERT INTO payment_changes (order_id, old_mode, new_mode, old_split, new_split) VALUES (?, ?, ?, ?, ?) RETURNING id', [orderId, oldMode, newMode, o.split_details || null, split ? JSON.stringify(split) : null]).catch(() => {});
