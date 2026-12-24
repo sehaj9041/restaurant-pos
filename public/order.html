@@ -956,6 +956,22 @@
         .then(r => r.ok ? r.json() : {}).then(d => { offersUsed = d || {}; try { renderOfferBanner(); updateCartUI(); renderCartList(); renderMenu(); } catch (e) {} }).catch(() => {});
     }
     const offerLimited = (r) => !!(r.once_per_day || r.once_ever);
+    // A customer who is not logged in has no profile token, so the cart cannot know what the number already used: once the 10 digits are typed at checkout, ask the server,
+    // and drop the free line from the cart when that number already had the offer (the server would not add it to the order anyway).
+    let offersCheckedFor = '';
+    function checkOffersForPhone(phone) {
+      phone = String(phone || '').replace(/\D/g, '');
+      if (phone.length !== 10 || phone === offersCheckedFor || !webOffers.some(offerLimited)) return;
+      offersCheckedFor = phone;
+      const hadFree = freeUnits().length > 0;
+      fetch('/api/web-offers/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })
+        .then(r => r.ok ? r.json() : null).then(d => {
+          if (!d || offersCheckedFor !== phone) return;
+          offersUsed = d;
+          try { renderOfferBanner(); updateCartUI(); renderCartList(); renderMenu(); } catch (e) {}
+          if (hadFree && !freeUnits().length) toast('Is number par ye offer pehle use ho chuka hai, isliye free item nahi judega', true);
+        }).catch(() => {});
+    }
     const offerUsedUp = (r) => offerLimited(r) && (offersUsed[r.item_id] || 0) >= r.free;
     const offerNote = (r) => r.once_ever ? ' • sirf 1 baar' : (r.once_per_day ? ' • din me 1 baar' : '');
     const offerUsedText = (r) => r.once_ever ? 'Ye offer aap pehle le chuke hain' : 'Aaj ka free item aap le chuke hain';
@@ -1636,7 +1652,13 @@
             ${(i.mealRows || []).map(r => `<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">${esc(r.label)}</div><div class="font-bold text-gray-800 text-[11px] leading-tight">${esc(r.value)}</div></div>`).join('')}
           </div>
         </div>
-      `).join('') + freeUnitsHtml();
+      `).join('') + freeUnitsHtml() + offerLimitNote();
+    }
+    // a small line under the cart when it holds an item with a once-only free offer
+    function offerLimitNote() {
+      const rs = webOffers.filter(r => offerLimited(r) && cart.some(c => Number(c.id) === Number(r.item_id)));
+      if (!rs.length) return '';
+      return `<div class="text-[11px] font-bold text-gray-500 pt-2">Offer ek phone par ${rs.every(r => r.once_per_day && !r.once_ever) ? 'din me ' : ''}sirf ek baar milta hai</div>`;
     }
 
     function changeQty(idx, d) {
@@ -1714,6 +1736,7 @@
       if (!more) { stampShortAt = cartSubtotal(); openCheckout(); }
     }
 
+    document.getElementById('cPhone').addEventListener('input', function (e) { checkOffersForPhone(e.target.value); });
     function openCheckout() {
       if (!cart.length) return;
       if (stampShortGate() || stampOfferGate()) return;
@@ -1753,6 +1776,7 @@
       }
       renderCkPhone();
       loadCkLoyalty();
+      checkOffersForPhone(document.getElementById('cPhone').value);
       document.getElementById('checkoutModal').classList.remove('hidden');
     }
 

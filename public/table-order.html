@@ -344,7 +344,13 @@
         (u.cfg ? '<div class="text-[10px] font-bold text-emerald-700">+ ' + esc(u.cfg.addons.map(function (a) { return a.name; }).join(', ')) + ' (add-ons ke ' + rs(tot) + ' aap dein)</div>' : '<div class="text-[10px] font-bold text-emerald-700">Website offer: FREE</div>') +
         (can ? '<div class="mt-0.5"><button onclick="customiseFreeUnit(' + Number(u.rule.item_id) + ', ' + u.k + ')" class="text-[11px] font-black text-indigo-600 underline">' + '✏️ Customise' + '</button>' + (u.cfg ? ' <button onclick="clearFreeUnit(' + Number(u.rule.item_id) + ', ' + u.k + ')" class="text-[11px] font-black text-gray-500 underline ml-2">Hatayein</button>' : '') + '</div>' : '') +
         '</div><div class="font-black text-emerald-700 text-sm">' + (u.cfg ? rs(tot) : 'FREE') + '</div></div>';
-    }).join('');
+    }).join('') + offerLimitNote();
+  }
+  // a small line under the cart when it holds an item with a once-only free offer
+  function offerLimitNote() {
+    var l = webOffers.filter(function (r) { return offerLimited(r) && cart.some(function (c) { return Number(c.id) === Number(r.item_id); }); });
+    if (!l.length) return '';
+    return '<div class="text-[11px] font-bold text-gray-500 pt-2">Offer ek phone par ' + (l.every(function (r) { return r.once_per_day && !r.once_ever; }) ? 'din me ' : '') + 'sirf ek baar milta hai</div>';
   }
   function card(i) {
     var vars = variationsOf(i), sold = isSoldOut(i), im = i.image || i.image_url, n = qtyInCart(i.id);

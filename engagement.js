@@ -597,15 +597,6 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
         WHERE RIGHT(o.customer_phone, 10) = ? ${r.once_ever ? '' : 'AND o.created_at::date = CURRENT_DATE'} AND UPPER(COALESCE(o.status, '')) NOT IN ('VOID', 'CANCELLED', 'HOLD')
           AND oi.name LIKE '% (FREE)' AND LEFT(oi.name, CHAR_LENGTH(?::text)) = ?::text`, [ph, m.name, m.name]))[0]; // characters counted by the DB, not JS (an emoji in the item name is 2 JS units but 1 DB character: the old JS length never matched, so such an offer was never "used")
       out[r.item_id] = (row && row.n) || 0;
-      // Render logs: search "WEB OFFER". When nothing was counted for a phone that does have free lines, the log shows both names, so a mismatch is easy to see.
-      try {
-        let extra = '';
-        if (!out[r.item_id]) {
-          const seen = await dbAllAsync(`SELECT o.id, UPPER(COALESCE(o.status, '')) AS st, oi.name FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE RIGHT(o.customer_phone, 10) = ? AND oi.name LIKE '% (FREE)' ORDER BY o.id DESC LIMIT 5`, [ph]);
-          extra = ' free lines of this phone: ' + JSON.stringify(seen.map(s => ({ order: s.id, status: s.st, name: s.name, chars: [...String(s.name)].length })));
-        }
-        console.log(`[WEB OFFER] phone ...${ph.slice(-4)} item #${r.item_id} ${JSON.stringify(m.name)} (chars ${[...m.name].length}) once_ever=${!!r.once_ever} once_per_day=${!!r.once_per_day} free_units_already_used=${out[r.item_id]}${extra}`);
-      } catch (e) { /* logging only */ }
     }
     return out;
   }
@@ -638,6 +629,19 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const banner_title = await webOffersTitle(); // the heading of the website / table QR offers banner (owner can rename it)
       res.json(rules.map(r => { const m = rows.find(x => Number(x.id) === r.item_id); return m ? Object.assign({ name: m.name, banner_title }, r) : null; }).filter(Boolean));
     } catch (e) { res.json([]); }
+  });
+  // For a customer who has not logged in (yet): the number typed at checkout. Only a count per once-only offer comes back, and it is rate limited per IP.
+  // The cart uses it so it never promises a free item the server will not add (the server enforces the limit on the order itself either way).
+  const offerCheckHits = new Map();
+  app.post('/api/web-offers/check', async (req, res) => {
+    try {
+      const ip = req.ip || 'x', now = Date.now(), list = (offerCheckHits.get(ip) || []).filter(x => now - x < 60000);
+      if (list.length >= 30) return res.json({});
+      list.push(now); offerCheckHits.set(ip, list); if (offerCheckHits.size > 5000) offerCheckHits.clear();
+      const phone = cleanPhone(req.body && req.body.phone);
+      if (phone.length !== 10) return res.json({});
+      res.json(await webOfferUsedToday(phone, await webOfferRules(true, isAppRequest ? isAppRequest(req) : undefined)));
+    } catch (e) { res.json({}); }
   });
   // For a logged-in customer: how much of each once-a-day offer they already used today (the website shows "aaj ka offer use ho chuka")
   app.post('/api/web-offers/mine', async (req, res) => {
