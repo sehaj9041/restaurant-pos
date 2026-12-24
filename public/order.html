@@ -958,16 +958,17 @@
     const offerLimited = (r) => !!(r.once_per_day || r.once_ever);
     // A customer who is not logged in has no profile token, so the cart cannot know what the number already used: once the 10 digits are typed at checkout, ask the server,
     // and drop the free line from the cart when that number already had the offer (the server would not add it to the order anyway).
-    let offersCheckedFor = '';
-    function checkOffersForPhone(phone) {
-      phone = String(phone || '').replace(/\D/g, '');
-      if (phone.length !== 10 || phone === offersCheckedFor || !webOffers.some(offerLimited)) return;
-      offersCheckedFor = phone;
-      const hadFree = freeUnits().length > 0;
-      fetch('/api/web-offers/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })
+    let serverFree = null, serverFreeKey = '', serverFreeFor = '';   // serverFreeFor = the phone + cart the answer in serverFree belongs to
+    const serverFreeNow = () => { const ph = String((document.getElementById('cPhone') || {}).value || '').replace(/\D/g, ''); return ph.length === 10 ? ph + '|' + cart.map(c => c.id + 'x' + c.qty).sort().join(',') : ''; };
+    function checkOffersForPhone() {
+      if (!webOffers.length) return;
+      const key = serverFreeNow(); if (!key || key === serverFreeKey) return;
+      serverFreeKey = key;
+      const hadFree = freeUnits().length > 0, phone = key.split('|')[0];
+      fetch('/api/web-offers/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty })) }) })
         .then(r => r.ok ? r.json() : null).then(d => {
-          if (!d || offersCheckedFor !== phone) return;
-          offersUsed = d;
+          if (!d || serverFreeKey !== key) return;
+          serverFree = d; serverFreeFor = key;
           try { renderOfferBanner(); updateCartUI(); renderCartList(); renderMenu(); } catch (e) {}
           if (hadFree && !freeUnits().length) toast('Is number par ye offer pehle use ho chuka hai, isliye free item nahi judega', true);
         }).catch(() => {});
@@ -979,6 +980,7 @@
       const qty = cart.filter(c => Number(c.id) === Number(r.item_id)).reduce((t, c) => t + c.qty, 0);
       let n = Math.floor(qty / r.buy) * r.free; if (r.max_free > 0) n = Math.min(n, r.max_free);
       if (offerLimited(r)) n = Math.min(n, Math.max(0, r.free - (offersUsed[r.item_id] || 0)));
+      if (serverFree && serverFreeFor && serverFreeFor === serverFreeNow()) n = Math.min(n, serverFree[r.item_id] || 0); // what the server will really add for this phone and cart
       return Math.max(0, n);
     }
     function freeUnits() {
@@ -1630,6 +1632,7 @@
     }
 
     function renderCartList() {
+      try { checkOffersForPhone(); } catch (e) {}
       document.getElementById('cartList').innerHTML = cart.map((i, idx) => `
         <div class="py-3 text-xs vf-cartline">
           <div class="flex justify-between items-start gap-2">

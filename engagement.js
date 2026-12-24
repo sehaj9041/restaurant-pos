@@ -643,6 +643,21 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       res.json(await webOfferUsedToday(phone, await webOfferRules(true, isAppRequest ? isAppRequest(req) : undefined)));
     } catch (e) { res.json({}); }
   });
+  // What the server WILL add as free units for this cart and phone: the very same applyWebOffers the order itself runs. The website cart shows exactly this, so it can never
+  // promise a free item that the order then does not get (offer already used, app-only offer, limits...). { item_id: free units }
+  app.post('/api/web-offers/preview', async (req, res) => {
+    try {
+      const ip = req.ip || 'x', now = Date.now(), list = (offerCheckHits.get(ip) || []).filter(x => now - x < 60000);
+      if (list.length >= 60) return res.json({});
+      list.push(now); offerCheckHits.set(ip, list);
+      const phone = cleanPhone(req.body && req.body.phone), src = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, 40) : [];
+      if (phone.length !== 10 || !src.length) return res.json({});
+      const items = src.map(i => ({ id: Math.floor(num(i && i.id)), name: String((i && i.name) || 'item'), price: 1, qty: Math.max(0, Math.floor(num(i && i.qty))) })).filter(i => i.id > 0 && i.qty > 0);
+      const out = await applyWebOffers(items, phone, isAppRequest ? isAppRequest(req) : undefined), free = {};
+      out.filter(i => i.offer_free).forEach(i => { free[i.id] = (free[i.id] || 0) + Math.floor(num(i.qty)); });
+      res.json(free);
+    } catch (e) { res.json({}); }
+  });
   // For a logged-in customer: how much of each once-a-day offer they already used today (the website shows "aaj ka offer use ho chuka")
   app.post('/api/web-offers/mine', async (req, res) => {
     try {
