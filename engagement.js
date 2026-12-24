@@ -595,7 +595,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const m = names.find(x => Number(x.id) === r.item_id); if (!m) continue;
       const row = (await dbAllAsync(`SELECT COALESCE(SUM(oi.qty), 0)::int AS n FROM order_items oi JOIN orders o ON o.id = oi.order_id
         WHERE RIGHT(o.customer_phone, 10) = ? ${r.once_ever ? '' : 'AND o.created_at::date = CURRENT_DATE'} AND UPPER(COALESCE(o.status, '')) NOT IN ('VOID', 'CANCELLED', 'HOLD')
-          AND oi.name LIKE '% (FREE)' AND LEFT(oi.name, ?) = ?`, [ph, m.name.length, m.name]))[0];
+          AND oi.name LIKE '% (FREE)' AND LEFT(oi.name, CHAR_LENGTH(?::text)) = ?::text`, [ph, m.name, m.name]))[0]; // characters counted by the DB, not JS (an emoji in the item name is 2 JS units but 1 DB character: the old JS length never matched, so such an offer was never "used")
       out[r.item_id] = (row && row.n) || 0;
     }
     return out;
