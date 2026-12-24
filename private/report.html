@@ -204,6 +204,11 @@
     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
       <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
         <h3 class="text-xs font-black text-gray-800 uppercase tracking-wider">📋 Orders Audit Log</h3>
+        <div class="flex items-center gap-1.5">
+          <input id="custPhoneSearch" type="tel" inputmode="numeric" maxlength="10" placeholder="Customer phone (10 digit)" onkeydown="if(event.key==='Enter')searchCustomer()" class="border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs w-44 outline-none focus:border-indigo-500">
+          <button onclick="searchCustomer()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs px-3 py-1.5 rounded-lg">Search</button>
+          <button id="custSearchClear" onclick="clearCustomerSearch()" class="hidden border border-gray-300 text-gray-600 font-bold text-xs px-2.5 py-1.5 rounded-lg">✕ Clear</button>
+        </div>
         <span id="logCountBadge" class="text-xs font-bold text-gray-500">0 records</span>
       </div>
       <table class="w-full text-left text-xs border-collapse">
@@ -365,11 +370,36 @@
       `).join('');
     }
 
-    function renderOrdersLog(orders) {
+    // Search one customer by phone: all of their orders (every date, not only the range above), newest first
+    let searchOrders = [];
+    function searchCustomer() {
+      const ph = (document.getElementById('custPhoneSearch').value || '').replace(/\D/g, '').slice(-10);
+      if (ph.length !== 10) return alert('10 digit phone number daalein');
+      fetch('/api/reports/customer-orders?phone=' + ph, { headers: { 'x-owner-pin': sessionStorage.getItem('ownerPin') || '' } })
+        .then(res => { if (res.status === 401) { sessionStorage.removeItem('ownerPin'); alert('Galat PIN!'); window.location.reload(); throw new Error('PIN required'); } return res.json(); })
+        .then(d => {
+          if (d.error) return alert(d.error);
+          searchOrders = d.orders || [];
+          renderOrdersLog(searchOrders, 'No orders found for this number');
+          const s = d.summary || {};
+          document.getElementById('logCountBadge').innerText = searchOrders.length
+            ? `${s.name ? s.name + ' · ' : ''}${ph} · ${s.orders} orders · ₹${Math.round(s.spent)} total · last ${new Date(s.last).toLocaleDateString('en-IN')} (all dates)`
+            : `${ph} · no orders found`;
+          document.getElementById('custSearchClear').classList.remove('hidden');
+        })
+        .catch(() => {});
+    }
+    function clearCustomerSearch() {
+      searchOrders = []; document.getElementById('custPhoneSearch').value = '';
+      document.getElementById('custSearchClear').classList.add('hidden');
+      if (currentReport) renderOrdersLog(currentReport.orders);
+    }
+
+    function renderOrdersLog(orders, emptyText) {
       document.getElementById('logCountBadge').innerText = `${orders.length} orders (Click any row to view details)`;
       const tbody = document.getElementById('ordersLogBody');
       if (!orders.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-gray-400 font-bold">No orders found for this range</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8 text-gray-400 font-bold">' + (emptyText || 'No orders found for this range') + '</td></tr>';
         return;
       }
 
@@ -400,7 +430,7 @@
 
     // FEATURE: Click history order to open directly in POS screen
     function selectHistoryOrder(orderId) {
-      const selectedOrder = currentReport.orders.find(o => o.id === orderId);
+      const selectedOrder = searchOrders.concat(currentReport.orders).find(o => o.id === orderId);
       if (!selectedOrder) return;
 
       // Save order data to localStorage so POS index.html can catch and open it
@@ -409,7 +439,7 @@
     }
 
     function showOrderModal(orderId) {
-      const o = currentReport.orders.find(x => x.id === orderId);
+      const o = searchOrders.concat(currentReport.orders).find(x => x.id === orderId);
       if (!o) return;
       const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const row = (a, b, cls) => `<div class="flex justify-between py-0.5 ${cls || 'text-gray-600'}"><span>${a}</span><span>${b}</span></div>`;

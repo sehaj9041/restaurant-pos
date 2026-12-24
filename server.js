@@ -2671,6 +2671,24 @@ app.post('/api/expenses', (req, res) => {
   );
 });
 
+// Owner report: every order of one customer phone number (all dates, newest first, with items). Behind the same owner PIN as the other /api/reports routes.
+app.get('/api/reports/customer-orders', async (req, res) => {
+  try {
+    const phone = String(req.query.phone || '').replace(/\D/g, '').slice(-10);
+    if (phone.length !== 10) return res.status(400).json({ error: '10 digit phone number daalein' });
+    const orders = await dbAllAsync(`SELECT id, token_no, order_type, table_no, customer_name, customer_phone, payment_mode, status, subtotal, discount, gst, total, COALESCE(paid_amount, total) AS paid_amount, created_at
+      FROM orders WHERE RIGHT(customer_phone, 10) = ? AND UPPER(COALESCE(status, '')) <> 'HOLD' ORDER BY id DESC LIMIT 200`, [phone]);
+    if (orders.length) {
+      const ids = orders.map(o => o.id);
+      const items = await dbAllAsync(`SELECT order_id, name, qty, price FROM order_items WHERE order_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids);
+      const by = {}; items.forEach(i => { (by[i.order_id] = by[i.order_id] || []).push({ name: i.name, qty: i.qty, price: i.price }); });
+      orders.forEach(o => { o.items = by[o.id] || []; });
+    }
+    const real = orders.filter(o => !['VOID', 'CANCELLED'].includes(String(o.status || '').toUpperCase()));
+    res.json({ phone, orders, summary: { orders: real.length, spent: real.reduce((t, o) => t + (Number(o.total) || 0), 0), last: real.length ? real[0].created_at : null, name: (orders.find(o => o.customer_name) || {}).customer_name || '' } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/reports/analytics', (req, res) => {
   const { startDate, endDate } = req.query;
   const start = startDate ? startDate : new Date().toISOString().slice(0, 10);
