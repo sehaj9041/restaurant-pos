@@ -597,6 +597,15 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
         WHERE RIGHT(o.customer_phone, 10) = ? ${r.once_ever ? '' : 'AND o.created_at::date = CURRENT_DATE'} AND UPPER(COALESCE(o.status, '')) NOT IN ('VOID', 'CANCELLED', 'HOLD')
           AND oi.name LIKE '% (FREE)' AND LEFT(oi.name, CHAR_LENGTH(?::text)) = ?::text`, [ph, m.name, m.name]))[0]; // characters counted by the DB, not JS (an emoji in the item name is 2 JS units but 1 DB character: the old JS length never matched, so such an offer was never "used")
       out[r.item_id] = (row && row.n) || 0;
+      // Render logs: search "WEB OFFER". When nothing was counted for a phone that does have free lines, the log shows both names, so a mismatch is easy to see.
+      try {
+        let extra = '';
+        if (!out[r.item_id]) {
+          const seen = await dbAllAsync(`SELECT o.id, UPPER(COALESCE(o.status, '')) AS st, oi.name FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE RIGHT(o.customer_phone, 10) = ? AND oi.name LIKE '% (FREE)' ORDER BY o.id DESC LIMIT 5`, [ph]);
+          extra = ' free lines of this phone: ' + JSON.stringify(seen.map(s => ({ order: s.id, status: s.st, name: s.name, chars: [...String(s.name)].length })));
+        }
+        console.log(`[WEB OFFER] phone ...${ph.slice(-4)} item #${r.item_id} ${JSON.stringify(m.name)} (chars ${[...m.name].length}) once_ever=${!!r.once_ever} once_per_day=${!!r.once_per_day} free_units_already_used=${out[r.item_id]}${extra}`);
+      } catch (e) { /* logging only */ }
     }
     return out;
   }
