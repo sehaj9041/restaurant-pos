@@ -621,19 +621,21 @@
 
     let lastPlaced = { id: null, phone: '' };
     let storeCfg = {};
-    let storeOpen = true, storeMsg = '', viewOnly = false;
+    let storeOpen = true, storeMsg = '', viewOnly = false, pausedTypes = {}, pauseMsg = '';
+    const PAUSE_KEY = { Delivery: "delivery", Takeaway: "takeaway", DineIn: "dinein" };
+    const typeOffMsg = m => (pausedTypes[PAUSE_KEY[m]] ? (pauseMsg || m.replace("DineIn", "Dine-In") + " is temporarily not available right now. Please choose another option.") : "");
     let deliveryQuote = { charge: 0, message: '' }, lastQuoteKey = '', deliveryPins = [];
 
     // Settings > Operating Hours: closed => no ordering (server enforces too)
     function refreshStoreStatus() {
       fetch('/api/store-status').then(r => r.json()).then(st => {
-        storeOpen = st.open !== false; storeMsg = st.message || '';
+        storeOpen = st.open !== false; storeMsg = st.message || ''; pausedTypes = st.paused_types || {}; pauseMsg = st.pause_message || '';
         deliveryPins = st.delivery_pincodes || []; syncPin();
         const box = document.getElementById('landingClosed');
-        box.innerText = storeMsg; box.classList.toggle('hidden', storeOpen);
+        const typeNote = storeOpen ? ['Delivery', 'Takeaway', 'DineIn'].map(typeOffMsg).find(Boolean) || '' : ''; box.innerText = storeMsg || typeNote; box.classList.toggle('hidden', storeOpen && !typeNote);
         document.getElementById('viewMenuBtn').classList.toggle('hidden', storeOpen);
         if (storeOpen && viewOnly) { viewOnly = false; backToLanding(); }
-        ['startDelivery', 'startTakeaway', 'startDineIn'].forEach(id => { const b = document.getElementById(id); b.disabled = !storeOpen; b.style.opacity = storeOpen ? '' : '0.45'; b.style.cursor = storeOpen ? '' : 'not-allowed'; });
+        [["startDelivery", "Delivery"], ["startTakeaway", "Takeaway"], ["startDineIn", "DineIn"]].forEach(([id, m]) => { const b = document.getElementById(id), ok = storeOpen && !typeOffMsg(m); b.disabled = !ok; b.style.opacity = ok ? "" : "0.45"; b.style.cursor = ok ? "" : "not-allowed"; });
         if (!storeOpen && !viewOnly && !document.getElementById('app').classList.contains('hidden')) backToLanding();
       }).catch(() => {});
     }
@@ -743,7 +745,7 @@
     }
     window.addEventListener('load', () => { try { refreshDineInCard(); } catch (e) {} });
     function startDineIn() {
-      if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
+      if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true); if (typeOffMsg("DineIn")) return toast(typeOffMsg("DineIn"), true);
       const pf = getProfile();
       if (!pf || !pf.token) { toast('Dine-In ke liye pehle login karein (WhatsApp OTP)', true); return openLandingLogin(); }
       fetch('/api/dinein/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: pf.phone, token: pf.token }) })
@@ -752,7 +754,7 @@
         .catch(e => toast(e.message || 'Dine-In shuru nahi hua. Dobara try karein.', true));
     }
     function startOrder(m) {
-      if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
+      if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true); if (typeOffMsg(m)) return toast(typeOffMsg(m), true);
       if (viewOnly) { viewOnly = false; renderMenu(); }
       setMode(m);
       lastQuoteKey = '';
@@ -1812,7 +1814,7 @@
 
     // Switch Takeaway <-> Delivery from the checkout page itself
     function pageSetMode(m) {
-      if (m === mode) return;
+      if (m === mode) return; if (typeOffMsg(m)) return toast(typeOffMsg(m), true);
       setMode(m);
       lastQuoteKey = '';
       quoteIfNeeded();

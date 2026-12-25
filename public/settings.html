@@ -514,6 +514,17 @@
 
       <!-- ================= OPERATING HOURS ================= -->
       <section id="tab-hours" class="hidden">
+        <div class="bg-white border rounded-2xl p-5 mb-4">
+          <div class="flex justify-between items-center mb-2"><h2 class="font-black text-base">Temporary Pause</h2><button onclick="savePause()" class="bg-orange-600 hover:bg-orange-700 text-white font-black text-xs px-4 py-2 rounded-lg">Save</button></div>
+          <p class="text-[11px] text-gray-500 mb-4 max-w-2xl">Operating hours badle bina abhi turant band karne ke liye. Toggle ON = band. Save karte hi website par asar (customers ko menu dikhega, order nahi). POS/counter orders par asar nahi.</p>
+          <label class="flex items-center gap-3 mb-2"><span class="tgl"><input type="checkbox" id="ps_all" onchange="pauseDim()"><span></span></span><span class="text-sm font-black text-rose-700">Poori website / Table QR band karo</span></label>
+          <input type="text" id="ps_message" maxlength="140" placeholder="Customer ko dikhne wala message (optional, band type ke liye bhi), jaise: Aaj chhutti hai, kal milte hain" class="w-full border p-2 rounded-lg text-sm mb-4">
+          <div id="ps_types" class="grid sm:grid-cols-3 gap-3">
+            <label class="flex items-center gap-3"><span class="tgl"><input type="checkbox" id="ps_delivery"><span></span></span><span class="text-sm font-bold">Delivery band</span></label>
+            <label class="flex items-center gap-3"><span class="tgl"><input type="checkbox" id="ps_takeaway"><span></span></span><span class="text-sm font-bold">Takeaway band</span></label>
+            <label class="flex items-center gap-3"><span class="tgl"><input type="checkbox" id="ps_dinein"><span></span></span><span class="text-sm font-bold">Dine-In band (website + table QR)</span></label>
+          </div>
+        </div>
         <div class="bg-white border rounded-2xl p-5">
           <div class="flex justify-between items-center mb-2"><h2 class="font-black text-base">Operating Hours</h2><div class="flex gap-2"><button onclick="copyMonday()" class="border text-xs font-black px-3 py-2 rounded-lg hover:bg-gray-50">Copy Monday to all</button><button onclick="saveHours()" class="bg-orange-600 hover:bg-orange-700 text-white font-black text-xs px-4 py-2 rounded-lg">Save</button></div></div>
           <p class="text-[11px] text-gray-500 mb-4 max-w-2xl">Online ordering page ke khulne ka time. Band hone par customers ko "restaurant band hai" dikhta hai aur order nahi ho paata (server bhi rok deta hai). POS/counter orders par asar nahi. Closing time opening se pehle ka ho (jaise 6 PM – 2 AM) to raat ke paar chalta hai. Time India (IST) me.</p>
@@ -1275,6 +1286,18 @@
     }
     function removeKioskWelcome() { kwItems = []; kwSave('Default design wapas laga diya'); }
 
+    function initPause() {
+      const p = cfg.pause || {};
+      $('ps_all').checked = !!p.all; $('ps_message').value = p.message || '';
+      ['delivery', 'takeaway', 'dinein'].forEach(k => { $('ps_' + k).checked = !!p[k]; });
+      pauseDim();
+    }
+    function pauseDim() { $('ps_types').classList.toggle('opacity-40', $('ps_all').checked); }
+    function savePause() {
+      const pause = { all: $('ps_all').checked, message: $('ps_message').value.trim() };
+      ['delivery', 'takeaway', 'dinein'].forEach(k => { pause[k] = $('ps_' + k).checked; });
+      putConfig({ pause }).then(() => toast(pause.all ? 'Website band ho gayi ✓' : 'Pause settings save ho gayi ✓')).catch(e => toast(e.message, true));
+    }
     // ---------- Operating Hours ----------
     const DAYS = [['mon', 'MON'], ['tue', 'TUE'], ['wed', 'WED'], ['thu', 'THU'], ['fri', 'FRI'], ['sat', 'SAT'], ['sun', 'SUN']];
     function initHours() {
@@ -1380,7 +1403,7 @@
       putConfig({ delivery_charges: out }).then(() => toast('Delivery charges save ho gaye ✓')).catch(e => toast(e.message, true));
     }
 
-    const TAB_INIT = { hours: initHours, charges: initCharges, taxes: initTaxes, waiters: initWaiters, payments: initPayments, qr: initQr, storefront: initStorefront, receipt: initReceipt };
+    const TAB_INIT = { hours: () => { initHours(); initPause(); }, charges: initCharges, taxes: initTaxes, waiters: initWaiters, payments: initPayments, qr: initQr, storefront: initStorefront, receipt: initReceipt };
 
     // ---------- data tools ----------
     async function resetSalesData() {

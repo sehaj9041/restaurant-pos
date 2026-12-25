@@ -8,7 +8,7 @@ const sig = (secret, text) => crypto.createHmac('sha256', secret).update(text).d
 const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const cleanText = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
-function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, storeStatus, createOrderHandler, profileTokenOk, taxableSubtotal, computeDiscount }) {
+function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, typePausedMsg, storeStatus, createOrderHandler, profileTokenOk, taxableSubtotal, computeDiscount }) {
   const q = (sql, p) => dbAllAsync(sql, p || []);
 
   async function secret() {
@@ -80,8 +80,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
       const table = await verifyTable(req.query.t, req.query.k);
       if (!table) return res.status(403).json({ error: 'Ye QR sahi nahi hai. Staff se poochhein.' });
       const cfg = await getSettingsConfig();
-      const st = storeStatus(cfg);
-      res.json({ table, open: !!st.open, message: st.message || '', restaurant: await restaurantName(), require_otp: (cfg.ordering_rules || {}).require_otp !== false });
+      const st = storeStatus(cfg); const pm = typePausedMsg(cfg, "dinein");
+      res.json({ table, open: !!st.open && !pm, message: pm || st.message || '', restaurant: await restaurantName(), require_otp: (cfg.ordering_rules || {}).require_otp !== false });
     } catch (e) { res.status(500).json({ error: 'Load nahi hua' }); }
   });
 
@@ -90,8 +90,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, stor
     try {
       const phone = cleanText((req.body || {}).phone, 15).replace(/\D/g, '').slice(-10);
       if (!/^[6-9]\d{9}$/.test(phone) || !(await profileTokenOk(phone, (req.body || {}).token))) return res.status(401).json({ error: 'Pehle WhatsApp OTP se login karein' });
-      const st = storeStatus(await getSettingsConfig());
-      if (!st.open) return res.status(400).json({ error: st.message || 'Abhi restaurant band hai' });
+      const cfg0 = await getSettingsConfig(); const st = storeStatus(cfg0);
+      if (!st.open) return res.status(400).json({ error: st.message || 'Abhi restaurant band hai' }); { const pm = typePausedMsg(cfg0, "dinein"); if (pm) return res.status(400).json({ error: pm }); }
       const t = 'WEB-' + phone;
       res.json({ url: `/table-order.html?t=${encodeURIComponent(t)}&k=${await tableSig(t)}` });
     } catch (e) { console.error('[DINEIN START]', e.message); res.status(500).json({ error: 'Dine-In shuru nahi hua' }); }

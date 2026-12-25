@@ -2030,7 +2030,7 @@ function istNow() {
 const toMin = hhmm => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const fmt12 = hhmm => { const m = toMin(hhmm); const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return `${((h + 11) % 12) + 1}:${mm} ${h < 12 ? 'AM' : 'PM'}`; };
 function storeStatus(cfg) {
-  const hours = cfg && cfg.hours;
+  const hours = cfg && cfg.hours; const ps = (cfg && cfg.pause) || {}; if (ps.all) return { open: false, configured: true, paused: true, message: String(ps.message || "").trim() || "Online ordering is temporarily paused. Please try again a little later." };
   if (!hours) return { open: true, configured: false };               // never saved -> do not block anyone
   const now = istNow();
   const ent = d => hours[DAY_KEYS[(d + 7) % 7]] || {};
@@ -2049,8 +2049,10 @@ function storeStatus(cfg) {
   }
   return { open: false, configured: true, message: 'The restaurant is closed right now.' };
 }
+const PAUSE_LABEL = { delivery: "Delivery", takeaway: "Takeaway", dinein: "Dine-In" };
+const typePausedMsg = (cfg, t) => (((cfg && cfg.pause) || {})[t] ? (String(cfg.pause.message || "").trim() || PAUSE_LABEL[t] + " is temporarily not available right now. Please choose another option.") : "");
 const deliveryPincodes = cfg => (Array.isArray(cfg.delivery_pincodes) ? cfg.delivery_pincodes : []).map(p => String(p).trim()).filter(p => /^\d{6}$/.test(p));
-app.get('/api/store-status', async (req, res) => { const cfg = await getSettingsConfig(); res.json(Object.assign(storeStatus(cfg), { delivery_pincodes: deliveryPincodes(cfg) })); });
+app.get('/api/store-status', async (req, res) => { const cfg = await getSettingsConfig(); res.json(Object.assign(storeStatus(cfg), { delivery_pincodes: deliveryPincodes(cfg), pause_message: String(((cfg.pause || {}).message) || "").trim(), paused_types: { delivery: !!(cfg.pause||{}).delivery, takeaway: !!(cfg.pause||{}).takeaway, dinein: !!(cfg.pause||{}).dinein } })); });
 
 // ---------- Delivery charges (Settings > Delivery Charges) ----------
 function distKm(a, b) {
@@ -2119,7 +2121,7 @@ const createOrderHandler = async (req, res) => {
     // Settings > Ordering rules > "Website par WhatsApp OTP login zaroori" (default ON): the browser must send the profile token that /api/otp/verify handed out for this phone
     if ((await otpRequired()) && !(await profileTokenOk(customer_phone, req.body.profile_token))) return res.status(401).json({ error: 'Pehle WhatsApp OTP se number verify karein', need_otp: true });
     const open = storeStatus(await getSettingsConfig());
-    if (!open.open) return res.status(400).json({ error: open.message });
+    if (!open.open) return res.status(400).json({ error: open.message }); { const pm = typePausedMsg(await getSettingsConfig(), /delivery/i.test(String(order_type)) ? "delivery" : "takeaway"); if (pm) return res.status(400).json({ error: pm }); }
     try {
       const v = await validateOnlineItems(items, { webOffers: true, phone: customer_phone, isApp: isAppRequest(req) });
       if (v.error) return res.status(400).json({ error: v.error });
@@ -2176,7 +2178,7 @@ const createOrderHandler = async (req, res) => {
   if (req.tableQr) {
     if ((await otpRequired()) && !(await profileTokenOk(customer_phone, req.body.profile_token))) return res.status(401).json({ error: 'Pehle WhatsApp OTP se number verify karein', need_otp: true });
     const open = storeStatus(await getSettingsConfig());
-    if (!open.open) return res.status(400).json({ error: open.message });
+    if (!open.open) return res.status(400).json({ error: open.message }); { const pm = typePausedMsg(await getSettingsConfig(), "dinein"); if (pm) return res.status(400).json({ error: pm }); }
     try {
       const v = await validateOnlineItems(items, { webOffers: /^WEB-\d{10}$/i.test(String((req.tableQr && req.tableQr.table) || '')), phone: customer_phone, isApp: isAppRequest(req) });
       if (v.error) return res.status(400).json({ error: v.error });
@@ -2916,7 +2918,7 @@ app.post('/api/whatsapp/disconnect', (req, res) => {
 
 require('./staffPayroll').register(app, { dbAllAsync, checkOwnerPin });
 require('./reports').register(app, { dbAllAsync });
-const tableQrApi = require('./tableQr').register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, storeStatus, createOrderHandler, profileTokenOk, taxableSubtotal, computeDiscount: (a) => engagement.computeDiscount(a) });
+const tableQrApi = require('./tableQr').register(app, { dbAllAsync, typePausedMsg, getSettingsConfig, saveSettingsConfig, storeStatus, createOrderHandler, profileTokenOk, taxableSubtotal, computeDiscount: (a) => engagement.computeDiscount(a) });
 async function saveSettingsConfig(patch) {
   const cfg = Object.assign(await getSettingsConfig(), patch);
   await dbAllAsync(`INSERT INTO settings (id, config) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET config = excluded.config RETURNING id`, [JSON.stringify(cfg)]);
