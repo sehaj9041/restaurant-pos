@@ -133,8 +133,8 @@
 
     <!-- Search + category navigation -->
     <div class="bg-white sticky top-[57px] z-20 border-b shadow-xs">
-      <div class="px-3 pt-3">
-        <input type="search" id="menuSearch" oninput="onSearch(this.value)" placeholder="Search for dishes" aria-label="Search menu" class="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none bg-gray-50 font-medium focus:bg-white focus:border-indigo-500 transition">
+      <div class="px-3 pt-3 flex items-center gap-2">
+        <input type="search" id="menuSearch" oninput="onSearch(this.value)" placeholder="Search for dishes" aria-label="Search menu" class="flex-1 min-w-0 border border-gray-200 p-2.5 rounded-xl text-xs outline-none bg-gray-50 font-medium focus:bg-white focus:border-indigo-500 transition"><button type="button" id="ff_veg" onclick="setFoodFilter('veg')" aria-pressed="false" class="shrink-0 inline-flex items-center border border-gray-200 bg-white text-gray-600 rounded-xl px-2.5 py-2 text-[11px] font-black transition"><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:2px solid #16a34a;border-radius:3px;margin-right:5px;vertical-align:middle"><span style="width:6px;height:6px;border-radius:50%;background:#16a34a"></span></span>Veg</button><button type="button" id="ff_nonveg" onclick="setFoodFilter('nonveg')" aria-pressed="false" class="shrink-0 inline-flex items-center border border-gray-200 bg-white text-gray-600 rounded-xl px-2.5 py-2 text-[11px] font-black transition"><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:2px solid #dc2626;border-radius:3px;margin-right:5px;vertical-align:middle"><span style="width:6px;height:6px;border-radius:50%;background:#dc2626"></span></span>Non-Veg</button>
       </div>
       <div id="categoryBar" class="p-3 flex gap-2 overflow-x-auto no-scrollbar"></div>
     </div>
@@ -606,7 +606,17 @@
       const label = { veg: 'Veg', nonveg: 'Non-Veg', egg: 'Egg' }[t];
       return `<span title="${label}" aria-label="${label}" class="inline-flex items-center justify-center w-4 h-4 border-2 rounded-sm shrink-0 align-middle" style="border-color:${c}">${t === 'nonveg' ? `<span style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid ${c}"></span>` : `<span class="w-2 h-2 rounded-full" style="background:${c}"></span>`}</span>`;
     }
-    function isShown(i) { return Number(i.is_visible) !== 0 && !hiddenCategories[String(i.category || '').trim()]; }
+    let foodFilter = '';   // '' = all, 'veg', 'nonveg' (egg counts as non-veg; items with no food type show only under All)
+    // Veg filter ON: non-veg/egg add-ons are hidden too (add-on type = its own food_type, else the menu item with the same name, else veg). Non-Veg filter keeps all add-ons (cheese, sauces...)
+    const addonFoodOk = a => { if (foodFilter !== 'veg') return true; const m = menu.find(i => i.name === a.name); return (a.food_type || (m && m.food_type) || 'veg') === 'veg'; };
+    const foodOk = i => !foodFilter || (foodFilter === 'veg' ? i.food_type === 'veg' : (i.food_type === 'nonveg' || i.food_type === 'egg'));
+    function isShown(i) { return Number(i.is_visible) !== 0 && !hiddenCategories[String(i.category || '').trim()] && foodOk(i); }
+    const FF_BASE = 'shrink-0 inline-flex items-center border border-gray-200 bg-white text-gray-600 rounded-xl px-2.5 py-2 text-[11px] font-black transition', FF_ON = { veg: ' !border-green-600 !bg-green-50 !text-green-700', nonveg: ' !border-red-600 !bg-red-50 !text-red-700' };
+    function setFoodFilter(f) {
+      foodFilter = foodFilter === f ? '' : f;
+      ['veg', 'nonveg'].forEach(k => { const b = document.getElementById('ff_' + k); b.className = FF_BASE + (foodFilter === k ? FF_ON[k] : ''); b.setAttribute('aria-pressed', foodFilter === k); });
+      renderCategories(); renderMenu();
+    }
     function isSoldOut(item) { return outCategories[String(item.category || '').trim()] || item.status === 'Out of Stock'; }
     function saveCart() { try { localStorage.setItem('vf_cart', JSON.stringify(cart)); } catch (e) {} }
 
@@ -1254,7 +1264,7 @@
     function wizOptions(g) {
       var items = [];
       try { items = JSON.parse(g.items || '[]'); } catch (e) {}
-      return items.map(function(addon, aIdx) { return { addon: addon, aIdx: aIdx }; }).filter(function(o) { return o.addon.available !== false; });
+      return items.map(function(addon, aIdx) { return { addon: addon, aIdx: aIdx }; }).filter(function(o) { return o.addon.available !== false && addonFoodOk(o.addon); });
     }
     function wizGroupItems(g) { var items = []; try { items = JSON.parse(g.items || '[]'); } catch (e) {} return items; }
     function wizMin(g) { return Math.max(Number(g.min_selection) || 0, g.is_mandatory ? 1 : 0); }

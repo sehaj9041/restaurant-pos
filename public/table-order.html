@@ -73,7 +73,7 @@
         </div>
       </div>
       <div class="px-4 pb-2"><button onclick="trackSheet()" class="w-full flex items-center justify-between bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-xl px-3 py-2.5 font-black text-sm"><span>Track your order</span><span id="trackPill" class="hidden text-[11px] bg-indigo-600 text-white rounded-full px-2.5 py-0.5"></span></button></div>
-      <div class="px-4 pb-2"><input id="search" oninput="onSearch(this.value)" placeholder="Search for dishes" class="w-full border rounded-xl px-3 py-2 text-sm bg-gray-50 outline-none focus:border-indigo-500"></div>
+      <div class="px-4 pb-2 flex items-center gap-2"><input id="search" oninput="onSearch(this.value)" placeholder="Search for dishes" class="flex-1 min-w-0 border rounded-xl px-3 py-2 text-sm bg-gray-50 outline-none focus:border-indigo-500"><button type="button" id="ff_veg" onclick="setFoodFilter('veg')" aria-pressed="false" class="shrink-0 inline-flex items-center border border-gray-200 bg-white text-gray-600 rounded-xl px-2.5 py-2 text-[11px] font-black transition"><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:2px solid #16a34a;border-radius:3px;margin-right:5px;vertical-align:middle"><span style="width:6px;height:6px;border-radius:50%;background:#16a34a"></span></span>Veg</button><button type="button" id="ff_nonveg" onclick="setFoodFilter('nonveg')" aria-pressed="false" class="shrink-0 inline-flex items-center border border-gray-200 bg-white text-gray-600 rounded-xl px-2.5 py-2 text-[11px] font-black transition"><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:2px solid #dc2626;border-radius:3px;margin-right:5px;vertical-align:middle"><span style="width:6px;height:6px;border-radius:50%;background:#dc2626"></span></span>Non-Veg</button></div>
       <div id="chips" class="chips flex gap-2 overflow-x-auto px-4 pb-2.5"></div>
     </header>
 
@@ -209,7 +209,17 @@
     } catch (e) { fatal('Menu load nahi hua. Internet check karke dobara try karein.'); }
   }
 
-  var isShown = function (i) { return Number(i.is_visible) !== 0 && !hiddenCats[String(i.category || '').trim()]; };
+  var foodFilter = '';   // '' = all, 'veg', 'nonveg' (egg counts as non-veg; items with no food type show only under All)
+  // Veg filter ON: non-veg/egg add-ons are hidden too (add-on type = its own food_type, else the menu item with the same name, else veg). Non-Veg filter keeps all add-ons (cheese, sauces...)
+  var addonFoodOk = function (a) { if (foodFilter !== 'veg') return true; var m = menu.filter(function (x) { return x.name === a.name; })[0]; return (a.food_type || (m && m.food_type) || 'veg') === 'veg'; };
+  var foodOk = function (i) { return !foodFilter || (foodFilter === 'veg' ? i.food_type === 'veg' : (i.food_type === 'nonveg' || i.food_type === 'egg')); };
+  var isShown = function (i) { return Number(i.is_visible) !== 0 && !hiddenCats[String(i.category || '').trim()] && foodOk(i); };
+  const FF_BASE = 'shrink-0 inline-flex items-center border border-gray-200 bg-white text-gray-600 rounded-xl px-2.5 py-2 text-[11px] font-black transition', FF_ON = { veg: ' !border-green-600 !bg-green-50 !text-green-700', nonveg: ' !border-red-600 !bg-red-50 !text-red-700' };
+  function setFoodFilter(f) {
+    foodFilter = foodFilter === f ? '' : f;
+    ['veg', 'nonveg'].forEach(k => { const b = document.getElementById('ff_' + k); b.className = FF_BASE + (foodFilter === k ? FF_ON[k] : ''); b.setAttribute('aria-pressed', foodFilter === k); });
+    renderChips(); renderMenu();
+  }
   var isSoldOut = function (i) { return outCats[String(i.category || '').trim()] || i.status === 'Out of Stock' || i.status === 'unavailable'; };
   // Free items that come with a menu item (Admin > Menu > Included free items)
   function includedOf(i) { try { var a = JSON.parse(i.included_items || '[]'); return Array.isArray(a) ? a.join(' + ') : ''; } catch (e) { return ''; } }
@@ -373,7 +383,7 @@
 
   // ---------- add flow: meal choice -> size -> add-on steps -> review ----------
   var pick = null; // { item, hide, variant, groups, sel: {groupId: [names]}, step, qty, fromReview }
-  function groupOptions(g) { return parse(g.items, []).filter(function (a) { return a && a.available !== false; }); }
+  function groupOptions(g) { return parse(g.items, []).filter(function (a) { return a && a.available !== false && addonFoodOk(a); }); }
   function groupMin(g) { return Math.max(Number(g.min_selection) || 0, Number(g.is_mandatory) ? 1 : 0); }
   function groupMax(g) { return Number(g.max_selection) || 99; }
   function groupsFor(item, variant) {

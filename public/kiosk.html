@@ -142,7 +142,7 @@
 
       <!-- Items -->
       <section class="flex-1 min-w-0 flex flex-col px-4 pt-6">
-        <h2 id="activeCategoryHeading" class="text-4xl font-black tracking-tight leading-none truncate">Menu</h2>
+        <div class="flex items-center justify-between gap-3"><h2 id="activeCategoryHeading" class="text-4xl font-black tracking-tight leading-none truncate">Menu</h2><div class="flex gap-2 shrink-0"><button type="button" id="ff_veg" onclick="setFoodFilter('veg')" aria-pressed="false" class="inline-flex items-center border-2 border-neutral-300 bg-white text-neutral-700 rounded-full px-4 py-2 text-[15px] font-black transition"><span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:2px solid #16a34a;border-radius:3px;margin-right:5px;vertical-align:middle"><span style="width:9px;height:9px;border-radius:50%;background:#16a34a"></span></span>Veg</button><button type="button" id="ff_nonveg" onclick="setFoodFilter('nonveg')" aria-pressed="false" class="inline-flex items-center border-2 border-neutral-300 bg-white text-neutral-700 rounded-full px-4 py-2 text-[15px] font-black transition"><span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:2px solid #dc2626;border-radius:3px;margin-right:5px;vertical-align:middle"><span style="width:9px;height:9px;border-radius:50%;background:#dc2626"></span></span>Non-Veg</button></div></div>
         <p class="text-[15px] text-neutral-600 mt-3 mb-3">Browse between categories on the left</p>
         <div id="stampBannerMenu" class="hidden mb-3"></div>
         <div id="itemsGrid" class="flex-1 overflow-y-auto grid grid-cols-3 gap-2.5 content-start pb-4"></div>
@@ -603,8 +603,19 @@
     setInterval(refreshKioskMenu, 30000);
     document.addEventListener('visibilitychange', refreshKioskMenu);
 
+    let foodFilter = '';   // '' = all, 'veg', 'nonveg' (egg counts as non-veg; items with no food type show only under All)
+    // Veg filter ON: non-veg/egg add-ons are hidden too (add-on type = its own food_type, else the menu item with the same name, else veg). Non-Veg filter keeps all add-ons (cheese, sauces...)
+    const addonFoodOk = a => { if (foodFilter !== 'veg') return true; const m = allKioskItems.find(i => i.name === a.name); return (a.food_type || (m && m.food_type) || 'veg') === 'veg'; };
+    const foodOk = i => !foodFilter || (foodFilter === 'veg' ? i.food_type === 'veg' : (i.food_type === 'nonveg' || i.food_type === 'egg'));
+    const FF_BASE = 'inline-flex items-center border-2 border-neutral-300 bg-white text-neutral-700 rounded-full px-4 py-2 text-[15px] font-black transition', FF_ON = { veg: ' !border-green-600 !bg-green-50 !text-green-700', nonveg: ' !border-red-600 !bg-red-50 !text-red-700' };
+    function setFoodFilter(f) {
+      foodFilter = foodFilter === f ? '' : f;
+      ['veg', 'nonveg'].forEach(k => { const b = document.getElementById('ff_' + k); b.className = FF_BASE + (foodFilter === k ? FF_ON[k] : ''); b.setAttribute('aria-pressed', foodFilter === k); });
+      renderCategories(); $('itemsGrid').scrollTop = 0; animateItemCards();
+    }
+
     function renderCategories() {
-      categories = [...new Set(menuItems.filter(i => !hiddenCategories[String(i.category || '').trim()]).map(i => i.category))];
+      categories = [...new Set(menuItems.filter(i => !hiddenCategories[String(i.category || '').trim()] && foodOk(i)).map(i => i.category))];
       if ((!activeCategory || !categories.includes(activeCategory)) && categories.length) activeCategory = categories[0];
 
       $('categorySidebar').innerHTML = categories.map((cat, idx) => {
@@ -643,7 +654,8 @@
 
     function renderCategoryItems() {
       $('activeCategoryHeading').innerText = activeCategory || 'Menu';
-      const filtered = menuItems.filter(i => i.category === activeCategory);
+      const filtered = menuItems.filter(i => i.category === activeCategory && foodOk(i));
+      if (!filtered.length) { $('itemsGrid').innerHTML = '<div class="col-span-3 text-center text-neutral-400 font-bold py-16">No items found</div>'; return; }
 
       $('itemsGrid').innerHTML = filtered.map(item => {
         let vars = [];
@@ -787,7 +799,7 @@
     function groupOptions(g) {
       let items = [];
       try { items = JSON.parse(g.items || '[]'); } catch (e) {}
-      return items.map((addon, aIdx) => ({ addon, aIdx })).filter(o => o.addon.available !== false);
+      return items.map((addon, aIdx) => ({ addon, aIdx })).filter(o => o.addon.available !== false && addonFoodOk(o.addon));
     }
 
     let custEditing = false; // true while a choice is being re-edited from the final review page
@@ -2447,6 +2459,7 @@
         .forEach(id => $(id).classList.add('hidden'));
       $('idleScreensaver').classList.remove('hidden');
       welcomeResume();
+      if (foodFilter) setFoodFilter(foodFilter);   // new customer: back to All
       if (categories.length) { activeCategory = categories[0]; renderCategories(); }
       clearTimeout(idleTimer);
       clearInterval(countdownTimer);
