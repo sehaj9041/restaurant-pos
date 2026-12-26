@@ -121,7 +121,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, feed
       const ph = String(o.customer_phone || '').replace(/\D/g, '').slice(-10);
       if (o.source && ph.length === 10 && !void_ && stampStatusAll) {
         const sa = await stampStatusAll(ph, id).catch(() => null);
-        if (sa) stampHtml = sa.premium && sa.normal ? card(sa.normal, '🍽 Classic stamp card') + card(sa.premium, '👑 Premium stamp card') : card(sa, sa.card === 2 ? '👑 Premium stamp card' : '🍽 Classic stamp card');
+        if (sa) stampHtml = sa.premium && sa.normal ? card(sa.normal, '🍽 Stamp card') + card(sa.premium, '👑 Premium stamp card') : card(sa, sa.card === 2 ? '👑 Premium stamp card' : '🍽 Stamp card');
       }
       res.set('Cache-Control', 'no-store').type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>E-Bill #${esc(o.token_no || o.id)} - ${esc(st.restaurant_name || 'Vishal Foodiez')}</title>

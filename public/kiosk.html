@@ -1578,7 +1578,7 @@
     function stampProgressHtml(st, bill, prem) {
       bill = Math.round((Number(bill) || 0) * 1.05); // stamp / free-item limits count the bill with GST too (items alone reaching the limit also qualifies)
       const n = st.orders_needed, minO = Number(st.min_order) || 0, minR = Number(st.redeem_min) || 0, pct = Math.max(4, Math.round(st.progress * 100 / n));
-      const dots = '&#9679;'.repeat(st.progress) + '&#9675;'.repeat(Math.max(0, n - st.progress)), name = prem ? '&#128081; Premium stamp card' : '&#127869; Classic stamp card', bigger = !!(st.max_order && bill >= st.max_order);
+      const dots = '&#9679;'.repeat(st.progress) + '&#9675;'.repeat(Math.max(0, n - st.progress)), name = prem ? '&#128081; Premium stamp card' : '&#127869; Stamp card', bigger = !!(st.max_order && bill >= st.max_order);
       let msg;
       if (st.available > 0) msg = minR > 0 ? 'Use it on an order of ' + money(minR) + ' or more (not counting the free item). This order is ' + money(bill) + ', so ask for it next time with the redeem code from your phone.' : 'Use it on your next order with the redeem code from your phone.';
       else if (bigger) msg = 'This bigger order earns a stamp on the Premium card instead.';
@@ -1697,7 +1697,7 @@
       const card = (x) => {
         const c = x.c, n = Number(c.orders_needed) || 0, p = Math.min(n, Number(c.progress) || 0), done = c.available > 0, got = earned && (x.prem ? 2 : 1) === res.earned_card;
         const dots = Array.from({ length: n }, (_, i) => '<span class="kb-dot' + (i < p ? ' on' : '') + (got && i === p - 1 ? ' vf-pop' : '') + '"></span>').join('');
-        return '<div class="kb-sc' + (x.prem ? ' prem' : '') + '"><div class="kb-sct">' + (x.prem ? 'Premium' : 'Classic') + ' stamp card</div>' + (got ? '<div class="kb-scg">+1 stamp with this order</div>' : '') +
+        return '<div class="kb-sc' + (x.prem ? ' prem' : '') + '"><div class="kb-sct">' + (x.prem ? 'Premium stamp card' : 'Stamp card') + '</div>' + (got ? '<div class="kb-scg">+1 stamp with this order</div>' : '') +
           '<div class="kb-dots">' + dots + '</div><div class="kb-scb">' + p + ' / ' + n + '</div>' +
           '<div class="kb-scs">' + (done ? 'FREE item ready!' : (n - p) + ' order' + (n - p === 1 ? '' : 's') + ' to go') + '</div>' + stampThumbs(c, 3) + '</div>';
       };
@@ -1744,7 +1744,7 @@
           const left = c.available - (used && (c.free_items || []).some(i => i.id === kioskPromo.stampLine.id) ? 1 : 0);
           const now = left > 0 ? n : c.progress + (counts ? 1 : 0), done = left > 0 || now >= n;
           const dots = Array.from({ length: n }, (_, i) => '<span class="kb-dot' + (i < now ? ' on' : '') + '"></span>').join('');
-          return '<div class="kb-sc' + (prem ? ' prem' : '') + '"><div class="kb-sct">' + (prem ? 'Premium' : 'Classic') + ' stamp card</div>' + (counts && !done ? '<div class="kb-scg">+1 stamp with this order</div>' : '') +
+          return '<div class="kb-sc' + (prem ? ' prem' : '') + '"><div class="kb-sct">' + (prem ? 'Premium stamp card' : 'Stamp card') + '</div>' + (counts && !done ? '<div class="kb-scg">+1 stamp with this order</div>' : '') +
             (done
               ? '<div class="kb-scb">FREE item ready!</div><div class="kb-scs">Show your redeem code from the app' + (Number(c.redeem_min) > 0 ? ' on an order of ' + money(c.redeem_min) + '+' : '') + '</div>' + stampThumbs(c, 3)
               : '<div class="kb-dots">' + dots + '</div><div class="kb-scb">' + now + ' / ' + n + '</div><div class="kb-scs">' + (counts ? 'Counts once your payment is done' : 'Orders of ' + money(c.min_order) + '+ earn a stamp') + '</div>') + '</div>';
@@ -1981,7 +1981,7 @@
       };
       const prem = st.premium && st.premium.enabled ? st.premium : null;
       // each card shows only for a customer who has stamps in it; nobody has any: the normal card
-      const nrm = one(st.normal || st, 'CLASSIC STAMP CARD'), pr = prem ? one(prem, 'PREMIUM CARD') : null;
+      const nrm = one(st.normal || st, 'STAMP CARD'), pr = prem ? one(prem, 'PREMIUM CARD') : null;
       const list = [];
       if (nrm && (nrm.has || !(pr && pr.has))) list.push(nrm);
       if (pr && pr.has) list.push(pr);
@@ -2391,7 +2391,7 @@
         (i.image ? '<img src="' + resolveImgPath(i.image) + '" class="w-full h-full object-cover" onerror="this.outerHTML=\'&#127869;\'">' : '<span class="text-xl">&#127869;</span>') + '</div>' +
         (big ? '<div class="text-[13px] font-bold leading-tight mt-0.5">' + i.name.replace(/</g, '&lt;') + '</div>' : '') + '</div>').join('');
       const more = l.length > (big ? 5 : 4) ? '<div class="shrink-0 self-center text-sm font-black opacity-70">+' + (l.length - (big ? 5 : 4)) + '</div>' : '';
-      const title = (prem ? 'PREMIUM STAMP CARD: ' : 'CLASSIC STAMP CARD: ') + n + ' ORDERS = 1 FREE ITEM';
+      const title = (prem ? 'PREMIUM STAMP CARD: ' : 'STAMP CARD: ') + n + ' ORDERS = 1 FREE ITEM';
       const sub = (minO > 0 ? 'Every paid order of ' + money(minO) + '+ earns ' + (prem ? 'a premium stamp. ' : (st.max_order ? 'a stamp (' + money(st.max_order) + '+ orders go to the Premium card). ' : 'a stamp. ')) : 'Every paid order earns a stamp. ') + 'Enter your phone number at checkout.';
       return big
         ? '<div class="rounded-2xl px-4 py-4 text-center" style="background:#FFF6D6;border:2px solid #F3DB8A"><div class="text-xl font-black">' + title + '</div><div class="text-sm font-bold opacity-80 mt-1">' + sub + '</div>' +

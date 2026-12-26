@@ -137,7 +137,8 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     return { enabled: !!s.enabled, all_day: raw && raw.all_day === undefined ? false : !!s.all_day, orders_needed: Math.max(1, Math.floor(num(s.orders_needed, 5))),
       start: /^\d{1,2}:\d{2}$/.test(s.start) ? s.start : '18:00', end: /^\d{1,2}:\d{2}$/.test(s.end) ? s.end : '23:59',
       days: (Array.isArray(s.days) ? s.days : []).map(Number).filter(d => d >= 0 && d <= 6), min_order: Math.max(0, num(s.min_order, 0)), redeem_min: Math.max(0, num(s.redeem_min, 0)),
-      free_items: (Array.isArray(s.free_items) ? s.free_items : []).map(x => Math.floor(Number(x))).filter(x => x > 0).slice(0, 80), since: num(s.since, 0) };
+      free_items: (Array.isArray(s.free_items) ? s.free_items : []).map(x => Math.floor(Number(x))).filter(x => x > 0).slice(0, 80), since: num(s.since, 0),
+      convert: Math.max(0, Math.min(10, Math.floor(num(s.convert_factor, 0)))), until: num(s.closed_at, 0) }; // card 2 closed with "convert": each premium stamp earned before `until` counts as `convert` classic stamps
   }
 
   // The items the customer may pick as the free item (still on the menu and in stock). line_name is what goes on the bill.
@@ -167,7 +168,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
   async function stampBonus(phone, card) { const b = ((await getSettingsConfig()).stamp_bonus || {})[phone]; return Math.max(0, Math.floor(numOr(b && b[card]))); }
 
   // Does this order earn a stamp on card S (paid in full, not complimentary, big enough, inside the card's days / time window, after the card was switched on)?
-  const stampOk = (r, S) => new Date(r.created_at).getTime() >= S.since && !!r.source && !numOr(r.is_complimentary) && numOr(r.paid_amount) >= numOr(r.total) && numOr(r.total) > 0 && Math.max(numOr(r.total), numOr(r.subtotal)) >= S.min_order // the limit may be reached with GST (total) or by the items alone (subtotal)
+  const stampOk = (r, S) => new Date(r.created_at).getTime() >= S.since && (!S.until || new Date(r.created_at).getTime() < S.until) && !!r.source && !numOr(r.is_complimentary) && numOr(r.paid_amount) >= numOr(r.total) && numOr(r.total) > 0 && Math.max(numOr(r.total), numOr(r.subtotal)) >= S.min_order // the limit may be reached with GST (total) or by the items alone (subtotal)
     && (S.all_day ? (!S.days.length || S.days.includes(numOr(r.dow))) : inBonusWindow({ bonus_enabled: true, bonus_start: S.start, bonus_end: S.end, bonus_days: S.days }, numOr(r.hh), numOr(r.mm), numOr(r.dow)));
 
   // Stamps come from the orders themselves (any source, phone needed): fully paid, not complimentary (an order that took a free item still earns its own stamp).
@@ -179,14 +180,19 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
     if (!S.enabled || phone.length !== 10) return base;
     const rows = await dbAllAsync(`SELECT ${ledgerCols}, COALESCE(stamp_redeemed, 0) AS stamp_redeemed FROM orders WHERE RIGHT(customer_phone, 10) = ? AND id <> ? AND UPPER(COALESCE(status, '')) NOT IN ${DEAD_STATUS}`, [phone, excludeId]);
     const P = card === 1 ? await stampConfig(2) : null; // an order big enough for the premium card counts only there, not on the normal card
+    const conv = !!(P && !P.enabled && P.convert > 0 && P.until > 0); // premium closed: its stamps are folded into this card below
     let stamps = 0, used = 0;
     for (let r of rows) {
       if (assumePaidId && Number(r.id) === assumePaidId) r = Object.assign({}, r, { paid_amount: r.total });
       if (Math.floor(numOr(r.stamp_redeemed)) === card && new Date(r.created_at).getTime() >= S.since) used += 1; // redeems from before the card was (re)started belong to the old cycle // orders.stamp_redeemed holds the card number (1 regular, 2 premium) of the free item the order took
-      if (P && P.enabled && stampOk(r, P)) continue;
+      if (P && (P.enabled || conv) && stampOk(r, P)) continue;
       if (stampOk(r, S)) stamps++;
     }
     stamps += await stampBonus(phone, card);
+    if (conv) { // premium stamps still held (not yet spent on a free item) become `convert` classic stamps each
+      const pb = await stampStatus(phone, Object.assign({}, P, { enabled: true }), excludeId, 2, assumePaidId);
+      stamps += Math.max(0, pb.stamps - pb.used * P.orders_needed) * P.convert;
+    }
     const earned = Math.floor(stamps / S.orders_needed);
     const available = Math.max(0, earned - used), rest = stamps % S.orders_needed;
     // a finished card whose free item is not taken yet shows full (5 / 5) instead of wrapping to 0 / 5
@@ -703,8 +709,21 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const freeItems = (Array.isArray(b.free_items) ? b.free_items : []).map(x => Math.floor(Number(x))).filter(x => x > 0).slice(0, 80);
       if (b.enabled && !freeItems.length) return res.status(400).json({ error: 'Free item list me kam se kam ek item chunein' });
       const s = { enabled: !!b.enabled, orders_needed: n, all_day: allDay, start: allDay ? '00:00' : String(b.start), end: allDay ? '23:59' : String(b.end), days, min_order: Math.max(0, numOr(b.min_order, 0)), redeem_min: Math.max(0, numOr(b.redeem_min, 0)), free_items: freeItems,
-        since: prev.since || (b.enabled ? Date.now() : 0) }; // stamps count only from the day the offer was first switched on; off/on keeps it so customers keep their stamps
+        since: prev.since || (b.enabled ? Date.now() : 0) };
+      if (card === 2 && !b.enabled && prev.convert > 0 && prev.until > 0) { s.convert_factor = prev.convert; s.closed_at = prev.until; } // saving a closed card keeps its conversion; switching it on again ends it // stamps count only from the day the offer was first switched on; off/on keeps it so customers keep their stamps
       await saveSettingsConfig(card === 2 ? { stamps2: s } : { stamps: s });
+      res.json({ success: true, config: s });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  // Close the premium card for good: orders from now on earn classic stamps only, and every premium stamp a customer still holds becomes `factor` (default 2) classic stamps
+  app.post('/api/loyalty-admin/stamps-close-premium', async (req, res) => {
+    try {
+      const factor = Math.max(1, Math.min(10, Math.floor(numOr((req.body || {}).factor, 2))));
+      const prev = await stampConfig(2);
+      if (!prev.enabled && !prev.since) return res.status(400).json({ error: 'Premium card kabhi chalu hi nahi hua' });
+      const s = { enabled: false, orders_needed: prev.orders_needed, all_day: prev.all_day, start: prev.start, end: prev.end, days: prev.days, min_order: prev.min_order, redeem_min: prev.redeem_min, free_items: prev.free_items,
+        since: prev.since, convert_factor: factor, closed_at: prev.until || Date.now() };
+      await saveSettingsConfig({ stamps2: s });
       res.json({ success: true, config: s });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -779,19 +798,22 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const Ss = [await stampConfig(1), await stampConfig(2)];
       const rows = await dbAllAsync(`SELECT RIGHT(customer_phone, 10) AS phone, customer_name, ${ledgerCols}, COALESCE(stamp_redeemed, 0) AS stamp_redeemed FROM orders
         WHERE customer_phone ~ '[0-9]{10}' AND UPPER(COALESCE(status, '')) NOT IN ${DEAD_STATUS} ORDER BY created_at, id`, []);
-      const by = new Map();
+      const by = new Map(), convP = !Ss[1].enabled && Ss[1].convert > 0 && Ss[1].until > 0;
       for (const r of rows) {
         const c = by.get(r.phone) || by.set(r.phone, { phone: r.phone, name: '', stamps: [0, 0], used: [0, 0], last_used: null }).get(r.phone);
         if (r.customer_name) c.name = r.customer_name;
         const red = Math.floor(numOr(r.stamp_redeemed));
         if (red > 0) { c.used[red === 2 ? 1 : 0]++; c.last_used = r.created_at; } // the order that took a free item still earns its own stamp
-        if (Ss[1].enabled && stampOk(r, Ss[1])) c.stamps[1]++;
+        if ((Ss[1].enabled || convP) && stampOk(r, Ss[1])) { if (convP) c.pre = (c.pre || 0) + 1; else c.stamps[1]++; }
         else if ((Ss[0].enabled || Ss[0].since) && stampOk(r, Ss[0])) c.stamps[0]++;
       }
       const bonus = (await getSettingsConfig()).stamp_bonus || {};
       for (const ph of Object.keys(bonus)) {
         const c = by.get(ph) || by.set(ph, { phone: ph, name: '', stamps: [0, 0], used: [0, 0], last_used: null }).get(ph);
         c.stamps[0] += Math.max(0, Math.floor(numOr(bonus[ph]['1']))); c.stamps[1] += Math.max(0, Math.floor(numOr(bonus[ph]['2'])));
+      }
+      if (convP) for (const c of by.values()) { // closed premium card: stamps still held count as classic stamps
+        c.stamps[0] += Math.max(0, c.stamps[1] + (c.pre || 0) - c.used[1] * Ss[1].orders_needed) * Ss[1].convert; c.stamps[1] = 0; c.used[1] = 0;
       }
       const redeemed = await dbAllAsync(`SELECT o.id, o.stamp_redeemed AS card, RIGHT(o.customer_phone, 10) AS phone, o.customer_name, o.created_at,
         (SELECT STRING_AGG(oi.name, ', ') FROM order_items oi WHERE oi.order_id = o.id AND oi.name LIKE '%(FREE)') AS item

@@ -35,7 +35,7 @@
     },
     stamp: function () {
       var s = G('stampGen'), n = s && Number(s.orders_needed);
-      var t = n ? '🍽 <b>Classic Stamp Card:</b> ' + n + ' paid orders = 1 FREE item.' + (Number(s.min_order) > 0 ? ' (Har ₹' + esc(s.min_order) + ' ya zyada ke order par 1 stamp.)' : '') : 'Stamp card abhi chalu nahi hai.';
+      var t = n ? '🍽 <b>Stamp Card:</b> ' + n + ' paid orders = 1 FREE item.' + (Number(s.min_order) > 0 ? ' (Har ₹' + esc(s.min_order) + ' ya zyada ke order par 1 stamp.)' : '') : 'Stamp card abhi chalu nahi hai.';
       if (s && s.premium && s.premium.enabled) t += '<br>👑 <b>Premium card:</b> ' + esc(s.premium.orders_needed) + ' orders = 1 FREE item (bade bill wale orders ke liye).';
       var p = getProf();
       t += (p && p.token) ? '<br>Apna progress <b>Profile</b> me dikhega.' : '<br>Apna progress dekhne ke liye pehle <b>login</b> karein.';

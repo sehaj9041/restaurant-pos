@@ -135,6 +135,7 @@
           <div id="pMenuList" class="max-h-60 overflow-auto divide-y border rounded-lg bg-white text-sm"></div>
         </div>
         <button onclick="saveStamps('p')" class="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-xl font-black">Save premium stamp settings</button>
+        <div class="border-t pt-3 mt-1"><button onclick="closePremium()" class="bg-rose-600 hover:bg-rose-700 text-white px-5 py-2 rounded-xl font-black">Premium card hamesha ke liye band karo (1 premium stamp = 2 classic)</button><p id="pClosedNote" class="text-[11px] font-bold text-rose-600 mt-1 hidden">Premium card band hai. Purane premium stamps classic mein 2x gine ja rahe hain.</p></div>
         <p class="text-[11px] text-gray-400">Premium card ke stamp sirf us order par milte hain jiska bill "Stamp ke liye min bill" (jaise ₹599) ya usse zyada ho. Jo order premium card ke liye qualify kare wo sirf premium stamp deta hai, normal card ka nahi (premium band ho to normal card me hi ginta hai). Free item wala order (kisi bhi card ka) koi stamp nahi deta. Customer ke paas dono card ka free item ho to dono list ke items ek saath dikhte hain.</p>
       </div>
       <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
@@ -500,6 +501,7 @@
     function toggleStampItem(c, id) { var f = stampFree[c], i = f.indexOf(id); if (i >= 0) f.splice(i, 1); else f.push(id); renderStampMenu(c); }
     function stampAllDay(c) { [c + 'Start', c + 'End'].forEach(function(i) { $(i).disabled = $(c + 'All').checked; $(i).style.opacity = $(c + 'All').checked ? '0.4' : '1'; }); }
     function fillStamps(c, d) {
+      if (c === 'p') $('pClosedNote').classList.toggle('hidden', !(!d.enabled && d.convert > 0 && d.until > 0));
       $(c + 'Enabled').checked = d.enabled; $(c + 'N').value = d.orders_needed; $(c + 'All').checked = !!d.all_day; $(c + 'Start').value = d.start; $(c + 'End').value = d.end; stampAllDay(c);
       $(c + 'Min').value = d.min_order || (c === 'p' && !d.enabled ? 599 : ''); $(c + 'Redeem').value = d.redeem_min || (c === 'p' && !d.enabled ? 599 : ''); stampFree[c] = (d.free_items || []).slice(); renderStampMenu(c);
       document.querySelectorAll('.' + c + 'Day').forEach(function(x) { x.checked = (d.days || []).indexOf(Number(x.value)) >= 0; });
@@ -507,6 +509,10 @@
     function saveStampBonus() {
       api('/api/loyalty-admin/stamp-bonus', 'PUT', { phone: $('bPhone').value, card: $('bCard').value, stamps: $('bN').value })
         .then(function() { (window.uiAlert || window.alert)('Saved'); loadLoyalty(); }).catch(fail);
+    }
+    function closePremium() {
+      var ok = window.uiConfirm ? window.uiConfirm('Premium card band ho jayega. Naye orders sirf classic stamp denge, aur jin customers ke paas premium stamps hain unka har stamp 2 classic stamp ginega. Pakka?', { title: 'Premium band karein?', okText: 'Haan, band karo', cancelText: 'Nahi' }) : Promise.resolve(window.confirm('Premium card band karein? Premium stamps 2 classic stamps ban jayenge.'));
+      Promise.resolve(ok).then(function(y) { if (!y) return; api('/api/loyalty-admin/stamps-close-premium', 'POST', { factor: 2 }).then(function() { (window.uiAlert || window.alert)('Premium band ho gaya'); loadLoyalty(); }).catch(fail); });
     }
     function saveStamps(c) {
       var days = []; document.querySelectorAll('.' + c + 'Day').forEach(function(x) { if (x.checked) days.push(Number(x.value)); });
