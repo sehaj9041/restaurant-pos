@@ -1600,9 +1600,10 @@
       if (pk) fa.innerHTML = (pk.image ? `<img src="${esc(imgSrc(pk.image))}" class="w-12 h-12 rounded-lg object-contain bg-white shrink-0" onerror="this.style.display='none'">` : '<span class="text-3xl">🎁</span>') + `<div class="min-w-0"><div class="text-xs font-black text-emerald-800">✅ FREE item aapke order me add ho gaya</div><div class="text-sm font-black text-gray-900 leading-tight">${esc(pk.name)} <span class="text-emerald-600">— FREE</span></div>${includedLineHtml(pk.id)}</div>`;
       document.getElementById('cStampBox').classList.toggle('hidden', !stampCk);
       if (stampCk) {
-        const sel = document.getElementById('cStampSel');
+        const sel = document.getElementById('cStampSel'), keepTop = sel.scrollTop; // re-drawing the list must not jump it back to the top
         sel.classList.toggle('hidden', !sItems.length);
         sel.innerHTML = sItems.map(i => `<button type="button" onclick="pickStamp(${i.id})" class="relative rounded-xl border bg-white p-2 text-center ${stampPick === i.id ? 'border-emerald-600 ring-2 ring-emerald-500' : 'border-gray-200'}">${stampPick === i.id ? '<span class="absolute top-1 right-1 text-sm">✅</span>' : ''}<div class="h-16 flex items-center justify-center">${i.image ? `<img src="${esc(imgSrc(i.image))}" class="max-h-full max-w-full object-contain" onerror="this.style.display='none'">` : '<span class="text-3xl">🍽</span>'}</div><div class="font-bold text-[11px] leading-tight mt-1 text-gray-800">${esc(i.name)}</div><div class="font-black text-emerald-600 text-xs mt-0.5">FREE</div></button>`).join('');
+        sel.scrollTop = keepTop;
         document.getElementById('cStampNote').textContent = !sItems.length ? `Free item ${Number(stampCk.redeem_min) > 0 ? '₹' + stampCk.redeem_min + ' ya zyada ke order par' : 'abhi'} milega (cart me aur item add karein)` : (stampPick ? '✅ Ye item aapke order me FREE judega (dobara dabane se hat jayega)' : 'Apna free item chunein (ek item par tap karein)');
       }
       ['c', 'a'].forEach(k => {
@@ -2052,7 +2053,9 @@
       freeRemindDone = true;
       const go = await uiConfirm('Aapke stamp card ka FREE item ready hai. Abhi order me add karein?', { title: '🎁 Free item lena bhool gaye?', okText: 'Haan, free item chunein', cancelText: 'Nahi, aage badho', danger: false });
       if (!go) return false;
-      const el = document.getElementById('cStampSel'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // the free item list lives on the cart review page, but Place Order is on the address page: go back to the review first
+      if (!document.getElementById('addressPage').classList.contains('hidden')) closeAddressPage();
+      setTimeout(() => { const el = document.getElementById('cStampSel'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
       toast('Apna FREE item chunein, phir order place karein');
       return true;
     }

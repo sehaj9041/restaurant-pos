@@ -1446,8 +1446,10 @@
       const box = $('stampPicker'), st = kioskStamp;
       const items = st && st.available > 0 && Math.round(traySubtotal() * 1.05) >= (Number(st.redeem_min) || 0) ? (st.free_items || []) : [];
       box.classList.toggle('hidden', !items.length);
+      const oldGrid = $('stampPickGrid'), keepTop = oldGrid ? oldGrid.scrollTop : 0; // re-drawing the list must not jump it back to the top
       box.innerHTML = items.length ? '<p class="text-center text-sm font-black">&#127873; Pick your FREE item (tap again to remove)</p><div id="stampPickGrid" onscroll="stampScrollHint()" class="stamp-scroll grid grid-cols-3 gap-2 mt-2 max-h-[290px] overflow-y-auto p-0.5">' + stampTilesHtml(items, true) + '</div>' +
         (items.length > 6 ? '<div id="stampScrollHint" class="text-center text-sm font-black opacity-70 mt-1 animate-pulse">&#8595; Scroll for more FREE items (' + items.length + ' total) &#8595;</div>' : '') : '';
+      const newGrid = $('stampPickGrid'); if (newGrid && keepTop) newGrid.scrollTop = keepTop;
       stampScrollHint();
     }
     // Customer has a free item waiting but this bill is under the minimum: show what they could get, and how much more to add
