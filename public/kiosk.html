@@ -1434,6 +1434,7 @@
     }
     // When the free-item popup opens, the grid scrolls down a little and back up once, so the customer sees it can scroll
     function stampNudge() {
+      stampScrollHint(); // the popup is visible now: the "scroll for more" arrow can be measured (it was hidden while the popup had no size)
       const g = $('stampPickGrid'); if (!g || g.scrollHeight <= g.clientHeight + 8) return;
       setTimeout(() => { g.scrollTo({ top: 70, behavior: 'smooth' }); setTimeout(() => g.scrollTo({ top: 0, behavior: 'smooth' }), 700); }, 500);
     }
