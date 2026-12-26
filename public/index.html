@@ -196,6 +196,10 @@
         <span>💵</span> Open Drawer
       </button>
 
+      <button id="btnOnlinePause" onclick="openOnlinePause()" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1 text-emerald-800 transition shadow-2xs">
+        <span>🌐</span> <span id="onlinePauseLbl">Online</span>
+      </button>
+
       <button id="btnPrinterSettings" onclick="window.vfDesktop.openSettings()" class="hidden text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 flex items-center gap-1 text-slate-800 transition shadow-2xs">
         <span>🖨</span> Printer Settings
       </button>
@@ -966,6 +970,27 @@
         <button onclick="closeHeldOrders()" class="text-gray-400 hover:text-gray-700 text-xl font-black leading-none">&times;</button>
       </div>
       <div id="heldOrdersList" class="overflow-y-auto p-3 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- ================= ONLINE ORDERING PAUSE (same as Settings > Operating Hours > Temporary Pause) ================= -->
+  <div id="onlinePauseModal" class="hidden fixed inset-0 bg-black/60 z-[110] flex items-center justify-center p-4" onclick="if(event.target===this)closeOnlinePause()">
+    <div class="bg-white rounded-2xl w-full max-w-md flex flex-col shadow-2xl">
+      <div class="p-4 border-b flex items-center justify-between">
+        <div><div class="font-black text-gray-900">🌐 Online ordering</div><div class="text-[11px] text-gray-500 font-semibold">Toggle ON = band. Sirf website / table QR par asar, POS orders chalte rahenge.</div></div>
+        <button onclick="closeOnlinePause()" class="text-gray-400 hover:text-gray-700 text-xl font-black leading-none">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <label class="flex items-center gap-3 text-sm font-black text-rose-700"><input type="checkbox" id="opAll" class="w-5 h-5" onchange="onlinePauseDim()"> Poori website / Table QR band karo</label>
+        <input type="text" id="opMsg" maxlength="140" placeholder="Customer ko dikhne wala message (optional)" class="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-orange-500">
+        <div id="opTypes" class="space-y-2 pt-1">
+          <label class="flex items-center gap-3 text-sm font-bold"><input type="checkbox" id="opDelivery" class="w-5 h-5"> Delivery band</label>
+          <label class="flex items-center gap-3 text-sm font-bold"><input type="checkbox" id="opTakeaway" class="w-5 h-5"> Takeaway band</label>
+          <label class="flex items-center gap-3 text-sm font-bold"><input type="checkbox" id="opDinein" class="w-5 h-5"> Dine-In band (website + table QR)</label>
+        </div>
+        <div id="opStatus" class="text-xs font-bold text-gray-500 min-h-[1rem]"></div>
+        <button onclick="saveOnlinePause()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-black text-sm py-2.5 rounded-xl">Save</button>
+      </div>
     </div>
   </div>
 
@@ -5221,6 +5246,40 @@
       closePOSOrderView();
     }
     function heldTotal(h) { return (h.cart || []).reduce(function(t, i) { return t + (Number(i.price) || 0) * (Number(i.qty) || 1); }, 0); }
+    // ---------- Online ordering pause (Settings > Operating Hours > Temporary Pause, config.pause) ----------
+    var onlinePauseCfg = {};
+    function onlinePauseDim() { document.getElementById('opTypes').style.opacity = document.getElementById('opAll').checked ? '0.4' : ''; }
+    function onlinePauseBadge() {
+      var p = onlinePauseCfg || {}, n = ['delivery', 'takeaway', 'dinein'].filter(function(k) { return p[k]; }).length;
+      var b = document.getElementById('btnOnlinePause'), l = document.getElementById('onlinePauseLbl');
+      var paused = !!p.all || n > 0;
+      l.innerText = p.all ? 'Online BAND' : n ? 'Online (' + n + ' band)' : 'Online';
+      b.className = 'text-xs font-bold px-2.5 py-1.5 rounded-lg border flex items-center gap-1 transition shadow-2xs ' + (paused ? 'border-rose-400 bg-rose-100 hover:bg-rose-200 text-rose-800' : 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800');
+    }
+    function loadOnlinePause() {
+      return fetch('/api/settings/config').then(function(r) { return r.json(); }).then(function(c) { onlinePauseCfg = (c && c.pause) || {}; onlinePauseBadge(); }).catch(function() {});
+    }
+    function openOnlinePause() {
+      document.getElementById('opStatus').innerText = 'Load ho raha hai...';
+      document.getElementById('onlinePauseModal').classList.remove('hidden');
+      loadOnlinePause().then(function() {
+        var p = onlinePauseCfg;
+        document.getElementById('opAll').checked = !!p.all; document.getElementById('opMsg').value = p.message || '';
+        document.getElementById('opDelivery').checked = !!p.delivery; document.getElementById('opTakeaway').checked = !!p.takeaway; document.getElementById('opDinein').checked = !!p.dinein;
+        document.getElementById('opStatus').innerText = ''; onlinePauseDim();
+      });
+    }
+    function closeOnlinePause() { document.getElementById('onlinePauseModal').classList.add('hidden'); }
+    function saveOnlinePause() {
+      var pause = { all: document.getElementById('opAll').checked, message: document.getElementById('opMsg').value.trim(), delivery: document.getElementById('opDelivery').checked, takeaway: document.getElementById('opTakeaway').checked, dinein: document.getElementById('opDinein').checked };
+      var st = document.getElementById('opStatus'); st.innerText = 'Save ho raha hai...';
+      fetch('/api/settings/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pause: pause }) })
+        .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error(d.error || 'Save nahi hua'); return d; }); })
+        .then(function() { onlinePauseCfg = pause; onlinePauseBadge(); st.innerText = ''; closeOnlinePause(); })
+        .catch(function(e) { st.innerText = '⚠️ ' + e.message; });
+    }
+    loadOnlinePause(); setInterval(loadOnlinePause, 120000);
+
     function openHeldOrders() {
       var list = getHeldOrders(), box = document.getElementById('heldOrdersList');
       box.innerHTML = list.length ? list.map(function(h) {

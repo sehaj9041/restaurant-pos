@@ -250,7 +250,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 
 setTimeout(async () => {
   const q = (sql, params) => new Promise((resolve, reject) => db.all(sql, params || [], (e, rows) => e ? reject(e) : resolve(rows)));
   try {
-    const list = await q("SELECT name FROM uploaded_files WHERE mime ~* '^image/(png|jpe?g|webp)$' AND length(data) > 150000 ORDER BY length(data) DESC");
+    // 'optimized' = already checked once (compressed, or not worth it): never download it again on later restarts (Neon bandwidth)
+    await q("ALTER TABLE uploaded_files ADD COLUMN IF NOT EXISTS optimized BOOLEAN DEFAULT FALSE");
+    const list = await q("SELECT name FROM uploaded_files WHERE mime ~* '^image/(png|jpe?g|webp)$' AND length(data) > 150000 AND optimized IS NOT TRUE ORDER BY length(data) DESC");
     // photos of the kiosk welcome slideshow fill the whole screen: keep them at 1920px, everything else 900px
     let welcome = '';
     try { welcome = String(((await q("SELECT config FROM settings WHERE id = 1"))[0] || {}).config || ''); } catch (e) { welcome = ''; }
@@ -261,11 +263,11 @@ setTimeout(async () => {
         if (!f) continue;
         const px = welcome.includes(r.name) ? 1920 : 900;
         const out = await sharp(f.data).rotate().resize({ width: px, height: px, fit: 'inside', withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
-        if (out.length >= f.data.length * 0.9) continue;
-        await q("UPDATE uploaded_files SET mime = 'image/webp', data = ? WHERE name = ? RETURNING name", [out, r.name]);
+        if (out.length >= f.data.length * 0.9) { await q("UPDATE uploaded_files SET optimized = TRUE WHERE name = ? RETURNING name", [r.name]); continue; }
+        await q("UPDATE uploaded_files SET mime = 'image/webp', data = ?, optimized = TRUE WHERE name = ? RETURNING name", [out, r.name]);
         const c = uploadCache.get(r.name); if (c) { uploadCacheBytes -= c.data.length; uploadCache.delete(r.name); }
         before += f.data.length; after += out.length; n++;
-      } catch (e) { failed++; console.error('[images] ' + r.name + ' compress fail:', e.message); }
+      } catch (e) { failed++; console.error('[images] ' + r.name + ' compress fail:', e.message); try { await q("UPDATE uploaded_files SET optimized = TRUE WHERE name = ? RETURNING name", [r.name]); } catch (e2) {} }
       await new Promise(ok => setTimeout(ok, 200));
     }
     if (n || failed) console.log('[images] ' + n + ' purani images compress hui: ' + (before / 1048576).toFixed(1) + ' MB -> ' + (after / 1048576).toFixed(1) + ' MB' + (failed ? ' (' + failed + ' fail)' : ''));
