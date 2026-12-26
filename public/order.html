@@ -1613,6 +1613,7 @@
     }
 
     function updateCartUI() {
+      if (!cart.length) freeRemindDone = false;
       const count = cart.reduce((s, i) => s + i.qty, 0);
       const T = ckTotals(), gst = T.gst;
       renderPointsBox(T);
@@ -2046,6 +2047,15 @@
       refreshProfileUI(); renderCkPhone();
     }
 
+    let freeRemindDone = false; // the last-step "you forgot your free item" reminder is shown once per order
+    async function freeItemReminder() {
+      freeRemindDone = true;
+      const go = await uiConfirm('Aapke stamp card ka FREE item ready hai. Abhi order me add karein?', { title: '🎁 Free item lena bhool gaye?', okText: 'Haan, free item chunein', cancelText: 'Nahi, aage badho', danger: false });
+      if (!go) return false;
+      const el = document.getElementById('cStampSel'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast('Apna FREE item chunein, phir order place karein');
+      return true;
+    }
     function placeOrder() {
       if (placing || !cart.length) return;
       if (!storeOpen) return toast(storeMsg || 'The restaurant is closed right now', true);
@@ -2053,6 +2063,7 @@
       const basics = orderBasics();
       if (!basics) return;
       if (!payMode) return toast('Payment method chunein', true);
+      if (!freeRemindDone && !stampPick && stampItems().length) { freeItemReminder().then(stop => { if (!stop) placeOrder(); }); return; }
       const { phone, loc } = basics;
       const name = document.getElementById('cName').value.trim();
       const isDelivery = mode === 'Delivery';

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Table Order - Vishal Foodiez</title>
+  <script src="/ui-dialogs.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     // Yellow & white look (same as the kiosk): the old indigo palette is remapped to the kiosk yellow
@@ -173,7 +174,7 @@
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.add('hidden'); }, 2600);
   }
   function fatal(msg) { $('app').classList.add('hidden'); $('fatal').classList.remove('hidden'); $('fatalMsg').textContent = msg; }
-  function saveCart() { if (!cart.length) { stampOfferAt = -1; stampShortAt = -1; } try { sessionStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {} }
+  function saveCart() { if (!cart.length) { stampOfferAt = -1; stampShortAt = -1; freeRemindDone = false; } try { sessionStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {} }
 
   // ---------- load ----------
   async function init() {
@@ -651,7 +652,7 @@
           (c.addonRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50 flex items-center gap-2"><span class="flex -space-x-2 shrink-0">' + r.images.slice(0, 3).map(function (im) { return '<img src="' + esc(imgSrc(im)) + '" class="w-9 h-9 rounded-lg object-cover border-2 border-white" onerror="this.style.display=\'none\'">'; }).join('') + '</span><span class="min-w-0"><span class="block text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</span><span class="block text-[11px] font-bold leading-tight">' + esc(r.value) + '</span></span></div>'; }).join('') +
           (c.mealRows || []).map(function (r) { return '<div class="mt-1 p-1.5 rounded-lg border bg-gray-50"><div class="text-[9px] font-bold uppercase text-gray-500">' + esc(r.label) + '</div><div class="text-[11px] font-bold text-gray-800 leading-tight">' + (r.html || esc(r.value)) + '</div></div>'; }).join('') + '</div></div>';
       }).join('') + offerFreeHtml() + '</div>' +
-      '<div id="freeAdded" class="hidden mb-3"></div>' +
+      '<div id="freeAdded" class="hidden mb-3"></div><div id="ptsBox" class="mb-3"></div>' +
       '<div class="space-y-2 mb-3"><input id="gName" placeholder="Your name *" maxlength="40" class="w-full border rounded-xl px-3 py-2.5 text-sm"><input id="gPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number (10 digit) *" class="w-full border rounded-xl px-3 py-2.5 text-sm"><div id="tqOtp" class="space-y-2"></div><input id="gNote" placeholder="Any note for the kitchen? (optional)" maxlength="150" class="w-full border rounded-xl px-3 py-2.5 text-sm"></div>' +
       '<div class="flex justify-between font-black text-base mb-1"><span>Subtotal</span><span>' + rs(cartSub()) + '</span></div>' +
       '<p class="text-[11px] text-gray-500 mb-3">GST (5%) final bill me judega. Payment ka option order ke baad milega.</p>' +
@@ -746,10 +747,10 @@
   }
   function renderPts() {
     var box = $('ptsBox'), off = $('ptsOff'); if (!box) return;
-    var n = maxPts(); if (!n) usePts = false;
+    var n = $('payNowBtn') ? maxPts() : 0; if (!n) usePts = false; // points only on the Pay now sheet; the free item is also picked in the cart (Pay at the end)
     var sItems = stampItems(); if (stampPick && !sItems.some(function (i) { return i.id === stampPick; })) stampPick = 0;
     box.innerHTML = n ? '<label class="flex items-center gap-2.5 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 cursor-pointer"><input type="checkbox" id="usePts" onchange="togglePts()" class="w-4 h-4 accent-amber-500"' + (usePts ? ' checked' : '') + '><span class="text-xs font-black text-amber-900">⭐ ' + n + ' points use karein (−' + rs(ptsOffer()) + ', Pay now par lagega) • aapke paas ' + ptsInfo.balance + '</span></label>' : '';
-    if (stampInfo) box.innerHTML += '<div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5' + (n ? ' mt-2' : '') + '"><div class="text-xs font-black text-emerald-900 mb-1.5">🍽 Stamp card: apna FREE item chunein (Pay now par lagega)</div>' +
+    if (stampInfo) box.innerHTML += '<div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5' + (n ? ' mt-2' : '') + '"><div class="text-xs font-black text-emerald-900 mb-1.5">🍽 Stamp card: apna FREE item chunein (Pay now ya Pay at the end, dono par lagega)</div>' +
       (sItems.length ? '<div id="stampSel" class="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto p-0.5">' + sItems.map(function (i) {
         var on = stampPick === i.id;
         return '<button type="button" onclick="pickStamp(' + i.id + ')" class="relative rounded-xl border bg-white p-2 text-center ' + (on ? 'border-emerald-600 ring-2 ring-emerald-500' : 'border-gray-200') + '">' + (on ? '<span class="absolute top-1 right-1 text-sm">✅</span>' : '') +
@@ -796,8 +797,9 @@
       if (!validPhone(phone)) { $('gPhone').focus(); return toast('Sahi 10-digit mobile number daalein', true); }
       var prof = profile(), tok = prof && prof.phone === phone ? prof.token || '' : '';
       if (tqOtpOn && !tok) return toast('Pehle WhatsApp OTP se number verify karein', true);
+      if (await freeItemReminder()) return;
       pg = { name: name, phone: phone, note: $('gNote').value, tok: tok };
-      usePts = false; stampPick = 0;
+      usePts = false; // the picked free item (stampPick) stays: it works with Pay now and Pay at the end
       var b0 = null; try { b0 = await fetch('/api/table-qr/bill?t=' + encodeURIComponent(T) + '&k=' + encodeURIComponent(K)).then(jsonOrThrow); } catch (e) { /* no bill info: just place it unpaid */ }
       if (b0 && b0.online && !b0.lines.length && !b0.pendingCount) return payChoiceSheet();
       mode = 'later';
@@ -805,7 +807,7 @@
     if (!pg) return;
     var celebPhone = pg.phone, celebTok = pg.tok;
     placing = true; setPlaceBusy(true);
-    var lines = cart.slice(), sub = cartSub(), pts = (mode === 'now' && usePts) ? maxPts() : 0, stampOn = mode === 'now' && stampPick && stampItems().some(function (i) { return i.id === stampPick; }) ? stampPick : 0, off = pts ? ptsOffer() : 0, rpId = null;
+    var lines = cart.slice(), sub = cartSub(), pts = (mode === 'now' && usePts) ? maxPts() : 0, stampOn = stampPick && stampItems().some(function (i) { return i.id === stampPick; }) ? stampPick : 0, off = pts ? ptsOffer() : 0, rpId = null;
     try {
       var r = await fetch('/api/table-qr/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         t: T, k: K, customer_name: pg.name, customer_phone: pg.phone, note: pg.note, points_redeem: pts || undefined, stamp_redeem: stampOn || undefined, pay_now: mode === 'now' || undefined, profile_token: pg.tok,
@@ -979,6 +981,17 @@
     setTimeout(function () { el.scrollTo({ top: 70, behavior: 'smooth' }); setTimeout(function () { el.scrollTo({ top: 0, behavior: 'smooth' }); }, 700); }, 500);
   }
   // Free item waiting but the cart is under the owner's minimum: before checkout, show the free items and how much more to add
+  var freeRemindDone = false; // the last-step "you forgot your free item" reminder is shown once per order
+  // Last step (Place Order): a free item is waiting and the cart qualifies but none was picked: ask once. true = the guest wants to pick it now (stop placing)
+  async function freeItemReminder() {
+    if (freeRemindDone || stampPick || !stampItems().length) return false;
+    freeRemindDone = true;
+    var go = await uiConfirm('Aapke stamp card ka FREE item ready hai. Abhi order me add karein?', { title: '🎁 Free item lena bhool gaye?', okText: 'Haan, free item chunein', cancelText: 'Nahi, aage badho', danger: false });
+    if (!go) return false;
+    var el = $('ptsBox'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('Apna FREE item chunein, phir Place Order dabayein');
+    return true;
+  }
   var stampMine = null, stampBannerSt = null, stampShortAt = -1, stampOfferAt = -1; // stampMine = stamp status of the logged-in phone while a free item is waiting
   function stampShortGate() {
     var st = stampInfo || stampMine; if (!st || !(st.available > 0) || !cart.length) return false;
@@ -1099,7 +1112,7 @@
       showStampWelcome(st);
     } catch (e) {}
   }
-  function stampProgHtml(st, bill, menu) { // menu = the banner on the menu page: the free item is picked later, in the cart on Pay now
+  function stampProgHtml(st, bill, menu) { // menu = the banner on the menu page: the free item is picked later, in the cart
     if (!st) return '';
     var prem = st.premium && st.premium.enabled ? st.premium : null;
     if (st.card === 2 && !st.normal) return stampProgOne(st, bill, menu).split('🍽 Stamp Card').join('👑 Premium card'); // only the premium card is on
@@ -1120,7 +1133,7 @@
     if (st.progress === undefined) return box('🍽 Stamp Card: ' + n + ' orders = 1 FREE item', n + ' order karo, ' + stampNames(st) + '! ' + (minO > 0 ? '₹' + minO + ' ya zyada ke har paid order par 1 stamp. ' : 'Har paid order par 1 stamp. ') + 'Phone number daalein to apna progress dikhega.', 'emerald');
     var dots = Array.from({ length: n }, function (_, i) { return '<span class="inline-block w-4 h-4 rounded-full mr-1 align-middle ' + (i < st.progress ? 'bg-emerald-600' : 'bg-white border-2 border-emerald-300') + '"></span>'; }).join(''), head = '🍽 Stamp Card: ' + st.progress + '/' + n + '<div class="mt-1 leading-5">' + dots + '</div>';
     if (st.available > 0) {
-      if (!minR || bill >= minR) return box(head, (menu ? '🎁 Aapka FREE item ready hai! Cart me Pay now par apna item chunein.' : '🎁 Aapka FREE item ready hai! Pay now par list se chunein.'), 'emerald');
+      if (!minR || bill >= minR) return box(head, (menu ? '🎁 Aapka FREE item ready hai! Cart me apna item chunein.' : '🎁 Aapka FREE item ready hai! Cart me list se chunein.'), 'emerald');
       return box(head, bill > 0 ? '⚠ Free item pakka hai! Bas ₹' + Math.ceil(minR - bill) + ' ka aur order karein (free item ke alawa kam se kam ₹' + minR + ' ka bill chahiye).' : '🎁 Free item pakka hai! ₹' + minR + ' ya zyada ka order karein to ek free item milega.', 'amber');
     }
     if (st.max_order && bill >= st.max_order) return box(head, '👑 Is bade bill se Premium card ka stamp milega (is card ka nahi).', 'emerald');
@@ -1138,7 +1151,7 @@
     var n = st.orders_needed, left = n - st.progress, pct = Math.max(4, Math.round(st.progress * 100 / n));
     var t = function (hhmm) { var q = String(hhmm).split(':'), h = +q[0]; return (h % 12 || 12) + ':' + (q[1] || '00') + ' ' + (h < 12 ? 'AM' : 'PM'); };
     if (st.available > 0) return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-800">🍽 Aapke paas ' + st.available + ' FREE item hai!</div>' +
-      '<div class="text-[11px] font-bold text-emerald-700 mt-1">' + (st.redeem_min > 0 ? '₹' + st.redeem_min + ' ya zyada ke order par ' : 'Agle order par ') + 'free item list me se apna item chunein: Pay now par checkout me, kiosk / counter par "Show redeem code" dikhayein.</div></div>';
+      '<div class="text-[11px] font-bold text-emerald-700 mt-1">' + (st.redeem_min > 0 ? '₹' + st.redeem_min + ' ya zyada ke order par ' : 'Agle order par ') + 'free item list me se apna item chunein: cart me (Pay now ya Pay at the end), kiosk / counter par "Show redeem code" dikhayein.</div></div>';
     return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-left"><div class="text-xs font-black text-emerald-900">🍽 Stamps: ' + st.progress + ' / ' + n + '</div>' +
       '<div class="mt-1.5 h-2 rounded-full bg-emerald-200"><div class="h-2 rounded-full bg-emerald-500" style="width:' + pct + '%"></div></div>' +
       '<div class="text-[11px] font-bold text-emerald-800 mt-1">Bas ' + left + ' order aur' + (st.all_day ? '' : ' (' + t(st.start) + ' – ' + t(st.end) + ')') + ' → 1 FREE item!</div></div>';

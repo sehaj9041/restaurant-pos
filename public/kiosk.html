@@ -311,13 +311,10 @@
         <p id="pointsSaving" class="text-sm font-bold text-center mt-1 min-h-[1.25rem]"></p>
       </div>
       <div class="text-sm opacity-80 mt-3 max-w-[340px] text-left">
-        <p class="font-bold text-center mb-1.5">Get your redeem code in 3 steps:</p>
-        <ol class="space-y-1">
-          <li><b>1.</b> Download the <b>Vishal Foodiez</b> app on your phone</li>
-          <li><b>2.</b> Open <b>Profile</b></li>
-          <li><b>3.</b> Tap <b>Show redeem code</b></li>
-        </ol>
-        <p class="text-center mt-1.5">Then tap the box below and type the 6-digit code.</p>
+        <p class="font-bold text-center mb-2">Confirm it's you with a WhatsApp OTP</p>
+        <button id="pointsOtpBtn" onclick="sendKioskOtp()" class="btn-yellow w-full py-3 text-lg">Send OTP on WhatsApp</button>
+        <p id="pointsOtpMsg" class="text-center font-bold mt-1.5 min-h-[1.25rem]"></p>
+        <p class="text-center mt-1">Then tap the box below and type the 6-digit OTP.</p>
       </div>
       <div id="pointsCodeDisplay" onclick="pointsFocus('code')" class="tile w-full max-w-[340px] py-3 mt-2 text-3xl font-black tracking-[0.3em] min-h-[3.5rem]"></div>
       <p id="pointsErr" class="text-sm font-bold text-red-600 mt-2 min-h-[1.25rem]"></p>
@@ -1526,7 +1523,7 @@
           if (hasStamp) info += (info ? '<br>' : '') + '&#127869; You earned a <b>free item</b> with your stamp card!';
           $('pointsInfo').innerHTML = info;
           pointsField = 'code'; pointsFresh = false;
-          $('pointsErr').innerText = '';
+          $('pointsErr').innerText = ''; resetKioskOtp();
           renderStampPicker();
           renderPointsFields();
           $('pointsModal').classList.remove('hidden');
@@ -1536,6 +1533,26 @@
         if (tooSmall) return showStampShort(kioskStamp, proceed);
         proceed();
       }).catch(() => openPaymentChoice());
+    }
+    // WhatsApp OTP to the number typed at the start: it works as the redeem code (server: adoptOtpAsRedeemCode)
+    let otpTimer = null;
+    function resetKioskOtp() {
+      clearInterval(otpTimer); otpTimer = null;
+      if (!$('pointsOtpBtn')) return;
+      $('pointsOtpBtn').disabled = false; $('pointsOtpBtn').innerText = 'Send OTP on WhatsApp'; $('pointsOtpMsg').innerText = '';
+    }
+    function sendKioskOtp() {
+      const btn = $('pointsOtpBtn'), msg = $('pointsOtpMsg');
+      btn.disabled = true; msg.style.color = ''; msg.innerText = 'Sending...'; $('pointsErr').innerText = '';
+      fetch('/api/otp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: kioskPhone }) })
+        .then(r => r.json().then(d => { if (!r.ok) { const e = new Error('send'); e.wait = d.wait; e.status = r.status; throw e; } return d; }))
+        .then(d => {
+          msg.innerText = 'OTP sent to WhatsApp on +91 ' + String(kioskPhone).slice(-10) + '. Type it below.';
+          let left = Number(d.resend_in) || 60;
+          const tick = () => { if (left <= 0) { clearInterval(otpTimer); otpTimer = null; btn.disabled = false; btn.innerText = 'Resend OTP'; return; } btn.innerText = 'Resend OTP in ' + left + 's'; left--; };
+          clearInterval(otpTimer); tick(); otpTimer = setInterval(tick, 1000);
+        })
+        .catch(e => { btn.disabled = false; msg.style.color = '#dc2626'; msg.innerText = e.status === 429 ? 'Please wait a moment and try again.' : 'Could not send the OTP. Please try again.'; });
     }
     function skipPoints() { kioskPromo = null; $('pointsModal').classList.add('hidden'); openPaymentChoice(); }
     function applyKioskPoints() {
@@ -1551,7 +1568,7 @@
           $('pointsModal').classList.add('hidden');
           openPaymentChoice();
         })
-        .catch(e => { $('pointsErr').innerText = e.message.indexOf('code') >= 0 ? 'That code is wrong or expired. Please get a new code on your phone.' : e.message; pointsCode = ''; pointsField = 'code'; renderPointsFields(); });
+        .catch(e => { $('pointsErr').innerText = e.message.indexOf('code') >= 0 ? 'That OTP is wrong or expired. Tap Resend OTP to get a new one.' : e.message; pointsCode = ''; pointsField = 'code'; renderPointsFields(); });
     }
 
     // "X more points -> Rs Y off" card: shown on the payment screen when points were not used on this order
@@ -1580,7 +1597,7 @@
       const n = st.orders_needed, minO = Number(st.min_order) || 0, minR = Number(st.redeem_min) || 0, pct = Math.max(4, Math.round(st.progress * 100 / n));
       const dots = '&#9679;'.repeat(st.progress) + '&#9675;'.repeat(Math.max(0, n - st.progress)), name = prem ? '&#128081; Premium stamp card' : '&#127869; Stamp card', bigger = !!(st.max_order && bill >= st.max_order);
       let msg;
-      if (st.available > 0) msg = minR > 0 ? 'Use it on an order of ' + money(minR) + ' or more (not counting the free item). This order is ' + money(bill) + ', so ask for it next time with the redeem code from your phone.' : 'Use it on your next order with the redeem code from your phone.';
+      if (st.available > 0) msg = minR > 0 ? 'Use it on an order of ' + money(minR) + ' or more (not counting the free item). This order is ' + money(bill) + ', so ask for it next time with a WhatsApp OTP at the kiosk.' : 'Use it on your next order with a WhatsApp OTP at the kiosk.';
       else if (bigger) msg = 'This bigger order earns a stamp on the Premium card instead.';
       else if (bill >= minO) msg = st.progress + 1 >= n ? 'This order unlocks your FREE item!' : 'This order adds a stamp (' + (st.progress + 1) + ' / ' + n + '). ' + (n - st.progress - 1) + ' more for a FREE item.';
       else msg = 'Orders of ' + money(minO) + ' or more earn a stamp (this one is ' + money(bill) + '). ' + (n - st.progress) + ' more stamps for a FREE item.';
@@ -1595,7 +1612,7 @@
       if (d && !kioskPromo && min > 0 && val > 0 && !(d.earn_stopped && (Number(d.balance) || 0) < min)) {
         const bal = Number(d.balance) || 0, earn = Number(d.earn_per_100) || 0, reward = money(min * val);
         if (bal >= min) {
-          html = '<div class="text-base font-black">&#11088; You have ' + bal + ' points (worth ' + money(bal * val) + ')</div><div class="text-sm opacity-80 mt-1">Use them on your next order with the redeem code from your phone.</div>';
+          html = '<div class="text-base font-black">&#11088; You have ' + bal + ' points (worth ' + money(bal * val) + ')</div><div class="text-sm opacity-80 mt-1">Use them on your next order with a WhatsApp OTP at the kiosk.</div>';
         } else {
           const need = min - bal, spend = earn > 0 ? Math.ceil(need / earn * 100 / 10) * 10 : 0, pct = Math.max(4, Math.round(bal * 100 / min));
           html = '<div class="text-base font-black">&#127919; Just ' + need + (need === 1 ? ' point' : ' points') + ' more for ' + reward + ' off!</div>' +
@@ -1624,8 +1641,15 @@
     function closePaymentModal() { $('paymentModal').classList.add('hidden'); }
 
     // ---------- Order submit ----------
-    let kioskSubmitting = false;
+    let kioskSubmitting = false, freeRemindDone = false; // freeRemindDone: the last-step "you forgot your free item" reminder is shown once per customer
     function submitKioskOrder(payMethod) {
+      const freeWaiting = !!(kioskStamp && kioskStamp.available > 0 && (kioskStamp.free_items || []).length && Math.round(traySubtotal() * 1.05) >= (Number(kioskStamp.redeem_min) || 0)) && !(kioskPromo && kioskPromo.stampLine);
+      if (!freeRemindDone && freeWaiting) {
+        freeRemindDone = true;
+        uiConfirm('You have a FREE item from your stamp card. Add it to this order now?', { title: 'Forgot your free item?', okText: 'Yes, add my free item', cancelText: 'No, continue', danger: false })
+          .then(go => { if (go) { closePaymentModal(); openPointsStep(); } else submitKioskOrder(payMethod); });
+        return;
+      }
       closePaymentModal();
       pendingPaymentMode = payMethod;
       const total = trayPayable(), discount = promoDiscount(), gstNow = trayGstAfterPromo();
@@ -1746,7 +1770,7 @@
           const dots = Array.from({ length: n }, (_, i) => '<span class="kb-dot' + (i < now ? ' on' : '') + '"></span>').join('');
           return '<div class="kb-sc' + (prem ? ' prem' : '') + '"><div class="kb-sct">' + (prem ? 'Premium stamp card' : 'Stamp card') + '</div>' + (counts && !done ? '<div class="kb-scg">+1 stamp with this order</div>' : '') +
             (done
-              ? '<div class="kb-scb">FREE item ready!</div><div class="kb-scs">Show your redeem code from the app' + (Number(c.redeem_min) > 0 ? ' on an order of ' + money(c.redeem_min) + '+' : '') + '</div>' + stampThumbs(c, 3)
+              ? '<div class="kb-scb">FREE item ready!</div><div class="kb-scs">Use a WhatsApp OTP at the kiosk to claim it' + (Number(c.redeem_min) > 0 ? ' on an order of ' + money(c.redeem_min) + '+' : '') + '</div>' + stampThumbs(c, 3)
               : '<div class="kb-dots">' + dots + '</div><div class="kb-scb">' + now + ' / ' + n + '</div><div class="kb-scs">' + (counts ? 'Counts once your payment is done' : 'Orders of ' + money(c.min_order) + '+ earn a stamp') + '</div>') + '</div>';
         };
         const both = !!(st.premium && st.premium.enabled);
@@ -2442,6 +2466,7 @@
     }
 
     function resetKioskSession() {
+      freeRemindDone = false;
       clearTimeout(doneResetTimer); // the New Order button (or the timer) ends this screen; an old timer must not reset the next customer's session
       if (upiPaytmId) cancelUpiPayment();
       kioskTray = [];

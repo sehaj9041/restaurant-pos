@@ -259,11 +259,23 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
   }
 
   // consume=false only checks (POS "Apply" preview); consume=true spends the code when the bill is saved
+  // Kiosk: the customer asks for a WhatsApp OTP (/api/otp/send) and types it as the redeem code. A right OTP is turned into a normal redeem code
+  // (same hash, 15 min life) so the preview (Apply) and the final order save both accept it, then the OTP itself is spent. Wrong tries count against the OTP.
+  async function adoptOtpAsRedeemCode(phone, code) {
+    const o = (await dbAllAsync('SELECT * FROM otp_codes WHERE phone = ?', [phone]))[0], now = Date.now();
+    if (!o || num(o.expires_ms) < now || num(o.attempts) >= OTP_MAX_ATTEMPTS) return false;
+    if (!safeEq(o.code_hash, codeHash(phone, code))) { await dbAllAsync('UPDATE otp_codes SET attempts = attempts + 1 WHERE phone = ? RETURNING phone', [phone]); return false; }
+    await dbAllAsync('UPDATE otp_codes SET expires_ms = 0 WHERE phone = ? RETURNING phone', [phone]);
+    await dbAllAsync(`INSERT INTO loyalty_codes (phone, code_hash, expires_ms, fails, lock_until, created_ms) VALUES (?, ?, ?, 0, 0, ?)
+      ON CONFLICT (phone) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_ms = EXCLUDED.expires_ms, fails = 0, created_ms = EXCLUDED.created_ms RETURNING phone`, [phone, o.code_hash, now + CODE_TTL_MS, now]);
+    return true;
+  }
   async function checkRedeemCode(phone, code, consume) {
     phone = cleanPhone(phone);
-    const row = (await dbAllAsync('SELECT * FROM loyalty_codes WHERE phone = ?', [phone]))[0];
+    let row = (await dbAllAsync('SELECT * FROM loyalty_codes WHERE phone = ?', [phone]))[0];
     const now = Date.now();
     if (row && num(row.lock_until) > now) return { error: 'Bahut galat codes daale gaye. 15 minute baad try karein ya staff password use karein' };
+    if (code && (!row || num(row.expires_ms) < now || !safeEq(row.code_hash, codeHash(phone, code))) && await adoptOtpAsRedeemCode(phone, code)) row = (await dbAllAsync('SELECT * FROM loyalty_codes WHERE phone = ?', [phone]))[0];
     if (!code || !row || num(row.expires_ms) < now) return { error: 'Customer ka redeem code chahiye. Customer apne phone par "My Points" se naya code dekh sakta hai' };
     if (!safeEq(row.code_hash, codeHash(phone, code))) {
       const fails = num(row.fails) + 1;

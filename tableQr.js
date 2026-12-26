@@ -129,12 +129,12 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, type
       })) : [];
       // only these fields are ever read from a public request: no discount / payment / status can be injected
       // "Pay now" (first order only, chosen by the guest): the order stays hidden until Razorpay confirms the payment. Points are only used when paying:
-      // here for Pay now, later on the bill sheet for pay-at-the-end (never when the order is placed unpaid).
+      // here for Pay now, later on the bill sheet for pay-at-the-end (never when the order is placed unpaid). The stamp-card free item is different: it adds a free line, so it works on Pay now and Pay at the end.
       const payNow = b.pay_now === true;
       if (payNow && !rzConfigured()) return res.status(503).json({ error: 'Online payment abhi available nahi hai. Pay at the end chunein.' });
       const pts = payNow ? Math.floor(Number(b.points_redeem)) : 0;
       req.body = { order_type: 'Dine-In', table_no: table, customer_name: name, customer_phone: phone, customer_note: note, items,
-        points_redeem: pts > 0 ? pts : undefined, stamp_redeem: payNow && Math.floor(Number(b.stamp_redeem)) > 0 ? Math.floor(Number(b.stamp_redeem)) : undefined, profile_token: String(b.profile_token || '').slice(0, 100) };
+        points_redeem: pts > 0 ? pts : undefined, stamp_redeem: Math.floor(Number(b.stamp_redeem)) > 0 ? Math.floor(Number(b.stamp_redeem)) : undefined, profile_token: String(b.profile_token || '').slice(0, 100) };
       req.tableQr = { table };
       req.tableQrPayNow = payNow;
       const origJson = res.json.bind(res);
@@ -330,6 +330,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, type
         WHERE id = ? AND UPPER(status) IN ('RUNNING_TABLE', 'KOT_DONE') RETURNING id`, [p.amount, mode, p.amount, p.id]);
     }
     console.log(`[TABLE QR PAID] ${rpOrderId} Rs.${claimed[0].amount} table ${claimed[0].table_no}`);
+    if (app.locals.waBillAuto) parts.forEach(p => app.locals.waBillAuto(Number(p.id)));   // paid on the table QR / website Dine-In: e-bill on WhatsApp (once per order, Settings > WhatsApp Bill)
     return true;
   }
 

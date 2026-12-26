@@ -2422,6 +2422,8 @@ app.post('/api/tables/:id/settle', (req, res) => {
       } catch (e) { return res.status(500).json({ error: e.message }); }
     }
 
+    // orders this settle closes: their e-bill goes out on WhatsApp after the update (website / table-QR / kiosk orders, see waBillAuto)
+    const settledIds = mode === 'DUE' ? [] : await dbAllAsync("SELECT id FROM orders WHERE (table_no = ? OR id = ?) AND status != 'COMPLETED' AND status != 'VOID'", [actualTableNo, targetId]).then(r => r.map(x => Number(x.id)), () => []);
     // FULLPROOF FIX: 
     // 1. paid_amount = total kar diya taaki table par koi payable amount (balance) na bache!
     // 2. payment_mode update ho gaya.
@@ -2443,6 +2445,7 @@ app.post('/api/tables/:id/settle', (req, res) => {
       function (err2) {
         if (err2) return res.status(500).json({ error: err2.message });
         console.log(`[SETTLE SUCCESS] Table ${actualTableNo} settled via ${mode}. Paid amount updated to total. KDS KOT intact.`);
+        if (app.locals.waBillAuto) settledIds.forEach(id => app.locals.waBillAuto(id));
         res.json({ success: true, changes: this.changes });
       }
     );
