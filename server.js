@@ -229,6 +229,32 @@ app.get('/uploads/:name', (req, res, next) => {
 });
 app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads')));
 
+// Kiosk tray animation: CDN photos ke headers me CORS nahi hai, isliye canvas me padhne ke liye same-origin proxy (sirf allowlisted CDN host)
+const IMG_PROXY_HOSTS = new Set(['cdn.tadkatech.in']);
+const imgProxyCache = new Map(); // url -> { type, buf, t }  (chhota in-memory cache; Map insertion order se sabse purani entry pehle hatti hai)
+const IMG_PROXY_MAX = 150, IMG_PROXY_TTL = 24 * 60 * 60 * 1000;
+app.get('/img-proxy', async (req, res) => {
+  try {
+    const u = new URL(String(req.query.u || ''));
+    if (u.protocol !== 'https:' || !IMG_PROXY_HOSTS.has(u.hostname)) return res.status(400).end();
+    let hit = imgProxyCache.get(u.href);
+    if (hit && Date.now() - hit.t > IMG_PROXY_TTL) { imgProxyCache.delete(u.href); hit = null; }
+    if (!hit) {
+      const r = await fetch(u.href, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+      const type = r.headers.get('content-type') || '';
+      if (!r.ok || !type.startsWith('image/')) return res.status(502).end();
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 8 * 1024 * 1024) return res.status(413).end();
+      hit = { type, buf, t: Date.now() };
+      imgProxyCache.set(u.href, hit);
+      if (imgProxyCache.size > IMG_PROXY_MAX) imgProxyCache.delete(imgProxyCache.keys().next().value);
+    }
+    res.setHeader('Content-Type', hit.type);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(hit.buf);
+  } catch (e) { res.status(502).end(); }
+});
+
 // Real-time Live Cart Storage for Customer Facing Display
 let liveCustomerCart = {
   items: [],

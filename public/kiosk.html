@@ -98,6 +98,10 @@
     .bump { animation: bump .45s ease-out; }
     @media (prefers-reduced-motion: reduce) { .screen, .bump { animation: none; } }
     .add-fab { width: 2.5rem; height: 2.5rem; border-radius: 9999px; background: var(--yellow); color: var(--ink); font-weight: 800; font-size: 1.6rem; line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); flex-shrink: 0; }
+    #addedFly img { position: absolute; left: 50%; top: 0; object-fit: contain; mix-blend-mode: normal; animation: flyIn 1.2s cubic-bezier(.45,0,.7,.45) .35s both; }
+    @keyframes flyIn { 0% { transform: translate(var(--dx,0), -190px) scale(1.15) rotate(-6deg); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(calc(var(--dx,0) * .3), 40px) scale(.45) rotate(4deg); opacity: 1; } }
+    .tray-new { animation: trayDrop .9s cubic-bezier(.4,0,.6,1) .3s both; }
+    @keyframes trayDrop { 0% { transform: translateY(-260px) scale(1.25) rotate(-8deg); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(0) scale(1) rotate(0); } 85% { transform: translateY(-10px) scale(1); } 100% { transform: translateY(0) scale(1); opacity: 1; } }
     .pop { animation: pop .35s cubic-bezier(.22,1,.36,1); }
     @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     /* Zyada add-ons wale step: photo/logo chhupa kar header chhota, taaki sab ek screen me dikhe */
@@ -378,7 +382,8 @@
 
     <!-- ============ ITEM ADDED ============ -->
     <div id="addedModal" class="hidden screen z-[60] kiosk-bg flex flex-col items-center justify-center text-center">
-      <div class="pop"><svg width="230" height="206" viewBox="0 0 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <div id="addedBag" class="pop relative"><div id="addedFly" class="absolute left-0 right-0 top-0"></div>
+        <svg class="relative" width="230" height="206" viewBox="0 0 190 170" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <ellipse cx="95" cy="152" rx="66" ry="9" fill="#000" opacity=".08"/>
             <path d="M68 52c0-26 54-26 54 0" stroke="#92400e" stroke-width="6" stroke-linecap="round" fill="none"/>
             <path d="M42 52h106l10 94a6 6 0 0 1-6 7H38a6 6 0 0 1-6-7z" fill="#d6a15c"/>
@@ -388,7 +393,26 @@
             <image class="pack-logo" display="none" x="38" y="68" width="114" height="80" preserveAspectRatio="xMidYMid meet" href=""/>
             <text class="pack-text" x="95" y="115" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="18" fill="#b45309">PACK</text>
           </svg></div>
-      <h3 class="text-4xl font-black mt-8">Item added to Bag!</h3>
+      <div id="addedTray" class="pop relative hidden" style="width:440px;height:289px">
+        <svg class="absolute inset-0" width="100%" height="100%" viewBox="0 0 380 250" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="trFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34383d"/><stop offset="1" stop-color="#16181b"/></linearGradient>
+            <linearGradient id="trSurf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3e43"/><stop offset="1" stop-color="#4d5258"/></linearGradient>
+            <linearGradient id="trRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4f55"/><stop offset="1" stop-color="#2f3337"/></linearGradient>
+            <radialGradient id="trShadow"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+          </defs>
+          <ellipse cx="190" cy="226" rx="185" ry="16" fill="url(#trShadow)"/>
+          <path d="M16 175h348l-8 30a10 10 0 0 1-10 7H34a10 10 0 0 1-10-7z" fill="url(#trFront)"/>
+          <rect x="150" y="185" width="80" height="8" rx="4" fill="#0c0d0e" opacity=".85"/>
+          <path d="M52 20h276a12 12 0 0 1 11.6 9l32 138a8 8 0 0 1-7.8 10H16.2a8 8 0 0 1-7.8-10l32-138A12 12 0 0 1 52 20z" fill="url(#trRim)"/>
+          <path d="M58 30h264l44 138H14z" fill="#1c1e21"/>
+          <path d="M62 36h256l40 126H22z" fill="url(#trSurf)"/>
+          <path d="M62 36h256l-2 7H64z" fill="#000" opacity=".14"/>
+          <path d="M56 24h268" stroke="#7a8087" stroke-width="2" stroke-linecap="round" opacity=".8"/><path d="M90 60h200l14 40H76z" fill="#fff" opacity=".04"/>
+        </svg>
+        <div id="addedTrayItems" class="absolute flex flex-wrap items-end justify-center content-center" style="left:9%;right:9%;top:6%;bottom:38%;gap:0"></div>
+      </div>
+      <h3 id="addedTitle" class="text-4xl font-black mt-8">Item added to Bag!</h3>
       <p class="text-sm text-neutral-600 mt-3">Keep adding, or tap View My Order when you are done</p>
     </div>
 
@@ -1150,7 +1174,7 @@
 
       closeCustomizerModal();
       updateTrayUI();
-      if (!wasEdit) showAddedConfirmation();
+      if (!wasEdit) showAddedConfirmation(line);
     }
 
     // ---------- Suggestions ("Can we suggest?") - cart kholne par ek baar poori tray ke liye ----------
@@ -1186,10 +1210,90 @@
       return true;
     }
 
-    function showAddedConfirmation() {
+    // Photo ka safed background hata kar (border se flood-fill) transparent PNG banata hai, taaki item dark tray par "khadi" dikhe
+    const cutCache = new Map();
+    function cutoutImg(url) {
+      if (!url) return Promise.resolve({ src: '', ok: false });
+      if (cutCache.has(url)) return cutCache.get(url);
+      const p = new Promise(res => {
+        const im = new Image();
+        let blobUrl = '';
+        im.onload = () => {
+          try {
+            const sc = Math.min(1, 220 / Math.max(im.naturalWidth, im.naturalHeight));
+            const W = Math.max(1, Math.round(im.naturalWidth * sc)), H = Math.max(1, Math.round(im.naturalHeight * sc));
+            const c = document.createElement('canvas'); c.width = W; c.height = H;
+            const g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H);
+            const d = g.getImageData(0, 0, W, H), px = d.data;
+            const seen = new Uint8Array(W * H), st = [];
+            // background ka rang = char kono ka average (off-white / cream / grey backgrounds bhi pakde jaayein)
+            let rr = 0, gg = 0, bb = 0, cn = 0;
+            for (const [cx, cy] of [[1, 1], [W - 2, 1], [1, H - 2], [W - 2, H - 2]]) { const i = (Math.max(0, cy) * W + Math.max(0, cx)) * 4; if (px[i + 3] > 16) { rr += px[i]; gg += px[i + 1]; bb += px[i + 2]; cn++; } }
+            if (cn) { rr /= cn; gg /= cn; bb /= cn; }
+            const bg = k => {
+              const i = k * 4;
+              if (px[i + 3] < 16) return true;
+              if (px[i] > 225 && px[i + 1] > 225 && px[i + 2] > 225) return true;
+              return cn > 0 && Math.abs(px[i] - rr) < 36 && Math.abs(px[i + 1] - gg) < 36 && Math.abs(px[i + 2] - bb) < 36;
+            };
+            const push = k => { if (!seen[k] && bg(k)) { seen[k] = 1; st.push(k); } };
+            // border ki 3px patti se flood shuru (ek patli line ya JPEG noise se flood ruke nahi)
+            for (let t = 0; t < 3; t++) {
+              for (let x = 0; x < W; x++) { push(Math.min(t, H - 1) * W + x); push(Math.max(H - 1 - t, 0) * W + x); }
+              for (let y = 0; y < H; y++) { push(y * W + Math.min(t, W - 1)); push(y * W + Math.max(W - 1 - t, 0)); }
+            }
+            while (st.length) {
+              const k = st.pop(), x = k % W, y = (k - x) / W;
+              if (x > 0) push(k - 1); if (x < W - 1) push(k + 1); if (y > 0) push(k - W); if (y < H - 1) push(k + W);
+            }
+            // kinaare par bachi halka-safed jhalar (halo) bhi hatao
+            const halo = [];
+            for (let k = 0; k < W * H; k++) {
+              if (seen[k]) continue;
+              const x = k % W, y = (k - x) / W, i = k * 4;
+              if (px[i] > 195 && px[i + 1] > 195 && px[i + 2] > 195 && ((x > 0 && seen[k - 1]) || (x < W - 1 && seen[k + 1]) || (y > 0 && seen[k - W]) || (y < H - 1 && seen[k + W]))) halo.push(k);
+            }
+            halo.forEach(k => { seen[k] = 1; });
+            for (let k = 0; k < W * H; k++) if (seen[k]) px[k * 4 + 3] = 0;
+            g.putImageData(d, 0, 0);
+            if (blobUrl) URL.revokeObjectURL(blobUrl);
+            res({ src: c.toDataURL('image/png'), ok: true });
+          } catch (e) { console.warn('cutout failed', url, e); res({ src: url, ok: false }); }
+        };
+        im.onerror = () => { if (blobUrl) URL.revokeObjectURL(blobUrl); console.warn('cutout image load failed', url); res({ src: url, ok: false }); };
+        // fetch -> blob: canvas "tainted" nahi hota (cross-origin / cache ki wajah se getImageData fail hota tha)
+        fetch(/^https?:/i.test(url) && new URL(url).origin !== location.origin ? '/img-proxy?u=' + encodeURIComponent(url) : url, { cache: 'force-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+          .then(b => { blobUrl = URL.createObjectURL(b); im.src = blobUrl; })
+          .catch(e => { console.warn('cutout fetch failed', url, e); im.src = url; });
+      });
+      cutCache.set(url, p);
+      return p;
+    }
+
+    async function showAddedConfirmation(line) {
+      const dine = kioskOrderType === 'Dine-In';
+      $('addedBag').classList.toggle('hidden', dine);
+      $('addedTray').classList.toggle('hidden', !dine);
+      $('addedTitle').textContent = dine ? 'Item added in Tray!' : 'Item added to Bag!';
+      const fly = $('addedFly'); fly.innerHTML = '';
+      // Meal line: burger/wrap + drink + fries... jo jo customer ne chuna wo sab alag-alag dikhte hain
+      const partsOf = l => { const imgs = l.tiles && l.tiles.length ? l.tiles.map(t => t.img).filter(Boolean) : []; return (imgs.length ? imgs : [l.image]).map((img, k) => ({ l, img, k })); };
+      if (dine) {
+        // Dine-In: dark tray me ab tak ki saari items khadi hui; nayi item upar se tray me girti hai
+        const pieces = kioskTray.flatMap(partsOf);
+        const urls = await Promise.all(pieces.map(pc => cutoutImg(pc.img)));
+        const n = pieces.length, sz = n <= 3 ? 110 : n <= 6 ? 84 : n <= 12 ? 62 : 46, ov = Math.round(sz * .12);
+        $('addedTrayItems').innerHTML = pieces.map((pc, i) => { const l = pc.l, u = urls[i], isNew = l === line; return `<div class="relative ${isNew ? 'tray-new' : ''}" style="width:${sz}px;height:${sz}px;margin:0 -${ov}px;z-index:${i};${isNew ? `animation-delay:${.3 + pc.k * .3}s` : ''}"><span class="absolute" style="left:8%;right:8%;bottom:-4px;height:${Math.max(6, sz * .14)}px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.55),rgba(0,0,0,0) 70%)"></span>${u.src ? `<img src="${esc(u.src)}" alt="" class="relative w-full h-full object-contain" style="mix-blend-mode:normal;${u.ok ? 'filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))' : 'background:#fff;border-radius:14%;padding:3px'}">` : `<span class="relative" style="font-size:${sz * .7}px;line-height:${sz}px;display:block;text-align:center">🍽️</span>`}${l.qty > 1 && pc.k === 0 ? `<span class="absolute -top-1 right-0 bg-[var(--red)] text-white text-[12px] font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center" style="z-index:50">${l.qty}</span>` : ''}</div>`; }).join('');
+      } else {
+        // Takeaway: sirf abhi add hui item (ya meal ke saare parts) bag me girte hain
+        const parts = partsOf(line).filter(pc => pc.img);
+        const urls = await Promise.all(parts.map(pc => cutoutImg(pc.img)));
+        const m = parts.length, sz = m <= 1 ? 100 : m === 2 ? 84 : 70, gap = sz * .8;
+        fly.innerHTML = parts.map((pc, i) => { const u = urls[i]; return `<img src="${esc(u.src)}" alt="" style="width:${sz}px;height:${sz}px;margin-left:-${sz / 2}px;--dx:${Math.round((i - (m - 1) / 2) * gap)}px;animation-delay:${.35 + i * .3}s;${u.ok ? '' : 'background:#fff;border-radius:14%;padding:3px'}">`; }).join('');
+      }
       const ci = $('cartIconBox'); ci.classList.remove('bump'); void ci.offsetWidth; ci.classList.add('bump'); // cart icon bounces when an item is added
       $('addedModal').classList.remove('hidden');
-      setTimeout(() => $('addedModal').classList.add('hidden'), 1400);
+      setTimeout(() => $('addedModal').classList.add('hidden'), 2300);
     }
 
     function pickUpsell(itemId) {
