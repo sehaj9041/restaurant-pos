@@ -56,7 +56,7 @@
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/vf-theme.css?v=2">
+  <link rel="stylesheet" href="/vf-theme.css?v=5">
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col font-sans pb-44">
 
@@ -71,6 +71,33 @@
         <img id="landingLogo" src="" alt="" class="hidden object-contain">
         <div class="vf-brandname">Vishal Foodiez<small>Budhlada</small></div>
       </div>
+      <div class="vf-ny-badge"><b id="vfNyTitle">&#127881; Happy New Year &#127878;</b><span>Aapko aur apke parivar ko Naya Saal mubarak! &#129346;</span></div>
+      <script>
+        // Happy New Year theme: 24 Dec - 6 Jan only, then the normal landing page comes back by itself
+        (function () {
+          try {
+            var d = new Date(), m = d.getMonth(), day = d.getDate();
+            if (!((m === 11 && day >= 24) || (m === 0 && day <= 6)) && !/[?&]ny=1/.test(location.search)) return;
+            var yr = m === 11 ? d.getFullYear() + 1 : d.getFullYear();
+            document.getElementById('vfNyTitle').innerHTML = '&#127881; Happy New Year ' + yr + ' &#127878;';
+            document.getElementById('landing').classList.add('vf-ny');
+            var box = document.createElement('div'); box.className = 'vf-ny-confetti';
+            var cols = ['#e11d48', '#2563eb', '#16a34a', '#ffffff', '#7c3aed', '#292929', '#f97316'];
+            for (var i = 0; i < 42; i++) {
+              var el = document.createElement('i'), sz = 6 + Math.random() * 7;
+              el.style.left = (Math.random() * 100) + '%';
+              el.style.width = sz + 'px'; el.style.height = (Math.random() < .5 ? sz : sz * 1.8) + 'px';
+              el.style.background = cols[i % cols.length];
+              el.style.animationDuration = (6 + Math.random() * 5) + 's';
+              el.style.animationDelay = (-Math.random() * 11) + 's';
+              el.style.setProperty('--dx', (Math.random() * 40 - 20) + 'px');
+              if (Math.random() < .35) el.className = 'dot';
+              box.appendChild(el);
+            }
+            document.getElementById('landing').appendChild(box);
+          } catch (e) {}
+        })();
+      </script>
       <h1 class="vf-headline">We are first choice<br><span>of food lovers.</span></h1>
       <p id="landingAbout" class="hidden"></p>
       <p id="landingHello" class="hidden"></p>

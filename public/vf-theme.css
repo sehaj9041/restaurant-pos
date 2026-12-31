@@ -203,3 +203,17 @@ nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow
 .vf-mc .nm { display: flex; align-items: flex-start; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; line-height: 1.25; color: var(--vf-ink); }
 .vf-mc .pr { font-size: 15px; font-weight: 900; margin-top: 6px; color: var(--vf-ink); }
 .vf-table #sheetBody .vf-mc-grid { margin-bottom: 6px; }
+
+/* Happy New Year theme: order.html adds .vf-ny to #landing between 24 Dec and 6 Jan (see the script under the hero) */
+.vf-ny-badge { display: none; }
+.vf-ny .vf-hero { position: relative; overflow: hidden; isolation: isolate; background: radial-gradient(120% 90% at 85% 0%, #ffd34d 0%, var(--vf-yellow) 55%, #f0a800 100%); }
+.vf-ny .vf-headline, .vf-ny .vf-ny-badge, .vf-ny .vf-hero p { position: relative; z-index: 2; }
+.vf-ny .vf-ny-badge { display: block; max-width: 30rem; margin: 18px auto 0; padding: 0 24px; text-align: left; }
+.vf-ny-badge b { display: inline-block; background: var(--vf-ink); color: #ffd34d; font-weight: 900; font-size: 15px; letter-spacing: .04em; padding: 7px 16px; border-radius: 999px; box-shadow: 0 4px 0 rgba(0,0,0,.18); background-image: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%); background-size: 250% 100%; background-repeat: no-repeat; animation: vfNyShine 3s ease-in-out infinite; }
+.vf-ny-badge span { display: block; margin-top: 8px; font-size: 13px; font-weight: 700; color: rgba(41,41,41,.85); }
+.vf-ny-confetti { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; } /* whole screen: falls from the top of the page to the very bottom */
+.vf-ny-confetti i { position: absolute; top: -14px; display: block; border-radius: 2px; opacity: .9; animation: vfNyFall linear infinite; }
+.vf-ny-confetti i.dot { border-radius: 50%; }
+@keyframes vfNyFall { 0% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(var(--dx, 12px), 55vh, 0) rotate(300deg); } 100% { transform: translate3d(calc(var(--dx, 12px) * -1), 112vh, 0) rotate(640deg); } }
+@keyframes vfNyShine { 0%, 40% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .vf-ny-confetti i, .vf-ny-badge b { animation: none; } }
