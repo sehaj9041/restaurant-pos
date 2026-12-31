@@ -1277,8 +1277,23 @@
     function imgByName(name) {
       const n = String(name || '').trim().toLowerCase();
       if (!n) return '';
-      const it = allKioskItems.find(x => String(x.name).trim().toLowerCase() === n);
-      if (it && itemImgOf(it)) return itemImgOf(it);
+      // "Chicken Wings (4 Pcs)" jaisa naam: item "Chicken Wings" + uska variation "4 Pcs" -> usi variation ki photo (item ki main photo kisi aur variation ki ho sakti hai)
+      const nk = t => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''), nn = nk(n);
+      for (const it of allKioskItems.slice().sort((a, b) => String(b.name).length - String(a.name).length)) {
+        const bk = nk(it.name);
+        if (!bk || nn.length <= bk.length || !nn.startsWith(bk)) continue;
+        let vars = []; try { vars = JSON.parse(it.variations || '[]'); } catch (e) {}
+        const v = vars.find(x => x && nk(x.name) === nn.slice(bk.length));
+        if (v && v.image) return resolveImgPath(v.image);
+      }
+      // item ki apni photo, nahi to uske kisi variation ki photo (included dip aksar variations me photo rakhti hai)
+      for (const it of allKioskItems.filter(x => String(x.name).trim().toLowerCase() === n)) {
+        let vars = []; try { vars = JSON.parse(it.variations || '[]'); } catch (e) {}
+        // variations wala item (jaise Chicken Wings 4 / 12 Pcs): free portion sabse chhota hota hai, isliye sabse sasti variation ki photo (item ki main photo kisi bade size ki ho sakti hai)
+        const v = vars.filter(x => x && x.image && x.active !== false).sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0))[0];
+        if (v) return resolveImgPath(v.image);
+        if (itemImgOf(it)) return itemImgOf(it);
+      }
       for (const g of allMasterGroups) {
         let items = []; try { items = JSON.parse(g.items || '[]'); } catch (e) {}
         const a = items.find(x => String(x.name).trim().toLowerCase() === n && x.image);

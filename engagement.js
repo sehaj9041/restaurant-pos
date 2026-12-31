@@ -156,7 +156,7 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       const vi = Math.floor(key / 1e9) - 1;
       const v = vi >= 0 ? vars[vi] : vars.find(x => x && x.active !== false);
       if (vi >= 0 && (!v || v.active === false)) return null;
-      return { id: key, menu_id: Number(r.id), name: vi >= 0 ? `${r.name} (${v.name})` : r.name, line_name: v ? `${r.name} (${v.name})` : r.name, price: v ? num(v.price) : num(r.price), image: r.image || '', food_type: r.food_type || '', is_exempt: Number(r.is_exempt) ? 1 : 0 };
+      return { id: key, menu_id: Number(r.id), name: vi >= 0 ? `${r.name} (${v.name})` : r.name, line_name: v ? `${r.name} (${v.name})` : r.name, price: v ? num(v.price) : num(r.price), image: (v && v.image) || r.image || '', food_type: r.food_type || '', is_exempt: Number(r.is_exempt) ? 1 : 0 };
     }).filter(Boolean);
   }
 
