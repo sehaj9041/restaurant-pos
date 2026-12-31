@@ -1261,6 +1261,32 @@
       return p;
     }
 
+    // naam se photo: pehle menu item, phir add-on groups ke items (included dip jaisi cheezon ke liye)
+    function imgByName(name) {
+      const n = String(name || '').trim().toLowerCase();
+      if (!n) return '';
+      const it = allKioskItems.find(x => String(x.name).trim().toLowerCase() === n);
+      if (it && itemImgOf(it)) return itemImgOf(it);
+      for (const g of allMasterGroups) {
+        let items = []; try { items = JSON.parse(g.items || '[]'); } catch (e) {}
+        const a = items.find(x => String(x.name).trim().toLowerCase() === n && x.image);
+        if (a) return resolveImgPath(a.image);
+      }
+      return '';
+    }
+    // item ke saath aane wali chhoti cheezein: sirf dips (included dip + customer ki chuni extra dip); cheese/onion jaise baaki add-ons nahi
+    const isDipName = n => /\bdips?\b/i.test(String(n || ''));
+    function extraImgsOf(l) {
+      const out = [], inTiles = new Set((l.tiles || []).map(t => t.img));
+      billIncludedNames(l).filter(isDipName).forEach(n => { const im = imgByName(n); if (im) out.push(im); });
+      Object.values((l.sel && l.sel.groups) || {}).forEach(chosen => (chosen || []).forEach(a => {
+        if (!a || !a.image || !isDipName(a.name)) return;
+        const im = resolveImgPath(a.image);
+        if (!inTiles.has(im)) out.push(im);
+      }));
+      return out;
+    }
+
     async function showAddedConfirmation(line, addedQty) {
       const dine = kioskOrderType === 'Dine-In';
       $('addedBag').classList.toggle('hidden', dine);
@@ -1268,14 +1294,14 @@
       $('addedTitle').textContent = dine ? 'Item added in Tray!' : 'Item added to Bag!';
       const fly = $('addedFly'); fly.innerHTML = '';
       // Meal line: burger/wrap + drink + fries... jo jo customer ne chuna wo sab alag-alag dikhte hain
-      const partsOf = l => { const imgs = l.tiles && l.tiles.length ? l.tiles.map(t => t.img).filter(Boolean) : []; return (imgs.length ? imgs : [l.image]).map((img, k) => ({ l, img, k })); };
+      const partsOf = l => { const imgs = l.tiles && l.tiles.length ? l.tiles.map(t => t.img).filter(Boolean) : []; const main = (imgs.length ? imgs : [l.image]).map((img, k) => ({ l, img, k })); return main.concat(extraImgsOf(l).map((img, j) => ({ l, img, k: main.length + j, small: true }))); };
       if (dine) {
         // Dine-In: dark tray me ab tak ki saari items khadi hui; nayi item upar se tray me girti hai
         // jitni quantity utni items; sirf abhi add hui copies girti hain, baaki pehle se tray me rakhi hain
         const pieces = [];
         kioskTray.forEach(l => {
           const parts = partsOf(l), first = l === line ? Math.max(0, l.qty - (addedQty || 1)) : l.qty;
-          for (let c = 0; c < l.qty; c++) parts.forEach(pc => pieces.push({ l, img: pc.img, isNew: c >= first, seq: (c - first) * parts.length + pc.k }));
+          for (let c = 0; c < l.qty; c++) parts.forEach(pc => pieces.push({ l, img: pc.img, small: pc.small, isNew: c >= first, seq: (c - first) * parts.length + pc.k }));
         });
         const urls = await Promise.all(pieces.map(pc => cutoutImg(pc.img)));
         const n = pieces.length, newN = pieces.filter(pc => pc.isNew).length, step = Math.min(.3, 1.2 / Math.max(1, newN));
@@ -1289,20 +1315,21 @@
         let idx = 0;
         const html = [];
         counts.forEach((c, r) => {
-          const t = rows === 1 ? 0 : r / (rows - 1), lo = 25 - 13 * t, hi = 79 + 7 * t, sz = Math.round(sz0 * rowScale[r]), ov = Math.round(sz * .12);
+          const t = rows === 1 ? 0 : r / (rows - 1), lo = 25 - 13 * t, hi = 79 + 7 * t, rowSz = Math.round(sz0 * rowScale[r]);
           for (let j = 0; j < c; j++, idx++) {
-            const pc = pieces[idx], u = urls[idx];
+            const pc = pieces[idx], u = urls[idx], sz = Math.round(rowSz * (pc.small ? .62 : 1));
             const x = lo + (j + .5) / c * (hi - lo) + jit(idx) * (hi - lo) / c * .25, y = baseY[r] + jit(idx + 5) * 3;
             html.push(`<div class="absolute ${pc.isNew ? 'tray-new' : ''}" style="width:${sz}px;height:${sz}px;left:${x.toFixed(1)}%;margin-left:-${sz / 2}px;bottom:${(100 - y).toFixed(1)}%;z-index:${r * 100 + j};${pc.isNew ? `animation-delay:${(.3 + pc.seq * step).toFixed(2)}s` : ''}"><span class="absolute" style="left:6%;right:6%;bottom:-${Math.round(sz * .05)}px;height:${Math.max(6, sz * .16)}px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.6),rgba(0,0,0,0) 70%)"></span>${u.src ? `<img src="${esc(u.src)}" alt="" class="relative w-full h-full object-contain" style="object-position:center bottom;mix-blend-mode:normal;${u.ok ? 'filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))' : 'background:#fff;border-radius:14%;padding:3px'}">` : `<span class="relative" style="font-size:${sz * .7}px;line-height:${sz}px;display:block;text-align:center">🍽️</span>`}</div>`);
           }
         });
         $('addedTrayItems').innerHTML = html.join('');
       } else {
-        // Takeaway: sirf abhi add hui item (ya meal ke saare parts) bag me girte hain
-        const parts = partsOf(line).filter(pc => pc.img);
+        // Takeaway: abhi add hui item ki jitni quantity utni copies (meal ho to har copy ke saare parts) bag me girti hain
+        const parts = [];
+        for (let c = 0; c < (addedQty || 1); c++) partsOf(line).filter(pc => pc.img).forEach(pc => parts.push(pc));
         const urls = await Promise.all(parts.map(pc => cutoutImg(pc.img)));
-        const m = parts.length, sz = m <= 1 ? 100 : m === 2 ? 84 : 70, gap = sz * .8;
-        fly.innerHTML = parts.map((pc, i) => { const u = urls[i]; return `<img src="${esc(u.src)}" alt="" style="width:${sz}px;height:${sz}px;margin-left:-${sz / 2}px;--dx:${Math.round((i - (m - 1) / 2) * gap)}px;animation-delay:${.35 + i * .3}s;${u.ok ? '' : 'background:#fff;border-radius:14%;padding:3px'}">`; }).join('');
+        const m = parts.length, sz0 = m <= 1 ? 100 : m === 2 ? 84 : m <= 4 ? 70 : m <= 8 ? 56 : 44, gap = m > 1 ? Math.min(sz0 * .8, 190 / (m - 1)) : 0, step = Math.min(.3, 1.2 / Math.max(1, m));
+        fly.innerHTML = parts.map((pc, i) => { const u = urls[i], sz = Math.round(sz0 * (pc.small ? .62 : 1)); return `<img src="${esc(u.src)}" alt="" style="width:${sz}px;height:${sz}px;margin-left:-${sz / 2}px;--dx:${Math.round((i - (m - 1) / 2) * gap)}px;animation-delay:${(.35 + i * step).toFixed(2)}s;${u.ok ? '' : 'background:#fff;border-radius:14%;padding:3px'}">`; }).join('');
       }
       const ci = $('cartIconBox'); ci.classList.remove('bump'); void ci.offsetWidth; ci.classList.add('bump'); // cart icon bounces when an item is added
       $('addedModal').classList.remove('hidden');
