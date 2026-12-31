@@ -106,6 +106,8 @@ function register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, comp
 
   // A POS / rider collection is tied to the order (or the customer's khata) the QR was made for. When Paytm confirms, the money is applied there by the
   // server itself, so it still lands on the right order even if the screen that showed the QR was closed before the payment came in.
+  // POS cashier cancelled this order's unpaid QR (order voided, cart put back); a late payment of that same QR brings the order back to life
+  const UPI_CANCEL_REASON = 'UPI QR cancel (cart wapas)';
   async function applyCollect(parked, amount) {
     if (parked.order_id) {
       // A POS edit (new items on a running order) was saved but not applied while its QR was unpaid: count this payment up, and when the whole QR amount is in, apply the edit first
@@ -130,13 +132,15 @@ function register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, comp
           status = CASE WHEN UPPER(status) = 'KOT_DONE' AND COALESCE(paid_amount, 0) + ?::numeric >= total THEN 'DISPATCHED'
                         WHEN UPPER(status) = 'DUE_PENDING' AND COALESCE(paid_amount, 0) + ?::numeric >= total THEN 'COMPLETED'   -- a khata (Due) order paid in full leaves the Due list, like "settle customer"
                         ELSE status END
-        WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ('VOID', 'CANCELLED', 'COMPLETED') RETURNING id`, [amount, amount, amount, parked.order_id]);
+        WHERE id = ? AND (UPPER(COALESCE(status, '')) NOT IN ('VOID', 'CANCELLED', 'COMPLETED') OR (UPPER(COALESCE(status, '')) = 'VOID' AND cancel_reason = ?)) RETURNING id`, [amount, amount, amount, parked.order_id, UPI_CANCEL_REASON]);
     // A new POS order that was saved hidden (HOLD) while its QR was unpaid: this payment counts down what is still due, and when nothing is left the order reaches
     // the kitchen (token handed out now; the DB trigger stamps the KDS arrival time on the move into RUNNING_TABLE). One statement, so two parts paying together cannot both miss it.
     await dbAllAsync(`UPDATE orders SET upi_due = GREATEST(0, COALESCE(upi_due, 0) - ?::numeric),
         status = CASE WHEN GREATEST(0, COALESCE(upi_due, 0) - ?::numeric) <= 0.009 THEN 'RUNNING_TABLE' ELSE status END,
+        cancel_reason = CASE WHEN UPPER(status) = 'VOID' AND GREATEST(0, COALESCE(upi_due, 0) - ?::numeric) <= 0.009 THEN NULL ELSE cancel_reason END,
+        cancelled_at = CASE WHEN UPPER(status) = 'VOID' AND GREATEST(0, COALESCE(upi_due, 0) - ?::numeric) <= 0.009 THEN NULL ELSE cancelled_at END,
         token_no = CASE WHEN GREATEST(0, COALESCE(upi_due, 0) - ?::numeric) <= 0.009 THEN COALESCE(token_no, next_token_no()) ELSE token_no END
-      WHERE id = ? AND UPPER(COALESCE(status, '')) = 'HOLD' AND COALESCE(upi_due, 0) > 0 RETURNING id`, [amount, amount, amount, parked.order_id]).catch(e => console.error('[UPI] release held order:', e.message));
+      WHERE id = ? AND (UPPER(COALESCE(status, '')) = 'HOLD' OR (UPPER(COALESCE(status, '')) = 'VOID' AND cancel_reason = ?)) AND COALESCE(upi_due, 0) > 0 RETURNING id`, [amount, amount, amount, amount, amount, parked.order_id, UPI_CANCEL_REASON]).catch(e => console.error('[UPI] release held order:', e.message));
     } else if (parked.settle_customer) {
       await settleCustomerDue(parked.settle_customer, amount, 'UPI'); // the QR amount: all of the khata, or only the part the customer paid (oldest bills first)
     }
@@ -374,6 +378,8 @@ function register(app, { dbAllAsync, createOrderHandler, settleCustomerDue, comp
       try {
         const pk = cancelled.length ? JSON.parse(cancelled[0].payload || '{}') : {};
         if (pk._web_order) await dbAllAsync("UPDATE orders SET status = 'VOID', cancel_reason = 'ONLINE_PAY_ABANDONED' WHERE id = ? AND status = 'HOLD' RETURNING id", [pk._web_order]);
+        // POS cashier cancelled the QR of a NEW order (saved hidden while unpaid): void that hidden order, the POS puts the cart back so the order can be taken again (no duplicate)
+        if (pk.order_id && req.body && req.body.void_held) await dbAllAsync("UPDATE orders SET status = 'VOID', cancel_reason = ?, cancelled_at = CURRENT_TIMESTAMP WHERE id = ? AND UPPER(status) = 'HOLD' AND COALESCE(upi_due, 0) > 0 RETURNING id", [UPI_CANCEL_REASON, pk.order_id]);
       } catch (e) { /* best effort */ }
       res.json({ status: 'EXPIRED' });
     } catch (e) {

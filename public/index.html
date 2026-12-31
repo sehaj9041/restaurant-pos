@@ -1586,7 +1586,7 @@
       if (!ucState) return;
       var id = ucState.id;
       // The QR row is kept: if the customer pays after this popup is closed, the server still applies it to the same order. Last check first so a payment made just now is not lost.
-      fetch('/api/upi/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paytmOrderId: id }) })
+      fetch('/api/upi/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paytmOrderId: id, void_held: true }) })
         .then(function(r) { return r.json(); }).then(function(s) { ucClose(s.status === 'PAID' ? 'auto' : false); }).catch(function() { ucClose(false); });
     }
     function ucManual() {
@@ -4510,7 +4510,7 @@
           if (paymentCollectedNow && (printBill || ebillOn())) dispatchDirectPrintReceipt(data.orderId, payload, calc, !printBill);
           return collectDeferredUpi(upiHook, data.orderId, payload, calc, printBill, true);
         })
-        .then(function() { fetchActiveOrders(); closePOSOrderView(); });
+        .then(function(res) { fetchActiveOrders(); if (res && res.restoreCart) return; closePOSOrderView(); });
       }
     }
     // The order is saved; now show the QR(s) for its UPI part(s). Closing a popup unpaid leaves the order saved with that part due; a late payment is applied by the server.
@@ -4533,8 +4533,12 @@
         if (!(await collectUpi(hook.parts[i].amount, hook.parts[i].label + ' • #' + orderId, { order_id: orderId }, later))) { allPaid = false; break; }
       }
       var wasParked = parkedUpi.some(function(q) { return String(q.label || '').indexOf('#' + orderId) >= 0; });   // "Next customer" keeps the QR running: no warning for that
-      if (!allPaid && isNew && !wasParked) { Promise.resolve(uiAlert('UPI payment abhi nahi aaya, isliye ' + (editingActiveOrderId ? 'naye items kitchen (KDS) me nahi gaye.' : 'order kitchen (KDS) me nahi gaya.') + '\nPayment aate hi ' + (editingActiveOrderId ? 'wo items apne aap order me judkar kitchen me chale jayenge.' : 'order apne aap kitchen me chala jayega.') + ' Customer ne pay nahi kiya to kuch karna nahi.')).catch(function() {}); }
+      // a NEW order whose QR was cancelled unpaid: the server voided the hidden order, so the cart stays on screen (caller skips closing it) and can be paid again
+      var restoreCart = !allPaid && isNew && !wasParked && !editingActiveOrderId;
+      if (restoreCart) { Promise.resolve(uiAlert('UPI payment nahi aaya, QR cancel ho gaya. Order kitchen (KDS) me nahi gaya.\nCart wapas khula hai: cash / dobara UPI se payment lekar order place karein.')).catch(function() {}); }
+      else if (!allPaid && isNew && !wasParked) { Promise.resolve(uiAlert('UPI payment abhi nahi aaya, isliye ' + (editingActiveOrderId ? 'naye items kitchen (KDS) me nahi gaye.' : 'order kitchen (KDS) me nahi gaya.') + '\nPayment aate hi ' + (editingActiveOrderId ? 'wo items apne aap order me judkar kitchen me chale jayenge.' : 'order apne aap kitchen me chala jayega.') + ' Customer ne pay nahi kiya to kuch karna nahi.')).catch(function() {}); }
       if (allPaid && isNew) await refreshTokenNo(orderId, payload);
+      if (restoreCart) return { restoreCart: true };
       if (allPaid) showOrderDonePopup(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split || payload.split_details }), calc, { printBill: printBill });   // the QR part is paid now
       if (allPaid && (printBill || ebillOn())) {
         dispatchDirectPrintReceipt(orderId, Object.assign({}, payload, { payment_mode: hook.full.mode, split_details: hook.full.split }), calc, !printBill);
