@@ -275,6 +275,22 @@ function wrapText(s, width, maxLines) {
 }
 // The printer centres a SIZE narrower than the roll, so on a 2-up roll SIZE must be the width of the WHOLE roll (both labels + the gap) and each label is drawn at its own column offset.
 const labelMediaWidth = () => cfg.labelAcross * cfg.labelWidth + (cfg.labelAcross - 1) * cfg.labelColGap;
+// "+Cheese Slice +Mayo Dip +Extra Onion" -> lines of whole add-ons (an add-on longer than a line is cut with ~). Too many for maxLines: the rest is counted as "+N" on the last line.
+function wrapAddons(list, width, maxLines) {
+  const lines = []; let cur = '', i = 0;
+  for (; i < list.length; i++) {
+    const t = list[i].length > width ? list[i].slice(0, width - 1) + '~' : list[i];
+    if (!cur) cur = t;
+    else if ((cur + ' ' + t).length <= width) cur += ' ' + t;
+    else { if (lines.length === maxLines - 1) break; lines.push(cur); cur = t; }
+  }
+  if (cur) lines.push(cur);
+  if (i < list.length && lines.length) {   // not everything fitted: say how many are left
+    const suf = ' (+' + (list.length - i) + ')', last = lines[lines.length - 1];
+    lines[lines.length - 1] = (last + suf).length <= width ? last + suf : last.slice(0, width - suf.length) + suf;
+  }
+  return lines;
+}
 // Veg / Non-Veg / Egg mark for a label (black & white printer, so shapes + a word instead of green / red):
 // VEG = box with a filled circle, NON-VEG = box with a filled triangle, EGG = box with a ring. Drawn with BARs only (works on every TSPL firmware).
 function foodMarkTspl(type, x, y) {
@@ -296,11 +312,11 @@ function foodMarkTspl(type, x, y) {
 function tsplPayload(job) {
   const n = Math.max(1, Math.min(20, parseInt(job.qty, 10) || 1));
   const W = cfg.labelWidth, H = cfg.labelHeight, across = cfg.labelAcross, dotsW = W * 8, dotsH = H * 8;
-  const nameChars = Math.max(8, Math.floor((dotsW - 16) / 16)), smallChars = Math.max(10, Math.floor((dotsW - 16) / 12));
+  const nameChars = Math.max(8, Math.floor((dotsW - 16) / 16)), smallChars = Math.max(10, Math.floor((dotsW - 16) / 14));   // font 2 is ~14 dots per letter on the real label
   const ft = ['veg', 'nonveg', 'egg'].includes(job.food_type) ? job.food_type : '';
-  const ftWord = { veg: 'VEG', nonveg: 'NON-VEG', egg: 'EGG' }[ft] || '', markX = dotsW - 8 - 40, wordW = ftWord.length * 12 + 8;
-  const topChars = Math.max(6, Math.floor((ft ? markX - wordW - 8 : dotsW - 16) / 12));
-  const head = tsplTxt(job.time), add = [].concat(job.addons || []).filter(Boolean).map((a) => '+' + a).join(' ');
+  const ftWord = { veg: 'VEG', nonveg: 'NON-VEG', egg: 'EGG' }[ft] || '', markX = dotsW - 8 - 40, wordW = ftWord.length * 14 + 14;   // the printer's font 2 (bold = drawn twice) is about 14 dots per letter on the real label
+  const topChars = Math.max(6, Math.floor((ft ? markX - wordW - 8 : dotsW - 16) / 14));
+  const head = tsplTxt(job.time), addList = [].concat(job.addons || []).map((a) => tsplTxt(a)).filter(Boolean).map((a) => '+' + a);
   let out = '';
   for (let first = 1; first <= n; first += across) {   // one feed = one row of labels: units first .. first+across-1
     out += `SIZE ${labelMediaWidth()} mm,${H} mm\r\nGAP ${cfg.labelGap} mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n`;
@@ -310,13 +326,24 @@ function tsplPayload(job) {
       if (ft) out += foodMarkTspl(ft, x + markX, 4) + `TEXT ${x + markX - wordW},14,"2",0,1,1,"${ftWord}"\r\nTEXT ${x + markX - wordW + 1},14,"2",0,1,1,"${ftWord}"\r\n`;
       // item name: big and bold. A short name (up to ~12 characters) gets the biggest font on one line, others a big font on up to 2 lines.
       // The printer has no bold, so each line is printed twice, 1 dot apart.
-      const nm = tsplTxt(job.item_name), one = nm.length <= Math.floor((dotsW - 16) / 32);
-      const nameFont = one ? '5' : '4', nameH = one ? 48 : 32, nameY0 = ft ? 48 : 30;   // the Veg / Non-Veg mark sits at the top right, so the name starts a bit lower
-      const nameLines = one ? [nm] : wrapText(nm, Math.floor((dotsW - 16) / 24), 2);
-      nameLines.forEach((l, i) => { const y = nameY0 + i * (nameH + 4); out += `TEXT ${x},${y},"${nameFont}",0,1,1,"${l}"\r\nTEXT ${x + 1},${y},"${nameFont}",0,1,1,"${l}"\r\n`; });
-      const addTop = nameY0 + nameLines.length * (nameH + 4) + 6;
-      wrapText(add, smallChars, addTop + 44 <= dotsH - 32 ? 2 : 1).forEach((l, i) => { out += `TEXT ${x},${addTop + i * 22},"2",0,1,1,"${l}"\r\n`; });
-      out += `TEXT ${x},${dotsH - 28},"2",0,1,1,"${head}   ${first + c}/${n}"\r\n`;
+      const nm = tsplTxt(job.item_name), one = nm.length <= Math.floor((dotsW - 16) / 32), nameY0 = ft ? 44 : 30;   // the Veg / Non-Veg mark sits at the top right, so the name starts a bit lower
+      // EVERY add-on is printed. Levels, from biggest to smallest text, until all add-ons fit between the name and the time line (the last one is the densest; "(+N)" only if even that is not enough)
+      const levels = [
+        { nf: one ? '5' : '4', nh: one ? 48 : 32, nc: one ? 99 : Math.floor((dotsW - 16) / 24), nl: one ? 1 : 2, af: '2', ap: 21, ac: smallChars },
+        { nf: one ? '5' : '4', nh: one ? 48 : 32, nc: one ? 99 : Math.floor((dotsW - 16) / 24), nl: one ? 1 : 2, af: '1', ap: 14, ac: Math.floor((dotsW - 16) / 10) },
+        { nf: '3', nh: 24, nc: Math.floor((dotsW - 16) / 19), nl: 2, af: '1', ap: 14, ac: Math.floor((dotsW - 16) / 10) },
+        { nf: '3', nh: 24, nc: Math.floor((dotsW - 16) / 19), nl: 1, af: '1', ap: 13, ac: Math.floor((dotsW - 16) / 10) }
+      ];
+      let lv = levels[levels.length - 1], nameLines = [], addTop = 0, addRows = 1;
+      for (const L of levels) {
+        const nl = L.nl === 1 && L.nc === 99 ? [nm] : wrapText(nm, L.nc, L.nl), top = nameY0 + nl.length * (L.nh + 2) + 4, room = Math.max(1, Math.floor((dotsH - 34 - top) / L.ap));
+        lv = L; nameLines = nl; addTop = top; addRows = room;
+        if (!addList.length || wrapAddons(addList, L.ac, 99).length <= room) break;
+      }
+      // The printer has no bold, so each name line is printed twice, 1 dot apart.
+      nameLines.forEach((l, i) => { const y = nameY0 + i * (lv.nh + 2); out += `TEXT ${x},${y},"${lv.nf}",0,1,1,"${l}"\r\nTEXT ${x + 1},${y},"${lv.nf}",0,1,1,"${l}"\r\n`; });
+      wrapAddons(addList, lv.ac, addRows).forEach((l, i) => { out += `TEXT ${x},${addTop + i * lv.ap},"${lv.af}",0,1,1,"${l}"\r\n`; });
+      out += `TEXT ${x},${dotsH - 26},"2",0,1,1,"${head}   ${first + c}/${n}"\r\n`;
     }
     out += 'PRINT 1,1\r\n';
   }
