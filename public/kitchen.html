@@ -309,6 +309,7 @@
       var printPayload = {
         printer_ip: printerCfg.ip,
         printer_type: printerCfg.type === 'tspl' ? 'tspl' : '',
+        food_type: foodTypeOfName(item.name),
         order_id: order.id,
         table: isWebDine(order) ? 'Dine-In' : (order.table_no || order.order_type),
         qty: item.qty,
@@ -582,6 +583,13 @@
     }
     loadMenuFoodTypes();
     setInterval(loadMenuFoodTypes, 300000);
+    // same name matching as vegIcon, but returns 'veg' | 'nonveg' | 'egg' | '' (used for the label printer's Veg / Non-Veg mark)
+    function foodTypeOfName(rawName) {
+      var n = normFoodName(rawName), t = menuFoodType[n];
+      while (!t && /\s*\([^()]*\)$/.test(n)) { n = n.replace(/\s*\([^()]*\)$/, '').trim(); t = menuFoodType[n]; }
+      if (!t) { var full = normFoodName(rawName); for (var i = 0; i < menuFoodNames.length; i++) { var mn = menuFoodNames[i]; if (full.indexOf(mn) === 0 && /^\s*[(\-\u2013:,]/.test(full.slice(mn.length))) { t = menuFoodType[mn]; break; } } }
+      return t === 'veg' || t === 'nonveg' || t === 'egg' ? t : '';
+    }
     function vegIcon(rawName, forced) {
       var n = normFoodName(rawName), t = menuFoodType[n];
       while (!t && /\s*\([^()]*\)$/.test(n)) { n = n.replace(/\s*\([^()]*\)$/, '').trim(); t = menuFoodType[n]; }   // "Burger (Small)" -> "Burger"

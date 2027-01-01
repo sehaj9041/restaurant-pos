@@ -218,7 +218,7 @@ ipcMain.handle('test-kitchen', async (e, ip) => {
 ipcMain.handle('test-label', async (e, ip) => {
   const use = lanIp(ip) || lanIp(cfg.labelPrinterIP) || cfg.kitchenPrinterIP;
   try {
-    await sendToKitchen(tsplPayload({ order_id: 'TEST', table: 'Dine-In', qty: 2, item_name: 'Chicken Zinger Burger', addons: ['Cheese Slice', 'Mayo Dip'], time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }), use);
+    await sendToKitchen(tsplPayload({ order_id: 'TEST', food_type: 'nonveg', table: 'Dine-In', qty: 2, item_name: 'Chicken Zinger Burger', addons: ['Cheese Slice', 'Mayo Dip'], time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }), use);
     log('label test printed on', use);
     return { success: true, ip: use };
   } catch (err) { log('label test error', use, err.message); return { success: false, ip: use, error: err.message }; }
@@ -275,24 +275,46 @@ function wrapText(s, width, maxLines) {
 }
 // The printer centres a SIZE narrower than the roll, so on a 2-up roll SIZE must be the width of the WHOLE roll (both labels + the gap) and each label is drawn at its own column offset.
 const labelMediaWidth = () => cfg.labelAcross * cfg.labelWidth + (cfg.labelAcross - 1) * cfg.labelColGap;
+// Veg / Non-Veg / Egg mark for a label (black & white printer, so shapes + a word instead of green / red):
+// VEG = box with a filled circle, NON-VEG = box with a filled triangle, EGG = box with a ring. Drawn with BARs only (works on every TSPL firmware).
+function foodMarkTspl(type, x, y) {
+  const S = 40, cx = x + S / 2, cy = y + S / 2;
+  let out = `BOX ${x},${y},${x + S},${y + S},3\r\n`;
+  const bar = (bx, by, bw, bh) => { out += `BAR ${Math.round(bx)},${Math.round(by)},${Math.max(1, Math.round(bw))},${bh}\r\n`; };
+  if (type === 'nonveg') {
+    for (let r = 0; r <= 22; r += 2) { const w = 2 + (r / 22) * 22; bar(cx - w / 2, cy - 12 + r, w, 2); }
+  } else {
+    const R = 11, ri = 6;
+    for (let dy = -R; dy < R; dy += 2) {
+      const half = Math.floor(Math.sqrt(R * R - dy * dy));
+      if (type === 'egg' && Math.abs(dy) < ri) { const ih = Math.floor(Math.sqrt(ri * ri - dy * dy)); bar(cx - half, cy + dy, half - ih, 2); bar(cx + ih, cy + dy, half - ih, 2); }
+      else bar(cx - half, cy + dy, half * 2, 2);
+    }
+  }
+  return out;
+}
 function tsplPayload(job) {
   const n = Math.max(1, Math.min(20, parseInt(job.qty, 10) || 1));
   const W = cfg.labelWidth, H = cfg.labelHeight, across = cfg.labelAcross, dotsW = W * 8, dotsH = H * 8;
   const nameChars = Math.max(8, Math.floor((dotsW - 16) / 16)), smallChars = Math.max(10, Math.floor((dotsW - 16) / 12));
+  const ft = ['veg', 'nonveg', 'egg'].includes(job.food_type) ? job.food_type : '';
+  const ftWord = { veg: 'VEG', nonveg: 'NON-VEG', egg: 'EGG' }[ft] || '', markX = dotsW - 8 - 40, wordW = ftWord.length * 12 + 8;
+  const topChars = Math.max(6, Math.floor((ft ? markX - wordW - 8 : dotsW - 16) / 12));
   const head = tsplTxt(job.time), add = [].concat(job.addons || []).filter(Boolean).map((a) => '+' + a).join(' ');
   let out = '';
   for (let first = 1; first <= n; first += across) {   // one feed = one row of labels: units first .. first+across-1
     out += `SIZE ${labelMediaWidth()} mm,${H} mm\r\nGAP ${cfg.labelGap} mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n`;
     for (let c = 0; c < across && first + c <= n; c++) {
       const x = Math.round(c * (W + cfg.labelColGap) * 8) + 8;
-      out += `TEXT ${x},6,"2",0,1,1,"${wrapText('#' + job.order_id + '  ' + (job.table || ''), smallChars, 1)[0] || ''}"\r\n`;
+      out += `TEXT ${x},6,"2",0,1,1,"${wrapText('#' + job.order_id + '  ' + (job.table || ''), ft ? topChars : smallChars, 1)[0] || ''}"\r\n`;
+      if (ft) out += foodMarkTspl(ft, x + markX, 4) + `TEXT ${x + markX - wordW},14,"2",0,1,1,"${ftWord}"\r\nTEXT ${x + markX - wordW + 1},14,"2",0,1,1,"${ftWord}"\r\n`;
       // item name: big and bold. A short name (up to ~12 characters) gets the biggest font on one line, others a big font on up to 2 lines.
       // The printer has no bold, so each line is printed twice, 1 dot apart.
       const nm = tsplTxt(job.item_name), one = nm.length <= Math.floor((dotsW - 16) / 32);
-      const nameFont = one ? '5' : '4', nameH = one ? 48 : 32;
+      const nameFont = one ? '5' : '4', nameH = one ? 48 : 32, nameY0 = ft ? 48 : 30;   // the Veg / Non-Veg mark sits at the top right, so the name starts a bit lower
       const nameLines = one ? [nm] : wrapText(nm, Math.floor((dotsW - 16) / 24), 2);
-      nameLines.forEach((l, i) => { const y = 30 + i * (nameH + 4); out += `TEXT ${x},${y},"${nameFont}",0,1,1,"${l}"\r\nTEXT ${x + 1},${y},"${nameFont}",0,1,1,"${l}"\r\n`; });
-      const addTop = 30 + nameLines.length * (nameH + 4) + 6;
+      nameLines.forEach((l, i) => { const y = nameY0 + i * (nameH + 4); out += `TEXT ${x},${y},"${nameFont}",0,1,1,"${l}"\r\nTEXT ${x + 1},${y},"${nameFont}",0,1,1,"${l}"\r\n`; });
+      const addTop = nameY0 + nameLines.length * (nameH + 4) + 6;
       wrapText(add, smallChars, addTop + 44 <= dotsH - 32 ? 2 : 1).forEach((l, i) => { out += `TEXT ${x},${addTop + i * 22},"2",0,1,1,"${l}"\r\n`; });
       out += `TEXT ${x},${dotsH - 28},"2",0,1,1,"${head}   ${first + c}/${n}"\r\n`;
     }
