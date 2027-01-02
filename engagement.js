@@ -648,6 +648,15 @@ function register(app, { dbAllAsync, getSettingsConfig, saveSettingsConfig, disc
       res.json(rules.map(r => { const m = rows.find(x => Number(x.id) === r.item_id); return m ? Object.assign({ name: m.name, banner_title }, r) : null; }).filter(Boolean));
     } catch (e) { res.json([]); }
   });
+  // public: the offers that only work inside our app (shown by the website landing page to make visitors install the app)
+  app.get('/api/app-offers', async (req, res) => {
+    try {
+      const rules = (await webOfferRules(true)).filter(r => r.app_only);
+      if (!rules.length) return res.json([]);
+      const rows = await dbAllAsync(`SELECT id, name FROM menu WHERE id IN (${rules.map(() => '?').join(',')})`, rules.map(r => r.item_id));
+      res.json(rules.map(r => { const m = rows.find(x => Number(x.id) === r.item_id); return m ? { name: m.name, buy: r.buy, free: r.free } : null; }).filter(Boolean));
+    } catch (e) { res.json([]); }
+  });
   // For a customer who has not logged in (yet): the number typed at checkout. Only a count per once-only offer comes back, and it is rate limited per IP.
   // The cart uses it so it never promises a free item the server will not add (the server enforces the limit on the order itself either way).
   const offerCheckHits = new Map();

@@ -1025,7 +1025,20 @@
         </div>`;
     }
 
+    // The whole grid is redrawn on every change (item ready, new order, poll). The page scroll is kept, otherwise marking an item ready far down the list jumps back to the top.
     function renderKOTCards() {
+      var grid = document.getElementById('kotGrid');
+      var se = document.scrollingElement || document.documentElement;
+      var prevY = window.pageYOffset || se.scrollTop || 0, prevH = grid.offsetHeight;
+      if (prevY > 0) grid.style.minHeight = prevH + 'px';   // the page must not get shorter while the cards are rebuilt, or the browser clamps the scroll position
+      try { renderKOTCardsNow(); } finally {
+        if (prevY > 0) {
+          window.scrollTo(0, prevY);
+          requestAnimationFrame(function() { grid.style.minHeight = ''; window.scrollTo(0, prevY); });
+        }
+      }
+    }
+    function renderKOTCardsNow() {
       var grid = document.getElementById('kotGrid');
       if (!liveOrdersData || liveOrdersData.length === 0) {
         grid.innerHTML = '<div class="col-span-full text-center py-24 text-slate-400 font-bold text-lg">No active orders right now.</div>';

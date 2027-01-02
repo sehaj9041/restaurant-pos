@@ -56,7 +56,7 @@
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/vf-theme.css?v=5">
+  <link rel="stylesheet" href="/vf-theme.css?v=6">
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col font-sans pb-44">
 
@@ -103,6 +103,38 @@
       <p id="landingHello" class="hidden"></p>
     </div>
     <div class="vf-sheet">
+      <div id="appPromo" class="vf-appp hidden">
+        <button type="button" class="vf-appp-x" aria-label="Close" onclick="closeAppPromo()">&times;</button>
+        <div class="vf-appp-ic">&#128241;</div>
+        <div class="vf-appp-tx"><b>Download Vishal Foodiez App</b><span>Get the latest offers &amp; a better ordering experience</span></div>
+        <div id="appPromoOffer" class="vf-appp-offer hidden"></div>
+        <a id="appPromoBtn" class="vf-appp-btn" href="#">Download app now</a>
+      </div>
+      <script>
+        // Visitors on the website (not inside our app) see an animated "download the app" card with the offers that only work in the app (Admin > web offers > app only)
+        (function () {
+          var LINK_IOS = 'https://apps.apple.com/in/app/vishal-foodiez/id6822999854', LINK_AND = 'https://play.google.com/store/apps/details?id=in.vishalfoodiez.app&pcampaignid=web_share';
+          function closeIt() { try { sessionStorage.setItem('vfAppPromoOff', '1'); } catch (e) {} document.getElementById('appPromo').classList.add('hidden'); }
+          window.closeAppPromo = closeIt;
+          try {
+            if (document.documentElement.classList.contains('vf-in-app')) return;
+            if (sessionStorage.getItem('vfAppPromoOff') === '1') return;
+            var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua), and = /Android/i.test(ua);
+            var btn = document.getElementById('appPromoBtn');
+            btn.href = ios ? LINK_IOS : and ? LINK_AND : '#';
+            if (!ios && !and) btn.addEventListener('click', function (e) { e.preventDefault(); var t = document.querySelector('.vf-app-banner'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+            var box = document.getElementById('appPromo'), oBox = document.getElementById('appPromoOffer');
+            var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+            fetch('/api/app-offers').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (list) {
+              box.classList.remove('hidden');
+              if (!Array.isArray(list) || !list.length) return;
+              var lines = list.map(function (o) { return '&#127873; <span><em>' + esc(o.name) + '</em> &mdash; Buy ' + o.buy + ' Get ' + o.free + ' FREE <em>(only on app)</em></span>'; });
+              var i = 0; oBox.classList.remove('hidden'); oBox.innerHTML = lines[0];
+              if (lines.length > 1) setInterval(function () { oBox.classList.add('swap'); setTimeout(function () { i = (i + 1) % lines.length; oBox.innerHTML = lines[i]; oBox.classList.remove('swap'); }, 350); }, 3200);
+            });
+          } catch (e) {}
+        })();
+      </script>
       <div id="dineInResume" class="hidden"></div>
       <div id="landingClosed" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black rounded-2xl px-4 py-3 text-center mb-3"></div>
       <p class="vf-ask">Order kaise karna hai?</p>

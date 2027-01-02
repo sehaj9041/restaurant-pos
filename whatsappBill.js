@@ -137,6 +137,7 @@ td{padding:5px 0;vertical-align:top}.c{text-align:center;width:36px}.r{text-alig
 .grand{font-size:18px;font-weight:900;border-top:2px solid #292929;margin-top:6px;padding-top:8px}.pay{text-align:center;font-weight:700;margin:12px 0 4px}
 .btn{display:block;text-align:center;background:#FFBC0D;color:#292929;font-weight:800;text-decoration:none;border-radius:12px;padding:12px;margin-top:14px}
 .logo{display:block;max-width:150px;max-height:80px;margin:0 auto 8px;object-fit:contain}.stamp{border:1px dashed #bbb;border-radius:10px;padding:8px;margin:8px 0;text-align:center;font-size:13px}.dots{font-size:20px;letter-spacing:3px;margin:2px 0}.sm{font-size:11px;color:#555}
+.app{border:1.5px dashed #FFBC0D;background:#FFF9E5;border-radius:12px;padding:10px;margin-top:14px;text-align:center;font-size:13px}.app b{display:block;font-size:14px}.app span{display:block;color:#666;font-size:12px;margin:3px 0 8px}.badges{display:flex;justify-content:center;align-items:center;gap:8px}.badges img{height:40px;width:auto;display:block}.badges a:last-child img{height:58px;margin:-9px 0}
 .void{background:#fee2e2;color:#991b1b;text-align:center;font-weight:800;border-radius:8px;padding:6px;margin-bottom:8px}</style></head><body><div class="card">
 ${void_ ? '<div class="void">Ye order cancel ho chuka hai</div>' : ''}
 ${logo ? `<img class="logo" src="${esc(logo)}" alt="">` : ''}<h1>${esc(st.restaurant_name || 'Vishal Foodiez')}</h1><div class="sub">${esc(st.tagline || '')}</div>
@@ -153,6 +154,8 @@ ${delivery > 0 ? `<div class="line"><span>Delivery charge</span><span>${rs(deliv
 <div class="line grand"><span>Total</span><span>${rs(o.total)}</span></div></div>
 <div class="pay">${esc(modeText)}</div>
 <a class="btn" href="${feedback}">⭐ Hamein rate karein</a>
+${void_ ? '' : `<div class="app"><b>📱 Vishal Foodiez app download karein</b><span>Order ki live tracking, offers aur stamps ke alerts seedha aapke phone par</span>
+<div class="badges"><a href="https://apps.apple.com/in/app/vishal-foodiez/id6822999854"><img src="/img/badge-appstore.svg" alt="App Store"></a><a href="https://play.google.com/store/apps/details?id=in.vishalfoodiez.app&pcampaignid=web_share"><img src="/img/badge-googleplay.png" alt="Google Play"></a></div></div>`}
 <div class="sub" style="margin-top:12px">Dhanyavaad! Phir aaiyega 🙏</div></div></body></html>`);
     } catch (e) {
       console.error('[BILL PAGE]', e.message);
