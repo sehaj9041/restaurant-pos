@@ -56,7 +56,7 @@
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/vf-theme.css?v=6">
+  <link rel="stylesheet" href="/vf-theme.css?v=7">
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col font-sans pb-44">
 
@@ -106,9 +106,8 @@
       <div id="appPromo" class="vf-appp hidden">
         <button type="button" class="vf-appp-x" aria-label="Close" onclick="closeAppPromo()">&times;</button>
         <div class="vf-appp-ic">&#128241;</div>
-        <div class="vf-appp-tx"><b>Download Vishal Foodiez App</b><span>Get the latest offers &amp; a better ordering experience</span></div>
-        <div id="appPromoOffer" class="vf-appp-offer hidden"></div>
-        <a id="appPromoBtn" class="vf-appp-btn" href="#">Download app now</a>
+        <div class="vf-appp-tx"><b>Download Vishal Foodiez App</b><span id="appPromoSub">Latest offers &amp; a better ordering experience</span><span id="appPromoOffer" class="vf-appp-offer hidden"></span></div>
+        <a id="appPromoBtn" class="vf-appp-btn" href="#">Download now</a>
       </div>
       <script>
         // Visitors on the website (not inside our app) see an animated "download the app" card with the offers that only work in the app (Admin > web offers > app only)
@@ -129,7 +128,7 @@
               box.classList.remove('hidden');
               if (!Array.isArray(list) || !list.length) return;
               var lines = list.map(function (o) { return '&#127873; <span><em>' + esc(o.name) + '</em> &mdash; Buy ' + o.buy + ' Get ' + o.free + ' FREE <em>(only on app)</em></span>'; });
-              var i = 0; oBox.classList.remove('hidden'); oBox.innerHTML = lines[0];
+              var i = 0; oBox.classList.remove('hidden'); document.getElementById('appPromoSub').classList.add('hidden'); oBox.innerHTML = lines[0];
               if (lines.length > 1) setInterval(function () { oBox.classList.add('swap'); setTimeout(function () { i = (i + 1) % lines.length; oBox.innerHTML = lines[i]; oBox.classList.remove('swap'); }, 350); }, 3200);
             });
           } catch (e) {}

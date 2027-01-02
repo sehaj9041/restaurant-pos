@@ -218,18 +218,18 @@ nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow
 @keyframes vfNyShine { 0%, 40% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .vf-ny-confetti i, .vf-ny-badge b { animation: none; } }
 
-/* "Download our app" promo on the landing page (hidden inside the app itself) */
-.vf-appp { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--vf-ink); color: #fff; border-radius: 20px; padding: 16px 16px 14px; margin-bottom: 16px; box-shadow: 0 6px 0 rgba(0,0,0,.12); animation: vfApIn .6s cubic-bezier(.22,1,.36,1) both; }
+/* "Download our app" promo on the landing page (hidden inside the app itself). One compact row so the order buttons stay on screen. */
+.vf-appp { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; background: var(--vf-ink); color: #fff; border-radius: 16px; padding: 9px 10px 9px 12px; margin-bottom: 12px; box-shadow: 0 4px 0 rgba(0,0,0,.12); animation: vfApIn .6s cubic-bezier(.22,1,.36,1) both; }
 .vf-appp::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,188,13,.22) 50%, transparent 65%); background-size: 250% 100%; animation: vfApShine 3.2s ease-in-out infinite; pointer-events: none; }
-.vf-appp-ic { font-size: 34px; line-height: 1; animation: vfApWiggle 2.4s ease-in-out infinite; transform-origin: 50% 80%; }
+.vf-appp-ic { font-size: 26px; line-height: 1; flex: none; animation: vfApWiggle 2.4s ease-in-out infinite; transform-origin: 50% 80%; }
 .vf-appp-tx { flex: 1; min-width: 0; position: relative; z-index: 1; }
-.vf-appp-tx b { display: block; font-size: 15px; font-weight: 900; color: var(--vf-yellow); line-height: 1.2; }
-.vf-appp-tx span { display: block; font-size: 12px; font-weight: 600; opacity: .85; margin-top: 2px; }
-.vf-appp-offer { position: relative; z-index: 1; width: 100%; background: rgba(255,188,13,.14); border: 1.5px dashed var(--vf-yellow); border-radius: 12px; padding: 8px 12px; min-height: 40px; display: flex; align-items: center; font-size: 13px; font-weight: 800; color: #fff; transition: opacity .35s, transform .35s; }
-.vf-appp-offer.swap { opacity: 0; transform: translateY(8px); }
+.vf-appp-tx b { display: block; font-size: 13px; font-weight: 900; color: var(--vf-yellow); line-height: 1.2; }
+.vf-appp-tx span { display: block; font-size: 11px; font-weight: 600; opacity: .85; margin-top: 1px; line-height: 1.25; }
+.vf-appp-tx .vf-appp-offer { font-size: 12px; font-weight: 800; opacity: 1; color: #fff; transition: opacity .35s, transform .35s; }
+.vf-appp-offer.swap { opacity: 0 !important; transform: translateY(6px); }
 .vf-appp-offer em { font-style: normal; color: var(--vf-yellow); }
-.vf-appp-btn { position: relative; z-index: 1; display: block; width: 100%; text-align: center; background: var(--vf-yellow); color: var(--vf-ink); font-weight: 900; font-size: 14px; border-radius: 12px; padding: 11px; text-decoration: none; animation: vfApPulse 1.8s ease-in-out infinite; }
-.vf-appp-x { position: absolute; top: 6px; right: 8px; z-index: 2; background: none; border: 0; color: rgba(255,255,255,.55); font-size: 20px; line-height: 1; padding: 4px 6px; }
+.vf-appp-btn { position: relative; z-index: 1; flex: none; text-align: center; background: var(--vf-yellow); color: var(--vf-ink); font-weight: 900; font-size: 12px; border-radius: 10px; padding: 9px 12px; text-decoration: none; white-space: nowrap; animation: vfApPulse 1.8s ease-in-out infinite; }
+.vf-appp-x { position: absolute; top: 0; right: 2px; z-index: 2; background: none; border: 0; color: rgba(255,255,255,.5); font-size: 16px; line-height: 1; padding: 2px 5px; }
 @keyframes vfApIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes vfApShine { 0%, 30% { background-position: 150% 0; } 100% { background-position: -60% 0; } }
 @keyframes vfApWiggle { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(-14deg); } 70% { transform: rotate(12deg); } 78% { transform: rotate(-8deg); } 86% { transform: rotate(6deg); } }
@@ -237,3 +237,4 @@ nav.fixed.bottom-0 { border-top: 1px solid var(--vf-line) !important; box-shadow
 @media (prefers-reduced-motion: reduce) { .vf-appp, .vf-appp::after, .vf-appp-ic, .vf-appp-btn { animation: none; } }
 .vf-in-app .vf-appp { display: none !important; }
 .vf-appp.hidden, .vf-appp-offer.hidden { display: none !important; }
+.vf-appp-tx span.hidden { display: none !important; }
